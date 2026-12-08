@@ -1,0 +1,138 @@
+/* Lider Work у Telegram: вхід, завантаження даних акаунта, синхронізація з сервером. Сам застосунок — app.js */
+const LW=(()=>{
+const FN='https://qoqajsupdkyfmslxjvxy.supabase.co/functions/v1/lider';
+const KEY='sb_publishable_7j7mv4qvFtpkJShY8SDJwg_Z-hfZSu2';
+const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
+const el=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tok=localStorage.getItem('lw_token')||'',me=null,rev=0,dirty=false,timer=null,busy=false,again=false;
+const metaK=()=>'lw_meta_'+me.acc;
+const meta=()=>{try{return JSON.parse(localStorage.getItem(metaK())||'{}')}catch(e){return{}}};
+const setMeta=()=>{try{localStorage.setItem(metaK(),JSON.stringify({rev,dirty}))}catch(e){}};
+
+async function call(body,keep){
+const r=await fetch(FN,{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(body)});
+const j=await r.json().catch(()=>({}));
+if(!r.ok&&r.status!==409){const e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}
+return Object.assign(j,{_s:r.status});
+}
+
+/* ───── Повідомлення внизу ───── */
+function toast(t,ms){let b=el('#lwt');if(!b){b=document.createElement('div');b.id='lwt';document.body.appendChild(b)}
+b.textContent=t;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),ms||2600)}
+
+/* ───── Екран входу ───── */
+let ACC=null,ROLES=[];
+function lgShow(html){const b=el('#lw-login');b.hidden=false;el('#lw-load').hidden=true;b.querySelector('.lgb').innerHTML=html}
+async function loginScreen(msg){
+if(!ACC){try{const j=await call({kind:'accounts'});ACC=j.accounts;ROLES=j.roles}catch(e){return lgShow('<p class="lge">Немає зʼєднання з сервером.</p><button class="btn full" data-lg="retry">Спробувати ще раз</button>')}}
+lgShow((msg?'<p class="lge">'+esc(msg)+'</p>':'')+'<p class="lgp">Увійди в свій акаунт. Хто ти?</p>'+ROLES.map(r=>'<button class="opt" data-role="'+r[0]+'">'+esc(r[1])+'</button>').join('')+(TG?'':'<p class="lgn">Найзручніше — через Telegram-бота: там застосунок відкривається одразу з твоїми даними.</p>'));
+}
+function roleScreen(role){
+const L=ACC.filter(a=>a.role===role),t=(ROLES.find(r=>r[0]===role)||[])[1]||'';
+lgShow('<p class="lgp"><b>'+esc(t)+'</b><br>'+(role==='pr'?'Обери свою зміну:':'Обери акаунт:')+'</p>'+(role==='pr'?'<div class="lgr">':'')+L.map(a=>'<button class="opt" data-acc="'+a.id+'">'+esc(a.short)+'</button>').join('')+(role==='pr'?'</div>':'')+'<button class="btn sec full" data-lg="back">← Назад</button>');
+}
+function passScreen(id,err){
+const a=ACC.find(x=>x.id===id);
+if(!a.has_pass){lgShow('<p class="lgp"><b>'+esc(a.label)+'</b></p><p class="lgn">Пароль для цього акаунта ще не створено. Перший вхід — через Telegram-бота: натисни «Start», обери цей акаунт і придумай пароль.</p>'+(TG?'<button class="btn full" data-lg="close">Перейти в чат з ботом</button>':'')+'<button class="btn sec full" data-role="'+a.role+'" style="margin-top:8px">← Назад</button>');return}
+lgShow('<p class="lgp"><b>'+esc(a.label)+'</b></p>'+(err?'<p class="lge">'+esc(err)+'</p>':'')+'<form id="lgf"><label>Пароль</label><input type="password" id="lgpw" autocomplete="current-password" required><button class="btn full" style="margin-top:12px">Увійти</button></form><button class="btn sec full" data-role="'+a.role+'" style="margin-top:8px">← Назад</button>');
+const f=el('#lgf');f.dataset.id=id;setTimeout(()=>el('#lgpw').focus(),60);
+}
+document.addEventListener('click',e=>{
+if(!e.target.closest('#lw-login'))return;
+const r=e.target.closest('[data-role]'),a=e.target.closest('[data-acc]'),g=e.target.closest('[data-lg]');
+if(r)roleScreen(r.dataset.role);else if(a)passScreen(a.dataset.acc);
+else if(g){const v=g.dataset.lg;if(v==='back')loginScreen();else if(v==='retry'){ACC=null;loginScreen()}else if(v==='close'&&TG)TG.close()}
+});
+document.addEventListener('submit',async e=>{
+if(e.target.id!=='lgf')return;e.preventDefault();
+const id=e.target.dataset.id,pw=el('#lgpw').value,b=e.target.querySelector('button');b.disabled=true;b.textContent='Перевіряю…';
+try{const j=await call({kind:'login',acc:id,pass:pw,initData:TG?TG.initData:''});setTok(j.token);me=j;await start()}
+catch(err){passScreen(id,err.message)}
+});
+const setTok=t=>{tok=t;if(t)localStorage.setItem('lw_token',t);else localStorage.removeItem('lw_token')};
+
+/* ───── Запуск ───── */
+async function boot(){
+if(TG){try{TG.ready();TG.expand();TG.setHeaderColor('#111315');TG.setBackgroundColor('#111315');TG.disableVerticalSwipes&&TG.disableVerticalSwipes()}catch(e){}}
+try{
+if(TG){const j=await call({kind:'tg_login',initData:TG.initData});if(j.linked){setTok(j.token);me=j;return start()}setTok('');return loginScreen()}
+if(tok){try{me=await call({kind:'me',token:tok});return start()}catch(e){if(e.status===401)setTok('');else throw e}}
+loginScreen();
+}catch(e){el('#lw-load').innerHTML='<p class="lge">Немає зʼєднання з сервером.</p><button class="btn" onclick="location.reload()">Спробувати ще раз</button>'}
+}
+function freshState(){return{rate:0,e:[],n:[],w:'',vest:{},o:{},ad:{},ky:{},eje:{},mg2:1,me2:1}}
+async function start(){
+el('#lw-login').hidden=true;el('#lw-load').hidden=false;
+const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
+if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true}           // незбережені зміни з цього телефона
+else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false}
+setMeta();
+el('#lw-load').hidden=true;
+const s=document.createElement('script');s.src='app.js?v=1';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+}
+
+/* ───── Синхронізація ───── */
+let last=null,seq=0;
+function push(S){last=S;seq++;dirty=true;setMeta();clearTimeout(timer);timer=setTimeout(flush,700)}
+async function flush(keep){
+clearTimeout(timer);if(!dirty)return;
+if(busy){again=true;return}busy=true;
+try{
+const data=last||JSON.parse(localStorage.getItem(LW.key)||'null');if(!data)return;
+const sent=seq,j=await call({kind:'save',token:tok,data,rev,force:true},keep);
+rev=j.rev;dirty=seq!==sent;setMeta();if(dirty)again=true;
+}catch(e){if(e.status===401){toast('Сесія закінчилась — увійди знову',4000);setTimeout(()=>location.reload(),1500)}else toast('Немає зʼєднання — збережу, щойно зʼявиться інтернет',3000)}
+finally{busy=false;if(again){again=false;flush()}}
+}
+document.addEventListener('visibilitychange',async()=>{
+if(!me)return;
+if(document.hidden){flush(true);return}
+if(dirty){flush();return}
+try{const j=await call({kind:'rev',token:tok});if(j.rev>rev&&!dirty){toast('Оновлюю дані з іншого телефона…');setTimeout(()=>location.reload(),600)}}catch(e){}
+});
+addEventListener('online',()=>flush());
+addEventListener('pagehide',()=>flush(true));
+
+/* ───── Акаунт: кнопка в шапці ───── */
+function accBtn(){
+const h=el('header h1');if(!h||el('#lwa'))return;
+const b=document.createElement('button');b.id='lwa';b.type='button';b.textContent='👤 '+shortLabel();b.onclick=accMenu;h.appendChild(b);
+}
+const shortLabel=()=>(me.label||'').replace('Лідер магазину ','Маг. ').replace('Лідер продукції','Прод.').replace(' · Акаунт ',' · ').replace(' · Зміна ',' · ');
+function accMenu(){
+let m=el('#lwm');if(!m){m=document.createElement('div');m.id='lwm';document.body.appendChild(m)}
+m.hidden=false;
+m.innerHTML='<div class="sh"><h3>👤 '+esc(me.label)+'</h3><div class="pr">Дані цього акаунта зберігаються на сервері й однакові на всіх телефонах, де ти в нього увійшов.</div>'
++'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
++'<button class="opt" data-lw="imp" style="text-align:left">📥 Імпорт даних (зі старого Lider Work)</button>'
++'<button class="opt" data-lw="out" style="text-align:left;color:var(--rd)">🚪 Вийти з акаунта</button>'
++'<button class="btn sec full" data-lw="x">Закрити</button></div>';
+}
+document.addEventListener('click',async e=>{
+const m=el('#lwm');if(!m||m.hidden||!e.target.closest('#lwm'))return;
+const b=e.target.closest('[data-lw]');
+if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}
+const v=b.dataset.lw;
+if(v==='x'){m.hidden=true;return}
+if(v==='exp'){const t=localStorage.getItem(LW.key)||'';let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';return}
+if(v==='imp'){m.innerHTML='<div class="sh big"><h3>📥 Імпорт даних</h3><div class="pr">Встав сюди дані, скопійовані зі старого Lider Work. Поточні дані цього акаунта буде замінено.</div><textarea id="lwi" style="min-height:30vh" placeholder="{…}"></textarea><div class="row"><button class="btn sec" data-lw="x" style="flex:1">Скасувати</button><button class="btn" data-lw="impgo" style="flex:1">Імпортувати</button></div></div>';return}
+if(v==='impgo'){let d;try{d=JSON.parse(el('#lwi').value.trim())}catch(err){b.textContent='Це не схоже на дані Lider Work';return}
+if(!d||typeof d!=='object'||Array.isArray(d)||!('n' in d||'w' in d||'e' in d)){b.textContent='Це не схоже на дані Lider Work';return}
+b.disabled=true;b.textContent='Зберігаю…';localStorage.setItem(LW.key,JSON.stringify(d));last=d;dirty=true;setMeta();await flush();
+if(dirty){b.disabled=false;b.textContent='Не вдалося зберегти, спробуй ще раз';return}location.reload();return}
+if(v==='out'){if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно вийти? Тапни ще раз';return}
+await flush();try{await call({kind:'logout',token:tok})}catch(err){}
+setTok('');localStorage.removeItem(LW.key);localStorage.removeItem(metaK());location.reload()}
+});
+
+/* ───── PDF: у Telegram надсилаємо файлом у чат з ботом, у браузері — завантажуємо ───── */
+async function savePdf(name,blob){
+if(TG&&me){const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=32768)s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));
+await call({kind:'pdf',token:tok,name,b64:btoa(s)});return 'tg'}
+const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return 'dl';
+}
+
+setTimeout(boot,0);
+return{get key(){return 'liderwork_'+(me?me.acc:'x')},push,savePdf,toast};
+})();
