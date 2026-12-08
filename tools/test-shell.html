@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LiderWork Telegram</title>
+<meta name="claude:search" content="Тестовий стенд Telegram-застосунку Lider Work і L produkcja. Зверху перемикач акаунтів: магазин 1 і 2, зміни продукції A, B, C; нижче застосунок у рамці телефона. Дані зберігаються лише в браузері, без сервера.">
+<style>
+/* VOICE: робочий стенд, спокійний; IDEA: телефон на столі тестувальника; PICTURE: сам застосунок у рамці;
+   COLOUR and TYPE: кольори застосунку — графіт і помаранчевий, system-ui; LAYOUT: панель акаунтів зверху, телефон по центру */
+:root{color-scheme:dark;--bg:#0b0d0e;--card:#1b1f22;--c2:#242a2e;--tx:#f5f7f8;--mu:#9aa4aa;--ac:#ff7a1a;--ac2:#ff5a0f;--bd:#2c3338}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+.top{width:100%;max-width:980px;padding:14px 16px 10px}
+h1{margin:0 0 2px;font-size:22px;font-weight:800;letter-spacing:-.01em}h1 span{color:var(--ac)}
+.sub{color:var(--mu);font-size:13px;margin:0 0 12px}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.grp b{font-size:12px;color:var(--mu);font-weight:600;width:84px}
+.acc{min-height:38px;padding:7px 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.acc.on{background:linear-gradient(135deg,var(--ac),var(--ac2));border-color:transparent;color:#fff}
+.acc:focus-visible,.tool:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.tools{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.tool{min-height:38px;padding:7px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:600 13px inherit;font-family:inherit;cursor:pointer}
+.tool.rd{color:#ff5a5f}
+.phone{width:min(100%,410px);flex:none;height:clamp(640px,calc(100vh - 40px),860px);margin:6px 0 18px;border-radius:34px;border:8px solid #22272b;box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 0 0 1px #33393e;overflow:hidden;background:#111315}
+.phone iframe{width:100%;height:100%;border:0;display:block}
+@media(max-width:520px){.phone{border:0;border-radius:0;margin:0;height:88vh;min-height:560px}.grp b{width:100%}}
+</style>
+</head>
+<body>
+<div class="top">
+<h1>LiderWork <span>Telegram</span> · тест</h1>
+<p class="sub">Та сама програма, що в боті, але без сервера: дані лишаються тільки в цьому браузері. Обери акаунт, щоб побачити, що бачить кожен лідер.</p>
+<div class="grp"><b>Магазин 1</b><button class="acc" data-a="m1-1">Акаунт 1</button><button class="acc" data-a="m1-2">Акаунт 2</button></div>
+<div class="grp"><b>Магазин 2</b><button class="acc" data-a="m2-1">Акаунт 1</button><button class="acc" data-a="m2-2">Акаунт 2</button></div>
+<div class="grp"><b>Продукція</b><button class="acc" data-a="pr-a">Зміна A</button><button class="acc" data-a="pr-b">Зміна B</button><button class="acc" data-a="pr-c">Зміна C</button></div>
+<div class="tools"><button class="tool" id="rl">↻ Перезапустити</button><button class="tool rd" id="rs">Скинути дані цього акаунта</button></div>
+</div>
+<div class="phone"><iframe id="app" title="Застосунок"></iframe></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+let acc='m1-1';try{acc=localStorage.getItem('lwt_acc')||acc}catch(e){}
+const pageOf=a=>a.startsWith('pr-')?'prod.html':'lw.html';
+function open(a){
+acc=a;try{localStorage.setItem('lwt_acc',a)}catch(e){}
+document.querySelectorAll('.acc').forEach(b=>b.classList.toggle('on',b.dataset.a===a));
+$('#app').src=pageOf(a)+'#'+Date.now().toString(36);
+}
+document.querySelectorAll('.acc').forEach(b=>b.onclick=()=>open(b.dataset.a));
+$('#rl').onclick=()=>open(acc);
+$('#rs').onclick=e=>{const b=e.currentTarget;
+if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно скинути? Тапни ще раз';setTimeout(()=>{delete b.dataset.s;b.textContent='Скинути дані цього акаунта'},3000);return}
+try{['liderwork_','lprodukcja_','magazyn-weekend-v3_'].forEach(p=>localStorage.removeItem(p+acc))}catch(err){}
+delete b.dataset.s;b.textContent='Скинути дані цього акаунта';open(acc)};
+open(acc);
+}
+</script>
+</body>
+</html>
