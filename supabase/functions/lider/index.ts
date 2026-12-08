@@ -5,6 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  ?setup=1                                — зареєструвати вебхук, команди, кнопку мінізастосунку
 //  {kind:'accounts'}                       — список акаунтів (для екрана входу)
 //  {kind:'tg_login', initData}             — вхід у мінізастосунок без пароля, якщо цей Telegram уже увійшов у боті
+//  {kind:'tg_pick', initData, acc}        — вхід без пароля в акаунт, у який цей Telegram уже входив
 //  {kind:'login', acc, pass, initData?}    — вхід паролем (і привʼязка Telegram, якщо є initData)
 //  {kind:'load'|'save'|'logout', token}    — дані акаунта
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
@@ -106,16 +107,28 @@ async function linkOf(id: number) {
   return data ? await account(data.acc) : null;
 }
 
+// Telegram, який хоч раз увійшов паролем, далі входить у цей акаунт без пароля
+async function trusted(id: number, acc: string) {
+  const { data } = await sb.from("lw_trusted").select("acc").eq("tg_id", id).eq("acc", acc).maybeSingle();
+  return !!data;
+}
+async function trustedList(id: number) {
+  const { data } = await sb.from("lw_trusted").select("acc").eq("tg_id", id);
+  return (data || []).map((x) => x.acc as string);
+}
+const trust = (id: number, acc: string) => sb.from("lw_trusted").upsert({ tg_id: id, acc });
+
 async function roles(chat: number, editId?: number) {
   await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "" });
   await show(chat, "<b>Lider Work</b> ⏱️\n\nЩоб почати, увійди в свій акаунт.\nХто ти?",
     kb([...ROLES.map(([r, t]) => [{ text: t, callback_data: "r:" + r }])]), editId);
 }
 async function pickAcc(chat: number, role: string, editId?: number) {
-  const L = (await accounts()).filter((a) => a.role === role);
+  const L = (await accounts()).filter((a) => a.role === role), T = await trustedList(chat);
+  const nm = (a: Acc) => (a.pass_hash && T.includes(a.id) ? "🔓 " : "") + short(a);
   const title = ROLES.find((r) => r[0] === role)?.[1] || "";
   const q = role === "pr" ? "Обери свою зміну:" : "Обери акаунт:";
-  const rows: Btn[][] = role === "pr" ? [L.map((a) => ({ text: short(a), callback_data: "a:" + a.id }))] : L.map((a) => [{ text: short(a), callback_data: "a:" + a.id }]);
+  const rows: Btn[][] = role === "pr" ? [L.map((a) => ({ text: nm(a), callback_data: "a:" + a.id }))] : L.map((a) => [{ text: nm(a), callback_data: "a:" + a.id }]);
   rows.push([{ text: "← Назад", callback_data: "back" }]);
   await show(chat, `<b>${esc(title)}</b>\n${q}`, kb(rows), editId);
 }
@@ -145,6 +158,12 @@ async function onMessage(m: any) {
   const chat = m.chat.id as number, text = String(m.text || "").trim();
   const st = await botRow(chat);
   if (/^\/logout\b/.test(text)) { await logout(chat); return roles(chat); }
+  if (/^\/forget\b/.test(text)) {
+    await logout(chat);
+    await sb.from("lw_trusted").delete().eq("tg_id", chat);
+    await show(chat, "🧹 Готово: цей Telegram забуто. Наступного разу для входу в будь-який акаунт знадобиться пароль.");
+    return roles(chat);
+  }
   if (/^\/(start|menu)\b/.test(text) || !st.step) {
     const a = await linkOf(chat);
     return a ? menu(chat, a) : roles(chat);
@@ -191,12 +210,13 @@ async function onMessage(m: any) {
   return roles(chat);
 }
 // deno-lint-ignore no-explicit-any
-async function finishLogin(chat: number, from: any, a: Acc, pre = "") {
+async function finishLogin(chat: number, from: any, a: Acc, pre = "", editId?: number) {
   await sb.from("lw_sessions").delete().eq("tg_id", chat);
   const up = await sb.from("lw_links").upsert({ tg_id: chat, acc: a.id, username: from.username || "", linked_at: new Date().toISOString() });
   if (up.error) throw up.error;
+  await trust(chat, a.id);
   await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "", fails: 0, locked_until: null });
-  await menu(chat, a, undefined, pre + "✅ ");
+  await menu(chat, a, editId, pre + "✅ ");
 }
 
 // deno-lint-ignore no-explicit-any
@@ -206,8 +226,13 @@ async function onCallback(q: any) {
   if (!chat) return;
   if (d === "back") return roles(chat, mid);
   if (d.startsWith("r:")) { await setBot(chat, { step: "" }); return pickAcc(chat, d.slice(2), mid); }
-  if (d.startsWith("a:")) { const a = await account(d.slice(2)); return a ? askPass(chat, a, mid) : roles(chat, mid); }
-  if (d === "logout") { await logout(chat); await show(chat, "Ти вийшов з акаунта 👋", undefined, mid); return roles(chat); }
+  if (d.startsWith("a:")) {
+    const a = await account(d.slice(2));
+    if (!a) return roles(chat, mid);
+    if (a.pass_hash && await trusted(chat, a.id)) return finishLogin(chat, q.from, a, "🔓 Пароль не потрібен — цей Telegram уже входив у цей акаунт.\n\n", mid);
+    return askPass(chat, a, mid);
+  }
+  if (d === "logout") { await logout(chat); await show(chat, "Ти вийшов з акаунта 👋\nПовторний вхід у нього — без пароля. Щоб Telegram забув усі акаунти, надішли /forget.", undefined, mid); return roles(chat); }
   if (d === "switch") { await logout(chat); return roles(chat, mid); }
 }
 
@@ -240,6 +265,7 @@ async function webLogin(accId: string, pass: string, initData: string) {
   if (u) {
     await sb.from("lw_sessions").delete().eq("tg_id", u.id);
     await sb.from("lw_links").upsert({ tg_id: u.id, acc: a.id, username: u.username || "", linked_at: new Date().toISOString() });
+    await trust(u.id, a.id);
   }
   return json(await loginResult(a, u ? u.id : null));
 }
@@ -264,7 +290,7 @@ Deno.serve(async (req) => {
       if (!TOKEN) return noToken();
       const hook = `${SB_URL}/functions/v1/lider`;
       const a = await tg("setWebhook", { url: hook, secret_token: await hookSecret(), allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
-      await tg("setMyCommands", { commands: [{ command: "start", description: "Меню / вхід" }, { command: "logout", description: "Вийти з акаунта" }] });
+      await tg("setMyCommands", { commands: [{ command: "start", description: "Меню / вхід" }, { command: "logout", description: "Вийти з акаунта" }, { command: "forget", description: "Забути цей Telegram (знову питати пароль)" }] });
       await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Lider Work", web_app: { url: APP } } });
       await tg("setMyShortDescription", { short_description: "Облік годин, впущання й працівників для лідерів змін ⏱️" });
       await tg("setMyDescription", { description: "⏱️ Lider Work\n\nОблік робочого часу, впущання на зміни, працівники й звіти — прямо в Telegram.\n\nНатисни «Почати» й увійди в свій акаунт: лідер магазину 1, лідер магазину 2 або лідер продукції (зміна A, B чи C)." });
@@ -292,7 +318,19 @@ Deno.serve(async (req) => {
     switch (body.kind) {
       case "accounts": {
         const L = await accounts();
-        return json({ roles: ROLES, accounts: L.map((a) => ({ id: a.id, role: a.role, label: a.label, short: short(a), has_pass: !!a.pass_hash })) });
+        const u = body.initData && TOKEN ? await tgUser(String(body.initData)) : null;
+        const T = u ? await trustedList(u.id) : [];
+        return json({ roles: ROLES, accounts: L.map((a) => ({ id: a.id, role: a.role, label: a.label, short: short(a), has_pass: !!a.pass_hash, trusted: !!a.pass_hash && T.includes(a.id) })) });
+      }
+      case "tg_pick": {
+        if (!TOKEN) return noToken();
+        const u = await tgUser(String(body.initData || ""));
+        if (!u) return json({ error: "bad initData" }, 401);
+        const a = await account(String(body.acc || ""));
+        if (!a || !a.pass_hash || !await trusted(u.id, a.id)) return json({ error: "Потрібен пароль" }, 401);
+        await sb.from("lw_sessions").delete().eq("tg_id", u.id);
+        await sb.from("lw_links").upsert({ tg_id: u.id, acc: a.id, username: u.username || "", linked_at: new Date().toISOString() });
+        return json(await loginResult(a, u.id));
       }
       case "tg_login": {
         if (!TOKEN) return json({ linked: false });

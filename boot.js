@@ -25,15 +25,16 @@ b.textContent=t;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.c
 let ACC=null,ROLES=[];
 function lgShow(html){const b=el('#lw-login');b.hidden=false;el('#lw-load').hidden=true;b.querySelector('.lgb').innerHTML=html}
 async function loginScreen(msg){
-if(!ACC){try{const j=await call({kind:'accounts'});ACC=j.accounts;ROLES=j.roles}catch(e){return lgShow('<p class="lge">Немає зʼєднання з сервером.</p><button class="btn full" data-lg="retry">Спробувати ще раз</button>')}}
+if(!ACC){try{const j=await call({kind:'accounts',initData:TG?TG.initData:''});ACC=j.accounts;ROLES=j.roles}catch(e){return lgShow('<p class="lge">Немає зʼєднання з сервером.</p><button class="btn full" data-lg="retry">Спробувати ще раз</button>')}}
 lgShow((msg?'<p class="lge">'+esc(msg)+'</p>':'')+'<p class="lgp">Увійди в свій акаунт. Хто ти?</p>'+ROLES.map(r=>'<button class="opt" data-role="'+r[0]+'">'+esc(r[1])+'</button>').join('')+(TG?'':'<p class="lgn">Найзручніше — через Telegram-бота: там застосунок відкривається одразу з твоїми даними.</p>'));
 }
 function roleScreen(role){
 const L=ACC.filter(a=>a.role===role),t=(ROLES.find(r=>r[0]===role)||[])[1]||'';
-lgShow('<p class="lgp"><b>'+esc(t)+'</b><br>'+(role==='pr'?'Обери свою зміну:':'Обери акаунт:')+'</p>'+(role==='pr'?'<div class="lgr">':'')+L.map(a=>'<button class="opt" data-acc="'+a.id+'">'+esc(a.short)+'</button>').join('')+(role==='pr'?'</div>':'')+'<button class="btn sec full" data-lg="back">← Назад</button>');
+lgShow('<p class="lgp"><b>'+esc(t)+'</b><br>'+(role==='pr'?'Обери свою зміну:':'Обери акаунт:')+'</p>'+(role==='pr'?'<div class="lgr">':'')+L.map(a=>'<button class="opt" data-acc="'+a.id+'">'+(a.trusted?'🔓 ':'')+esc(a.short)+'</button>').join('')+(role==='pr'?'</div>':'')+'<button class="btn sec full" data-lg="back">← Назад</button>');
 }
-function passScreen(id,err){
+async function passScreen(id,err){
 const a=ACC.find(x=>x.id===id);
+if(a.trusted&&TG&&!err){lgShow('<p class="lgp">Входжу в <b>'+esc(a.label)+'</b>…</p>');try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:id});setTok(j.token);me=j;return start()}catch(e){a.trusted=false}}
 if(!a.has_pass){lgShow('<p class="lgp"><b>'+esc(a.label)+'</b></p><p class="lgn">Пароль для цього акаунта ще не створено. Перший вхід — через Telegram-бота: натисни «Start», обери цей акаунт і придумай пароль.</p>'+(TG?'<button class="btn full" data-lg="close">Перейти в чат з ботом</button>':'')+'<button class="btn sec full" data-role="'+a.role+'" style="margin-top:8px">← Назад</button>');return}
 lgShow('<p class="lgp"><b>'+esc(a.label)+'</b></p>'+(err?'<p class="lge">'+esc(err)+'</p>':'')+'<form id="lgf"><label>Пароль</label><input type="password" id="lgpw" autocomplete="current-password" required><button class="btn full" style="margin-top:12px">Увійти</button></form><button class="btn sec full" data-role="'+a.role+'" style="margin-top:8px">← Назад</button>');
 const f=el('#lgf');f.dataset.id=id;setTimeout(()=>el('#lgpw').focus(),60);

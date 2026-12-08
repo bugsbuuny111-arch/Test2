@@ -72,3 +72,13 @@ alter table public.lw_sessions enable row level security;
 alter table public.lw_state enable row level security;
 alter table public.lw_web_fails enable row level security;
 revoke all on public.lw_accounts, public.lw_links, public.lw_bot, public.lw_sessions, public.lw_state, public.lw_web_fails from anon, authenticated;
+
+-- Telegram-акаунти, які вже входили в акаунт паролем: далі вхід без пароля
+create table if not exists public.lw_trusted (
+  tg_id bigint not null,
+  acc text not null references public.lw_accounts(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (tg_id, acc)
+);
+alter table public.lw_trusted enable row level security;
+revoke all on public.lw_trusted from anon, authenticated;
