@@ -4,6 +4,7 @@ const FN='https://qoqajsupdkyfmslxjvxy.supabase.co/functions/v1/lider';
 const KEY='sb_publishable_7j7mv4qvFtpkJShY8SDJwg_Z-hfZSu2';
 const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
 const el=s=>document.querySelector(s);
+const APP=document.body.dataset.app==='pr'?'pr':'lw';   // pr — L produkcja (produkcja.html), lw — Lider Work (index.html)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tok=localStorage.getItem('lw_token')||'',me=null,rev=0,dirty=false,timer=null,busy=false,again=false;
 const metaK=()=>'lw_meta_'+me.acc;
@@ -62,15 +63,19 @@ if(tok){try{me=await call({kind:'me',token:tok});return start()}catch(e){if(e.st
 loginScreen();
 }catch(e){el('#lw-load').innerHTML='<p class="lge">Немає зʼєднання з сервером.</p><button class="btn" onclick="location.reload()">Спробувати ще раз</button>'}
 }
-function freshState(){return{rate:0,e:[],n:[],w:'',vest:{},o:{},ad:{},ky:{},eje:{},mg2:1,me2:1}}
+function freshState(){return APP==='pr'?{n:[]}:{rate:0,e:[],n:[],w:'',vest:{},o:{},ad:{},ky:{},eje:{},mg2:1,me2:1}}
+/* Лідер продукції — у L produkcja, решта — у Lider Work */
+const pageFor=r=>r==='pr'?'pr':'lw';
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
+if(pageFor(me.role)!==APP){location.replace((APP==='pr'?'./':'produkcja.html')+location.hash);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
+if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true}           // незбережені зміни з цього телефона
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false}
 setMeta();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src='app.js?v=1';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=1':'app.js?v=1';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -106,7 +111,6 @@ let m=el('#lwm');if(!m){m=document.createElement('div');m.id='lwm';document.body
 m.hidden=false;
 m.innerHTML='<div class="sh"><h3>👤 '+esc(me.label)+'</h3><div class="pr">Дані цього акаунта зберігаються на сервері й однакові на всіх телефонах, де ти в нього увійшов.</div>'
 +'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
-+'<button class="opt" data-lw="imp" style="text-align:left">📥 Імпорт даних (зі старого Lider Work)</button>'
 +'<button class="opt" data-lw="out" style="text-align:left;color:var(--rd)">🚪 Вийти з акаунта</button>'
 +'<button class="btn sec full" data-lw="x">Закрити</button></div>';
 }
@@ -117,11 +121,6 @@ if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}
 const v=b.dataset.lw;
 if(v==='x'){m.hidden=true;return}
 if(v==='exp'){const t=localStorage.getItem(LW.key)||'';let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';return}
-if(v==='imp'){m.innerHTML='<div class="sh big"><h3>📥 Імпорт даних</h3><div class="pr">Встав сюди дані, скопійовані зі старого Lider Work. Поточні дані цього акаунта буде замінено.</div><textarea id="lwi" style="min-height:30vh" placeholder="{…}"></textarea><div class="row"><button class="btn sec" data-lw="x" style="flex:1">Скасувати</button><button class="btn" data-lw="impgo" style="flex:1">Імпортувати</button></div></div>';return}
-if(v==='impgo'){let d;try{d=JSON.parse(el('#lwi').value.trim())}catch(err){b.textContent='Це не схоже на дані Lider Work';return}
-if(!d||typeof d!=='object'||Array.isArray(d)||!('n' in d||'w' in d||'e' in d)){b.textContent='Це не схоже на дані Lider Work';return}
-b.disabled=true;b.textContent='Зберігаю…';localStorage.setItem(LW.key,JSON.stringify(d));last=d;dirty=true;setMeta();await flush();
-if(dirty){b.disabled=false;b.textContent='Не вдалося зберегти, спробуй ще раз';return}location.reload();return}
 if(v==='out'){if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно вийти? Тапни ще раз';return}
 await flush();try{await call({kind:'logout',token:tok})}catch(err){}
 setTok('');localStorage.removeItem(LW.key);localStorage.removeItem(metaK());location.reload()}
@@ -149,5 +148,5 @@ setTimeout(()=>{o.hidden=true;f.src='about:blank'},150);if(TG&&TG.BackButton){TG
 document.addEventListener('click',e=>{if(e.target.id==='lwmw')openWeekend()});
 
 setTimeout(boot,0);
-return{get key(){return 'liderwork_'+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast};
+return{get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast};
 })();
