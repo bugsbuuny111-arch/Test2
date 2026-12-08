@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  {kind:'tg_login', initData}             — вхід у мінізастосунок без пароля, якщо цей Telegram уже увійшов у боті
 //  {kind:'tg_pick', initData, acc}        — вхід без пароля в акаунт, у який цей Telegram уже входив
 //  {kind:'login', acc, pass, initData?}    — вхід паролем (і привʼязка Telegram, якщо є initData)
-//  {kind:'load'|'save'|'logout', token}    — дані акаунта
+//  {kind:'load'|'save'|'logout', token}    — дані акаунта; зі slot:'mw' — Magazyn weekend (лише магазин 1/2)
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
 // Токен бота — секрет LIDER_BOT_TOKEN у Supabase → Edge Functions → Secrets.
 
@@ -347,7 +347,22 @@ Deno.serve(async (req) => {
 
     const s = await sessionOf(String(body.token || ""));
     if (!s) return json({ error: "unauthorized" }, 401);
-    // Якщо Telegram вийшов з акаунта в боті — сесії цього Telegram уже видалені вище, тож сюди не потрапимо
+    // Додаткові розділи: Magazyn weekend — лише лідерам магазину 1 і 2
+    if (body.slot !== undefined && ["load", "rev", "save"].includes(body.kind)) {
+      const slot = String(body.slot), a = await account(s.acc);
+      if (slot !== "mw") return json({ error: "unknown slot" }, 400);
+      if (!a || (a.role !== "m1" && a.role !== "m2")) return json({ error: "forbidden" }, 403);
+      const { data: cur } = await sb.from("lw_slots").select("data, rev").eq("acc", s.acc).eq("slot", slot).maybeSingle();
+      if (body.kind === "load") return json({ data: cur?.data ?? null, rev: cur?.rev ?? 0 });
+      if (body.kind === "rev") return json({ rev: cur?.rev ?? 0 });
+      if (typeof body.data !== "object" || !body.data) return json({ error: "bad data" }, 400);
+      if (JSON.stringify(body.data).length > 1_000_000) return json({ error: "too big" }, 413);
+      const now = cur?.rev ?? 0;
+      if (cur && Number(body.rev || 0) !== now && !body.force) return json({ conflict: true, rev: now }, 409);
+      const up = await sb.from("lw_slots").upsert({ acc: s.acc, slot, data: body.data, rev: now + 1, updated_at: new Date().toISOString() });
+      if (up.error) throw up.error;
+      return json({ rev: now + 1 });
+    }
     switch (body.kind) {
       case "me": {
         const a = await account(s.acc);

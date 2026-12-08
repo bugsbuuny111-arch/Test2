@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAGAZYN weekend</title>
+<style>
+/*
+VOICE: робочий аркуш Excel складу, без прикрас
+IDEA: точна копія аркуша "MAGAZYN weekend"
+PICTURE: чотири блоки змін 2×2 на сірій рамці
+COLOUR and TYPE: сірі шапки, салатова смуга, чорні клітинки, зелені EWW і жовті EWL, Tahoma жирний
+LAYOUT: 2×2 на широкому екрані, стовпчиком на телефоні з прокруткою вбік
+*/
+:root{color-scheme:dark;--frame:#3b3b3b;--hd:#bfbfbf;--lime:#92d050;--num:#d8f0c8;--eww:#00b050;--ewl:#ffff00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1a1a1a;color:#eee;font:15px/1.3 Tahoma,Verdana,"Segoe UI",sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(1.5vw,8px)}
+header h1{font-size:17px;margin:0 auto 0 0}
+button,input,select{font:inherit;font-size:16px}
+.btn{min-height:40px;padding:0 14px;border-radius:6px;border:1px solid #555;background:#2c2c2c;color:#eee;cursor:pointer}
+.btn:focus-visible,.c:focus-visible,.ed:focus-visible{outline:2px solid #4cf;outline-offset:-2px}
+.btn.pri{background:#1f7a32;border-color:#2a9b42}.btn.del{background:#7a1f1f;border-color:#9b2a2a}
+.hint{margin:0;padding:0 max(1.5vw,8px) 10px;color:#999;font-size:13px}
+.vp{overflow:auto;height:calc(100dvh - var(--hh,110px));background:var(--frame);touch-action:pan-x pan-y;overscroll-behavior:contain}
+.sheet{display:grid;grid-template-columns:640px 640px;gap:0 30px;width:max-content;background:var(--frame);padding:12px 10px}
+.wrap{background:var(--frame)}
+.blk{width:640px;background:#000;color:#000;font-weight:700;border-right:1px solid #222}
+.ed{cursor:pointer;background:none;border:0;font:inherit;color:inherit;padding:0}
+.top{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--hd);font-size:19px;border-bottom:2px solid #000}
+.top .ed{padding:1px 6px;text-align:center}
+.title{background:var(--lime);text-align:center;font-size:22px;padding:15px 4px 14px;letter-spacing:.3px}
+.title.day{color:#1f6d80}.title.night{color:#b23a3a}
+.tbl{display:grid;grid-template-columns:36px repeat(3,minmax(0,1fr))}
+.corner{background:var(--lime)}
+.ch{background:var(--hd);text-align:center;font-size:19px;padding:1px 4px;border:1px solid #000;border-top:0}
+.nb{background:var(--num);font-size:12px;text-align:left;padding-left:5px;border-bottom:1px solid #8a8;line-height:20px}
+.c{position:relative;height:21px;font:700 15px/20px Tahoma,Verdana,sans-serif;text-align:left;padding:0 4px;white-space:nowrap;overflow:hidden;cursor:pointer;color:#000;border:0;border-right:1px solid #000;border-bottom:1px solid #000;background:#000}
+.c.eww{background:var(--eww);font-size:14px}.c.ewl{background:var(--ewl);padding-left:8px}
+.c.txt{color:#fff;overflow:visible;z-index:1;padding-left:26px;border-color:#000}
+.c.emp{border-color:#000}
+.c.emp:hover{background:#262626}
+.foot{display:flex;gap:6px;justify-content:flex-end;padding:6px 4px 0;background:var(--frame)}
+.foot .btn{min-height:32px;font-size:13px;padding:0 10px}
+dialog{border:1px solid #444;border-radius:10px;background:#222;color:#eee;padding:18px;width:min(420px,92vw)}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px;font-size:17px}
+dialog label{display:block;margin:10px 0 4px;color:#bbb;font-size:13px}
+dialog input{width:100%;min-height:44px;padding:0 10px;border-radius:6px;border:1px solid #555;background:#111;color:#eee}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.seg button.on[data-t=EWW]{background:var(--eww);color:#000}.seg button.on[data-t=EWL]{background:var(--ewl);color:#000}.seg button.on[data-t=TXT]{background:#eee;color:#000}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.c.dup{box-shadow:inset 0 0 0 3px var(--dc);padding-right:34px}
+.c .dn{position:absolute;right:3px;top:2px;height:16px;min-width:26px;padding:0 4px;border-radius:8px;background:var(--dc);color:#fff;font-size:11px;line-height:16px;text-align:center}
+.nodup .c.dup{box-shadow:none;padding-right:4px}.nodup .c .dn{display:none}
+.c.sel{outline:3px solid #ff3df0;outline-offset:-3px;z-index:2}
+.mv .c.emp{background:#0f2a3a}
+.mvbar{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px;background:#3a1050;color:#fff;font-size:15px;z-index:8}
+.mv .mvbar{display:flex}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#333;padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+.zm{display:flex;gap:4px;align-items:center}.zm .btn{min-width:44px;padding:0 10px}#zv{min-width:64px;font-size:14px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <h1 id="h1">MAGAZYN weekend</h1>
+  <div class="zm"><button class="btn" id="zOut" aria-label="Віддалити">−</button><button class="btn" id="zv" title="Вмістити на екран">100%</button><button class="btn" id="zIn" aria-label="Наблизити">+</button></div>
+  <button class="btn" id="bDates">Дати</button>
+  <button class="btn" id="bDup" aria-pressed="true">Однакові: увімк.</button>
+  <button class="btn" id="bCopy">Копіювати</button>
+  <button class="btn" id="bUndo">Скасувати</button>
+  <button class="btn del" id="bClear">Очистити людей</button>
+</header>
+<p class="hint">Масштаб: кнопки − / + (або два пальці). Кнопка з відсотками — вмістити все на екран. Щоб перемістити людину на інший день чи становисько: натисни на неї → «Перемістити» → натисни куди. Якщо там хтось є — вони поміняються місцями. Натисни на клітинку — додати, змінити або видалити людину. Натисни на дату, час, назву зміни чи колонки — змінити їх.</p>
+<div class="vp" id="vp"><div class="sheet" id="sheet"></div></div>
+
+<dialog id="dP">
+  <form id="fP">
+    <h2 id="pT">Клітинка</h2>
+    <label>Тип</label>
+    <div class="seg"><button type="button" class="btn" data-t="EWW">EWW</button><button type="button" class="btn" data-t="EWL">EWL</button><button type="button" class="btn" data-t="TXT">Напис</button></div>
+    <label for="pN" id="pL">Прізвище та ім'я</label>
+    <input id="pN" autocomplete="off">
+    <div class="row">
+      <button type="button" class="btn del" id="pDel">Видалити</button>
+      <button type="button" class="btn" id="pMove">Перемістити</button>
+      <button type="button" class="btn" id="pDup">Копіювати в…</button>
+      <button type="button" class="btn" id="pX">Скасувати</button>
+      <button type="submit" class="btn pri">Зберегти</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dT">
+  <form id="fT">
+    <h2 id="tT">Змінити</h2>
+    <input id="tN" autocomplete="off">
+    <div class="row"><button type="button" class="btn" id="tX">Скасувати</button><button type="submit" class="btn pri">Зберегти</button></div>
+  </form>
+</dialog>
+
+<dialog id="dD">
+  <form id="fD">
+    <h2>Дати вікенду</h2>
+    <label for="dS">Субота</label>
+    <input id="dS" type="date">
+    <p style="color:#999;font-size:13px;margin:8px 0 0">Неділя ставиться автоматично (наступний день). Люди лишаються.</p>
+    <div class="row"><button type="button" class="btn" id="dX">Скасувати</button><button type="submit" class="btn pri">Зберегти</button></div>
+  </form>
+</dialog>
+<div class="mvbar"><span id="mvT"></span><button class="btn" id="mvX">Скасувати</button></div>
+<div class="toast" id="toast"></div>
+<div id="mwmsg" style="padding:40px 20px;text-align:center;color:#999">Завантаження…</div>
+<script>
+/* Lider Work: дані Magazyn weekend зберігаються на сервері, окремо для кожного акаунта магазину */
+const MW=(()=>{
+const FN='https://qoqajsupdkyfmslxjvxy.supabase.co/functions/v1/lider',KEY0='sb_publishable_7j7mv4qvFtpkJShY8SDJwg_Z-hfZSu2';
+const tok=localStorage.getItem('lw_token')||'';let acc='',rev=0,last=null,timer=null,busy=false,seq=0,sent=0,again=false;
+async function call(b,keep){const r=await fetch(FN,{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:KEY0},body:JSON.stringify(Object.assign({token:tok,slot:'mw'},b))});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}return j}
+function msg(t){const m=document.getElementById('mwmsg');m.hidden=!t;m.textContent=t||''}
+async function flush(keep){clearTimeout(timer);if(!last||seq===sent)return;if(busy){again=true;return}busy=true;const s=seq;
+try{const j=await call({kind:'save',data:last,rev,force:true},keep);rev=j.rev;sent=s}catch(e){}finally{busy=false;if(again||seq!==sent){again=false;timer=setTimeout(flush,1500)}}}
+function push(S){last=S;seq++;clearTimeout(timer);timer=setTimeout(flush,700)}
+addEventListener('pagehide',()=>flush(true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(true)});
+(async()=>{
+document.querySelectorAll('header,.hint,.vp').forEach(x=>x.style.visibility='hidden');
+if(!tok)return msg('Спершу увійди в Lider Work.');
+try{
+const me=await call({kind:'me'});acc=me.acc;
+if(me.role!=='m1'&&me.role!=='m2')return msg('Magazyn weekend доступний лише лідерам магазину 1 і 2.');
+const j=await call({kind:'load'});rev=j.rev;
+if(j.data)localStorage.setItem('magazyn-weekend-v3_'+acc,JSON.stringify(j.data));else localStorage.removeItem('magazyn-weekend-v3_'+acc);
+}catch(e){return msg(e.status===401?'Сесія закінчилась — відкрий Lider Work ще раз.':'Немає зʼєднання з сервером.')}
+msg('');document.querySelectorAll('header,.hint,.vp').forEach(x=>x.style.visibility='');
+const s=document.createElement('script');s.textContent=document.getElementById('mwmain').textContent;document.body.appendChild(s);
+})();
+return{get key(){return 'magazyn-weekend-v3_'+acc},push,flush};
+})();
+</script>
+
+<script type="text/plain" id="mwmain">
+{
+const KEY=MW.key;
+const W=n=>({t:'EWW',n}),L=n=>({t:'EWL',n}),T=n=>({t:'TXT',n});
+const mk=(rows,data)=>{const g=[];for(let r=0;r<rows;r++)g.push([data[r]?.[0]||null,data[r]?.[1]||null,data[r]?.[2]||null]);return g};
+const DEF={sat:'2026-12-05',blocks:[
+ {day:0,time:'06:00-18:00',sh:'WB',cols:['FG 3','SKANER 3','ZWROTY 1'],g:mk(10,[
+  [L('Litvinov Ivan'),L('Otsikevych Oleh')],
+  [L('Nekrasov Nazar'),L('Minchuk Ivan')],
+  [L('Pidhainyi Wadym'),L('Vasyltsev Oleksandr')]])},
+ {day:1,time:'06:00-18:00',sh:'WB',cols:['FG 3 EJE','SKANER 3','ZWROTY  1'],g:mk(10,[])},
+ {day:0,time:'18:00-06:00',sh:'WA',cols:['FG 2','SKANER 3','ZWROTY 1'],g:mk(8,[])},
+ {day:1,time:'18:00-06:00',sh:'WA',cols:['FG 3 EJE','SKANER 3','ZWROTY 1'],g:mk(8,[
+  [L('Litvinov Ivan'),L('Otsikevych Oleh')],
+  [L('Pidhainyi Wadym'),L('Malikov Oleksandr')],
+  [null,L('Vasyltsev Oleksandr')]])}
+]};
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S,hist=[];
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.blocks)S=clone(DEF);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};MW.push(S)};
+const push=()=>{hist.push(clone(S));if(hist.length>50)hist.shift()};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parse=d=>{const[y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd)};
+const p2=n=>String(n).padStart(2,'0');
+const fmt=d=>p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear();
+const dateOf=day=>{const d=parse(S.sat);d.setDate(d.getDate()+day);return d};
+const label=p=>p.t==='TXT'?p.n:p.t+' '+p.n;
+const isNight=t=>/^1[5-9]|^2/.test(t.trim());
+const sheet=document.getElementById('sheet');
+
+const DC=['#e0002a','#1a5cff','#d400c8','#ff7a00','#00a3c4','#7b2cff','#8b4513','#ff3d8b','#005f5f','#555'];
+const key=p=>p.n.toLowerCase().replace(/\s*-\s*eje\s*$/,'').replace(/\s+/g,' ').trim();
+function render(){
+  const cnt={};S.blocks.forEach(B=>B.g.forEach(r=>r.forEach(p=>{if(p&&p.t!=='TXT'){const k=key(p);cnt[k]=(cnt[k]||0)+1}})));
+  const col={};let ci0=0;for(const k in cnt)if(cnt[k]>1)col[k]=DC[ci0++%DC.length];
+  const a=dateOf(0),b=dateOf(1);
+  document.getElementById('h1').textContent=`MAGAZYN weekend ${p2(a.getDate())}.${p2(b.getDate())}.${p2(b.getMonth()+1)}`;
+  sheet.innerHTML=S.blocks.map((B,bi)=>{
+    let h='<div class="corner"></div>'+B.cols.map((c,ci)=>`<button class="ch ed" data-k="col" data-b="${bi}" data-c="${ci}">${esc(c)}</button>`).join('');
+    B.g.forEach((row,r)=>{
+      h+=`<div class="nb">${r+1}.</div>`;
+      row.forEach((p,ci)=>{
+        h+=p?(()=>{const k=p.t!=='TXT'&&key(p),d=k&&col[k];return `<button class="c ${p.t.toLowerCase()}${d?' dup':''}${mv&&mv.b===bi&&mv.r===r&&mv.c===ci?' sel':''}"${d?` style="--dc:${d}"`:''} data-b="${bi}" data-r="${r}" data-c="${ci}">${esc(label(p))}${d?`<span class="dn">×${cnt[k]}</span>`:''}</button>`})()
+            :`<button class="c emp" data-b="${bi}" data-r="${r}" data-c="${ci}" aria-label="Порожньо"></button>`;
+      });
+    });
+    return `<div><div class="wrap"><div class="blk">
+      <div class="top"><button class="ed" data-k="date">${fmt(dateOf(B.day))}</button><button class="ed" data-k="time" data-b="${bi}">${esc(B.time)}</button><button class="ed" data-k="date">${B.day?'Niedziela':'Sobota'}</button></div>
+      <button class="title ed ${isNight(B.time)?'night':'day'}" data-k="sh" data-b="${bi}" style="display:block;width:100%">MAGAZYN ZMIANA ${esc(B.sh)}</button>
+      <div class="tbl">${h}</div></div></div>
+      <div class="foot"><button class="btn" data-k="add" data-b="${bi}">+ рядок</button><button class="btn" data-k="rem" data-b="${bi}">− рядок</button></div></div>`;
+  }).join('');
+}
+
+/* cell dialog */
+const dP=document.getElementById('dP'),pN=document.getElementById('pN');
+let cur=null,type='EWW';
+const setType=t=>{type=t;dP.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));document.getElementById('pL').textContent=t==='TXT'?'Текст напису':"Прізвище та ім'я"};
+dP.querySelectorAll('.seg button').forEach(x=>x.addEventListener('click',()=>{setType(x.dataset.t);pN.focus()}));
+document.getElementById('pX').onclick=()=>dP.close();
+let mv=null;
+function startMv(copy){
+  mv={...cur,copy};dP.close();
+  const p=S.blocks[cur.b].g[cur.r][cur.c];
+  document.body.classList.add('mv');
+  document.getElementById('mvT').textContent=(copy?'Копіювати: ':'Перемістити: ')+label(p)+' — натисни куди';
+  render();
+}
+function endMv(){mv=null;document.body.classList.remove('mv');render()}
+document.getElementById('pMove').onclick=()=>startMv(false);
+document.getElementById('pDup').onclick=()=>startMv(true);
+document.getElementById('mvX').onclick=endMv;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&mv)endMv()});
+function dropAt(b,r,c){
+  const src=S.blocks[mv.b].g[mv.r],dst=S.blocks[b].g[r];
+  if(mv.b===b&&mv.r===r&&mv.c===c){endMv();return}
+  if(mv.copy){
+    if(dst[c]){toast('Клітинка зайнята — вибери порожню');return}
+    push();dst[c]=clone(src[mv.c]);
+  }else{push();const t=dst[c];dst[c]=src[mv.c];src[mv.c]=t}
+  save();endMv();toast(mv?'':'Готово');
+}
+document.getElementById('pDel').onclick=()=>{push();S.blocks[cur.b].g[cur.r][cur.c]=null;save();render();dP.close();toast('Видалено')};
+document.getElementById('fP').addEventListener('submit',e=>{
+  e.preventDefault();
+  let n=pN.value.trim();
+  if(type!=='TXT')n=n.replace(/^EW[WL][\s-]*/i,'');
+  if(!n){pN.focus();return}
+  push();S.blocks[cur.b].g[cur.r][cur.c]={t:type,n};save();render();dP.close();
+});
+
+/* text dialog */
+const dT=document.getElementById('dT'),tN=document.getElementById('tN');let tCb=null;
+function ask(title,val,cb){document.getElementById('tT').textContent=title;tN.value=val;tCb=cb;dT.showModal();tN.select()}
+document.getElementById('tX').onclick=()=>dT.close();
+document.getElementById('fT').addEventListener('submit',e=>{e.preventDefault();const v=tN.value.trim();if(!v)return;push();tCb(v);save();render();dT.close()});
+
+/* dates */
+const dD=document.getElementById('dD'),dS=document.getElementById('dS');
+const openDates=()=>{dS.value=S.sat;dD.showModal()};
+document.getElementById('bDates').onclick=openDates;
+document.getElementById('dX').onclick=()=>dD.close();
+document.getElementById('fD').addEventListener('submit',e=>{e.preventDefault();if(!dS.value)return;push();S.sat=dS.value;save();render();dD.close()});
+
+sheet.addEventListener('click',e=>{
+  const el=e.target.closest('button');if(!el)return;
+  const b=+el.dataset.b,B=S.blocks[b],k=el.dataset.k;
+  if(el.classList.contains('c')){
+    const r=+el.dataset.r,c=+el.dataset.c,p=B.g[r][c];
+    if(mv){dropAt(b,r,c);return}
+    cur={b,r,c};
+    document.getElementById('pT').textContent=`${B.cols[c]} · рядок ${r+1}`;
+    for(const id of['pDel','pMove','pDup'])document.getElementById(id).style.display=p?'':'none';
+    pN.value=p?p.n:'';setType(p?p.t:'EWW');dP.showModal();pN.focus();return;
+  }
+  if(k==='date')openDates();
+  else if(k==='time')ask('Час зміни',B.time,v=>B.time=v);
+  else if(k==='sh')ask('Назва зміни (WA / WB)',B.sh,v=>B.sh=v);
+  else if(k==='col'){const c=+el.dataset.c;ask('Назва колонки',B.cols[c],v=>B.cols[c]=v)}
+  else if(k==='add'){push();B.g.push([null,null,null]);save();render()}
+  else if(k==='rem'){
+    const last=B.g[B.g.length-1];
+    if(B.g.length<=1)return;
+    if(last.some(Boolean)){toast('Останній рядок не порожній');return}
+    push();B.g.pop();save();render();
+  }
+});
+
+const bDup=document.getElementById('bDup');
+let dupOn=true;try{dupOn=localStorage.getItem('magazyn-weekend-dup')!=='0'}catch(e){}
+const applyDup=()=>{document.body.classList.toggle('nodup',!dupOn);bDup.textContent='Однакові: '+(dupOn?'увімк.':'вимк.');bDup.setAttribute('aria-pressed',dupOn)};
+applyDup();
+bDup.onclick=()=>{dupOn=!dupOn;applyDup();try{localStorage.setItem('magazyn-weekend-dup',dupOn?'1':'0')}catch(e){}};
+document.getElementById('bUndo').onclick=()=>{if(!hist.length){toast('Немає що скасувати');return}S=hist.pop();save();render();toast('Скасовано')};
+let armed=0;
+document.getElementById('bClear').onclick=e=>{
+  const t=e.currentTarget;
+  if(!armed){armed=1;t.textContent='Точно очистити?';setTimeout(()=>{armed=0;t.textContent='Очистити людей'},3000);return}
+  armed=0;t.textContent='Очистити людей';
+  push();S.blocks.forEach(B=>B.g=B.g.map(()=>[null,null,null]));save();render();toast('Очищено — «Скасувати» поверне');
+};
+document.getElementById('bCopy').onclick=async()=>{
+  const t=S.blocks.map(B=>[`${fmt(dateOf(B.day))} ${B.time} ${B.day?'Niedziela':'Sobota'} — MAGAZYN ZMIANA ${B.sh}`,
+    ...B.cols.map((c,ci)=>{const ps=B.g.map(r=>r[ci]).filter(Boolean);return c+':\n'+(ps.map((p,i)=>`  ${i+1}. ${label(p)}`).join('\n')||'  —')})].join('\n')).join('\n\n');
+  try{await navigator.clipboard.writeText(t);toast('Скопійовано')}catch(err){toast('Не вдалося скопіювати')}
+};
+let tt;
+function toast(m){const el=document.getElementById('toast');el.textContent=m;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),1800)}
+render();
+
+/* zoom */
+const vp=document.getElementById('vp'),zv=document.getElementById('zv'),hdr=document.getElementById('hdr');
+const ZK='magazyn-weekend-zoom';
+let z=null;try{z=parseFloat(localStorage.getItem(ZK))}catch(e){}
+const clamp=v=>Math.min(3,Math.max(.25,v));
+const fitZ=()=>clamp((vp.clientWidth-4)/sheet.scrollWidth);
+function setZ(v,cx,cy){
+  const old=z||1;v=clamp(v);
+  const px=cx??vp.clientWidth/2,py=cy??vp.clientHeight/2;
+  const sx=(vp.scrollLeft+px)/old,sy=(vp.scrollTop+py)/old;
+  z=v;sheet.style.zoom=v;
+  vp.scrollLeft=sx*v-px;vp.scrollTop=sy*v-py;
+  zv.textContent=Math.round(v*100)+'%';
+  try{localStorage.setItem(ZK,v)}catch(e){}
+}
+const setH=()=>document.documentElement.style.setProperty('--hh',(vp.getBoundingClientRect().top+4)+'px');
+setH();addEventListener('resize',setH);
+setZ(z&&z>0?z:fitZ());
+document.getElementById('zIn').onclick=()=>setZ(z*1.2);
+document.getElementById('zOut').onclick=()=>setZ(z/1.2);
+zv.onclick=()=>{setZ(fitZ());vp.scrollLeft=0;vp.scrollTop=0};
+vp.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=vp.getBoundingClientRect();setZ(z*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+let pd=0,pz=1;
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+vp.addEventListener('touchstart',e=>{if(e.touches.length===2){pd=dist(e.touches);pz=z}},{passive:true});
+vp.addEventListener('touchmove',e=>{
+  if(e.touches.length!==2||!pd)return;e.preventDefault();
+  const r=vp.getBoundingClientRect(),t=e.touches;
+  setZ(pz*dist(t)/pd,(t[0].clientX+t[1].clientX)/2-r.left,(t[0].clientY+t[1].clientY)/2-r.top);
+},{passive:false});
+vp.addEventListener('touchend',e=>{if(e.touches.length<2)pd=0});
+}
+</script>
+</body>
+</html>

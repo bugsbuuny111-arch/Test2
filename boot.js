@@ -134,6 +134,20 @@ await call({kind:'pdf',token:tok,name,b64:btoa(s)});return 'tg'}
 const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return 'dl';
 }
 
+/* ───── Magazyn weekend: лише для лідерів магазину 1 і 2, з плаваючої кнопки ───── */
+const isShop=()=>!!me&&(me.role==='m1'||me.role==='m2');
+function openWeekend(){
+if(!isShop())return;
+let o=el('#lwmwo');
+if(!o){o=document.createElement('div');o.id='lwmwo';o.innerHTML='<div class="bar"><button class="btn sec" type="button" id="lwmwx" style="padding:10px 14px">← Назад</button><b>Magazyn weekend</b></div><iframe title="Magazyn weekend"></iframe>';document.body.appendChild(o);
+el('#lwmwx').onclick=closeWeekend}
+o.hidden=false;o.querySelector('iframe').src='weekend.html?v=1';
+if(TG&&TG.BackButton){TG.BackButton.show();TG.BackButton.onClick(closeWeekend)}
+}
+function closeWeekend(){const o=el('#lwmwo');if(!o)return;const f=o.querySelector('iframe');try{f.contentWindow.MW&&f.contentWindow.MW.flush()}catch(e){}
+setTimeout(()=>{o.hidden=true;f.src='about:blank'},150);if(TG&&TG.BackButton){TG.BackButton.offClick(closeWeekend);TG.BackButton.hide()}}
+document.addEventListener('click',e=>{if(e.target.id==='lwmw')openWeekend()});
+
 setTimeout(boot,0);
-return{get key(){return 'liderwork_'+(me?me.acc:'x')},push,savePdf,toast};
+return{get key(){return 'liderwork_'+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast};
 })();

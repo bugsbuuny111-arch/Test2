@@ -82,3 +82,15 @@ create table if not exists public.lw_trusted (
 );
 alter table public.lw_trusted enable row level security;
 revoke all on public.lw_trusted from anon, authenticated;
+
+-- Додаткові розділи акаунта (slot 'mw' = Magazyn weekend, лише для ролей m1/m2)
+create table if not exists public.lw_slots (
+  acc text not null references public.lw_accounts(id) on delete cascade,
+  slot text not null,
+  data jsonb not null,
+  rev bigint not null default 1,
+  updated_at timestamptz not null default now(),
+  primary key (acc, slot)
+);
+alter table public.lw_slots enable row level security;
+revoke all on public.lw_slots from anon, authenticated;
