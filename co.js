@@ -1,5 +1,5 @@
-/* Панель координатора: вихідні людей, свята для всіх і склад людей магазинів 1, 2 та змін продукції A, B, C.
-   Дані бере й записує через сервер (co_load / co_off / co_hol / co_w); лідерам бот надсилає повідомлення. */
+/* Панель координатора: вихідні людей, склад людей і дані BHP магазинів 1, 2 та змін продукції A, B, C.
+   Дані бере й записує через сервер (co_load / co_off / co_w / co_p); лідерам бот надсилає повідомлення. */
 const $=s=>document.querySelector(s),esc=LW.esc;
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),td=()=>iso(new Date());
 const fd=d=>+d.slice(8)+'.'+d.slice(5,7);
@@ -13,12 +13,12 @@ return{name:s,lider,key:s.toLowerCase()}}
 function groups(w){const G=[];let g=null;(w||'').split('\n').forEach((raw,i)=>{const l=raw.trim();if(!l)return;const m=l.match(NUM);
 if(m){if(!g){g={h:'',i:-1,p:[]};G.push(g)}const p=pw(m[2]);if(p.key)g.p.push({...p,line:i,x:m[2]})}else{g={h:l,i,p:[]};G.push(g)}});return G}
 function renum(w){let c=0;return w.split('\n').map(l=>{const m=l.match(NUM);return m?(++c)+'. '+m[2]:l}).join('\n')}
-let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7);
+let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=3')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
-const j=await api({kind:'co_load'});P=j.places;render()}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=4')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
 const pname=id=>(P.find(p=>p.id===id)||{}).name||id;
@@ -27,10 +27,18 @@ function ranges(L){L=[...new Set(L)].sort();const R=[];L.forEach(d=>{const r=R[R
 function busy(b,on,t){b.disabled=on;if(on){b.dataset.t=b.textContent;b.textContent=t||'Зберігаю…'}else if(b.dataset.t)b.textContent=b.dataset.t}
 const sentT=j=>j.sent?' · повідомлено лідерам: '+j.sent:'';
 
-/* ───── Вихідні ───── */
+/* ───── Вихідні: календар, як у лідерів (тапни перший і останній день) ───── */
+const MN0=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+function rgDays(){const o=[];if(!rg.a)return o;for(let d=rg.a;d<=(rg.b||rg.a);d=dAdd(d,1))o.push(d);return o}
+function selOffs(){const O=new Set();if(!sel)return O;P.forEach(p=>{if(!sel.pl.includes(p.id))return;((p.o||{})[sel.key]||[]).forEach(d=>O.add(d));
+groups(wOf(p)).forEach(g=>g.p.forEach(x=>{if(x.key!==sel.key)return;(x.x.match(DRE)||[]).forEach(t=>{const[d,m,y]=t.split('.').map(Number);const Y=y?(y<100?2000+y:y):+cmo.slice(0,4);if(m>=1&&m<=12&&d>=1&&d<=31)O.add(Y+'-'+pad(m)+'-'+pad(d))})}))});return O}
+function vcal(){const[y,m]=cmo.split('-').map(Number),n=new Date(y,m,0).getDate(),lead=(new Date(y,m-1,1).getDay()+6)%7,O=selOffs(),R=new Set(rgDays());
+let h=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x=>'<span>'+x+'</span>').join('')+'<i></i>'.repeat(lead);
+for(let i=1;i<=n;i++){const c=y+'-'+pad(m)+'-'+pad(i);h+='<b data-c="'+c+'" class="'+(R.has(c)?'s':O.has(c)?'o':'')+(c===td()?' t':'')+'">'+i+'</b>'}
+return '<div class="cal"><div class="ch2"><button data-cm="-1">‹</button><b>'+MN0[m-1]+' '+y+'</b><button data-cm="1">›</button></div><div class="cg">'+h+'</div>'+(rg.a?'<div class="cb2"><button class="btn" style="flex:1" data-ac="1">Вихідні · '+R.size+' дн.</button><button class="btn sec" style="flex:1" data-ac="0">Зняти</button></div>':'<div class="empty">Тапни перший і останній день вихідних</div>')+'</div>'}
 function rv(){
 $('#vsel').innerHTML=sel?'<div class="sel"><div><b>'+esc(sel.name)+'</b><br>'+plTags(sel.pl)+'</div><button class="x" data-vx style="border:0;background:none;color:var(--mu);font-size:20px;cursor:pointer">×</button></div>':'';
-$('#vq').hidden=!!sel;
+$('#vq').hidden=!!sel;$('#vcal').innerHTML=sel?vcal():'';
 const q=$('#vq').value.trim().toLowerCase();
 $('#vsug').innerHTML=sel||!q?'':people().filter(x=>x.key.includes(q)).slice(0,30).map(x=>'<div class="pp" data-vp="'+esc(x.key)+'"><div><b>'+esc(x.name)+'</b><small>'+plTags(x.pl)+'</small></div></div>').join('')||'<div class="empty">Нікого не знайдено</div>';
 /* записи координатора з усіх місць: людина → дати → місця */
@@ -41,16 +49,17 @@ $('#vlist').innerHTML=rows.length?rows.map(x=>'<div class="pp"><div><b>'+esc(nam
 }
 $('#vq').oninput=rv;
 $('#v').addEventListener('click',async e=>{
-const p=e.target.closest('[data-vp]');if(p){sel=people().find(x=>x.key===p.dataset.vp);$('#vq').value='';rv();return}
-if(e.target.closest('[data-vx]')){sel=null;rv();$('#vq').focus();return}
+const p=e.target.closest('[data-vp]');if(p){sel=people().find(x=>x.key===p.dataset.vp);$('#vq').value='';rg={a:null,b:null};cmo=td().slice(0,7);rv();return}
+if(e.target.closest('[data-vx]')){sel=null;rg={a:null,b:null};rv();$('#vq').focus();return}
+const t=e.target;
+if(t.dataset.c){const c=t.dataset.c;rg=(!rg.a||rg.b)?{a:c,b:null}:(c<rg.a?{a:c,b:rg.a}:{a:rg.a,b:c});rv();return}
+if(t.dataset.cm){cmo=(()=>{const x=new Date(+cmo.slice(0,4),+cmo.slice(5)-1+(+t.dataset.cm),1);return x.getFullYear()+'-'+pad(x.getMonth()+1)})();rv();return}
+if(t.dataset.ac&&sel&&rg.a){const del=t.dataset.ac==='0',f=rg.a,to=rg.b||rg.a;if(rgDays().length>62)return LW.toast('Не більше 62 днів за раз');
+t.disabled=true;t.textContent='Зберігаю…';try{const j=await api({kind:'co_off',del,key:sel.key,name:sel.name,from:f,to,places:sel.pl});LW.toast((del?'Вихідні знято':'✓ Вихідні збережено')+sentT(j),3500);rg={a:null,b:null};await load()}catch(err){LW.toast(err.message,4000);rv()}return}
 const d=e.target.closest('[data-vd]');if(d){const[k,a,b,pl]=d.dataset.vd.split('|'),nm=(people().find(x=>x.key===k)||{}).name||k;
 if(!d.dataset.s){d.dataset.s=1;d.textContent='✓?';d.title='Тапни ще раз, щоб скасувати';setTimeout(()=>{delete d.dataset.s;d.textContent='×'},3000);return}
 d.disabled=true;try{const j=await api({kind:'co_off',del:true,key:k,name:nm,from:a,to:b,places:pl.split(',')});LW.toast('Вихідний скасовано'+sentT(j),3500);await load()}catch(err){LW.toast(err.message,4000);d.disabled=false}}
 });
-$('#vf').onchange=()=>{if(!$('#vt').value||$('#vt').value<$('#vf').value)$('#vt').value=$('#vf').value};
-$('#vadd').onclick=async()=>{const b=$('#vadd'),f=$('#vf').value,t=$('#vt').value||f;
-if(!sel)return LW.toast('Спершу знайди й обери людину');if(!f)return LW.toast('Обери дату');if(t<f)return LW.toast('«По» раніше за «З»');
-busy(b,true);try{const j=await api({kind:'co_off',key:sel.key,name:sel.name,from:f,to:t,places:sel.pl});LW.toast('✓ Вихідний збережено'+sentT(j),3500);sel=null;$('#vf').value='';$('#vt').value='';await load()}catch(err){LW.toast(err.message,4000)}busy(b,false)};
 
 /* ───── Люди: повна інформація, як у лідерів ───── */
 const isPr=p=>p.id.startsWith('pr-');
@@ -76,20 +85,21 @@ const ndOf=n=>n.d||iso(new Date(n.id));
 function pstats(p,m){const M={},al=p.al||{},cano=k=>al[k]||k;
 (p.n||[]).forEach(n=>{const D=ndOf(n);if(D.slice(0,7)!==m)return;const A=n.a||{},H=n.h||{},C=n.c||{},wd=new Date(D+'T00:00').getDay();
 parseN(n.t,n.mt).forEach(r=>{const k=cano(pw(r.x).key),o=M[k]||(M[k]={h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]});
-if(C[r.key]){const hx=H[r.key]!=null?H[r.key]:r.hh;o.h+=hx;o.days.add(D);o.sh.push({d:D,sl:r.sl,h:hx});if(wd===6)o.sa.add(D);if(wd===0)o.su.add(D)}
+if(C[r.key]){const hx=H[r.key]!=null?H[r.key]:r.hh;o.h+=hx;o.days.add(D);const z=o.sh.find(q=>q.d===D);if(z){z.h+=hx;z.sl=(z.sl||'—')+' + '+(r.sl||'—')}else o.sh.push({d:D,sl:r.sl,h:hx});if(wd===6)o.sa.add(D);if(wd===0)o.su.add(D)}
 else if(A[r.key])o.ab.push({d:D,sl:r.sl})})});return M}
 function poffs(p,x,m){const y=+m.slice(0,4),mm=+m.slice(5),O=new Set(((p.o||{})[x.key]||[]).filter(d=>d.slice(0,7)===m));
 (x.x.match(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g)||[]).forEach(t=>{const[d,mo,yy]=t.split('.').map(Number);const Y=yy?(yy<100?2000+yy:yy):0;if(mo===mm&&(!Y||Y===y))O.add(m+'-'+pad(d))});
 return[...O].sort()}
 const ejeT=v=>v===1?'є':v===0?'нема':'—';
 function info(p,x,m,ST){const s=ST[x.key]||{h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]},off=poffs(p,x,m);
-return{s,off,vest:(p.vest||{})[x.key]||'',ky:(p.ky||{})[x.key]||'',eje:(p.eje||{})[x.key],ad:(p.ad||{})[x.key]||'',ls:(p.ls||{})[x.key]||''}}
+return{s,off,vest:(p.vest||{})[x.key]||'',ky:(p.ky||{})[x.key]||'',eje:(p.eje||{})[x.key],ad:(p.ad||{})[x.key]||'',ls:(p.ls||{})[x.key]||'',b:(p.bhp||{})[x.key]||{}}}
 function rl(){const p=P.find(x=>x.id===cur)||P[0];if(!p)return;cur=p.id;
 $('#lp').innerHTML=P.map(x=>'<button data-lp="'+x.id+'"'+(x.id===cur?' class="on"':'')+'>'+esc(x.name)+'</button>').join('');
 $('#lmon').innerHTML='<button data-lmo="-1">‹</button><b>'+mlabel(mo)+'</b><button data-lmo="1">›</button>';
 const G=groups(wOf(p)),ST=pstats(p,mo);
 $('#lgw').hidden=isPr(p);
 $('#lg').innerHTML=G.filter(g=>g.h).map(g=>'<option value="'+g.i+'">'+esc(g.h)+'</option>').join('')+'<option value="-1">(в кінець списку)</option>';
+if(!$('#lbf').dataset.p||$('#lbf').dataset.p!==p.id){$('#lbf').innerHTML=bhpForm(p,{});$('#lbf').dataset.p=p.id}
 $('#lhint').textContent=isPr(p)?'На продукції людина додається в групу «Нові»: зелену чи червону сторону і час обирає лідер.':'';
 $('#ll').innerHTML=G.length?G.map(g=>'<div class="card">'+(g.h?'<h2>'+esc(g.h)+'<span class="hb">'+g.p.length+'</span></h2>':'')+(g.p.length?g.p.map(x=>{const I=info(p,x,mo,ST);
 return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🔑 '+esc(I.ky):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join(''):'<div class="card"><div class="empty">Список порожній. Додай першу людину.</div></div>';
@@ -102,7 +112,8 @@ box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">'
 +'<div class="mon"><button data-dmo="-1">‹</button><b>'+mlabel(mo)+'</b><button data-dmo="1">›</button></div>'
 +'<div class="grid" style="grid-template-columns:repeat(4,1fr)"><div><b>'+f(s.h)+'</b>годин</div><div><b>'+s.days.size+'</b>змін</div><div><b>'+I.off.length+'</b>вихідних</div><div><b style="color:var(--rd)">'+s.ab.length+'</b>не вийшов</div></div>'
 +'<div class="grid"><div><b>'+s.sa.size+'</b>субот</div><div><b>'+s.su.size+'</b>неділь</div><div><b>'+(I.eje===1?'є':I.eje===0?'нема':'—')+'</b>EJE</div></div>'
-+'<div class="card">'+[['🦺 Камізелька',I.vest||'—'],['🔑 Ключ',I.ky||'—'],['📅 Додано',I.ad?fd(I.ad)+'.'+I.ad.slice(0,4):'—'],['⏹ Остання зміна',I.ls?fd(I.ls)+'.'+I.ls.slice(0,4):'—']].map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1])+'</div></div>').join('')+'</div>'
++'<div class="card"><h2>BHP<button class="btn sec" data-de style="margin-left:auto;padding:6px 12px;font-size:13px">✎ Змінити</button></h2>'+bhpRows(p,x,I).map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1]||'—')+'</div></div>').join('')+'</div>'
++'<div class="card">'+[['📅 Додано',I.ad?fd(I.ad)+'.'+I.ad.slice(0,4):'—'],['⏹ Остання зміна',I.ls?fd(I.ls)+'.'+I.ls.slice(0,4):'—']].map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1])+'</div></div>').join('')+'</div>'
 +sec('Робочі зміни',s.sh.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(z=>'<div class="it"><div>'+DL(z.d)+'<small>'+esc(z.sl||'—')+'</small></div><div class="r">'+f(z.h)+' год</div></div>'),'Змін за цей місяць немає')
 +sec('Не вийшов <span style="color:var(--rd)">★</span>',s.ab.map(z=>'<div class="it"><div>'+DL(z.d)+'<small>'+esc(z.sl||'')+'</small></div><span style="color:var(--rd)">★</span></div>'),'Прогулів немає')
 +'<div class="card"><h2>Вихідні<span class="hb">'+I.off.length+'</span></h2>'+(I.off.length?'<div class="chips">'+I.off.map(d=>'<span class="chip rd">'+DL(d)+'</span>').join('')+'</div>':'<div class="empty">Вихідних за цей місяць немає</div>')+'</div>'
@@ -110,6 +121,7 @@ box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">'
 box.onclick=async e=>{if(e.target===box||e.target.closest('[data-dx]')){box.hidden=true;return}
 const mb=e.target.closest('[data-dmo]');if(mb){mo=shiftM(mo,+mb.dataset.dmo);rl();detail(p,i);return}
 if(e.target.closest('[data-dm]')){moveSheet(p,i);return}
+if(e.target.closest('[data-de]')){editBhp(p,x,i);return}
 const d=e.target.closest('[data-dd]');if(d){if(!d.dataset.s){d.dataset.s=1;d.textContent='Точно видалити? Тапни ще раз';return}
 d.disabled=true;try{const j=await saveW(p,delLine(wOf(p),i),'Видалено зі списку: '+x.name);LW.toast('Видалено'+sentT(j),3500);box.hidden=true;await load()}catch(err){LW.toast(err.message,4500);d.disabled=false}}}}
 async function saveW(p,w,note){return api({kind:'co_w',place:p.id,w:renum(w),base:p.w,note})}
@@ -125,7 +137,8 @@ $('#lmon').onclick=e=>{const b=e.target.closest('[data-lmo]');if(b){mo=shiftM(mo
 $('#ladd').onclick=async()=>{const b=$('#ladd'),p=P.find(x=>x.id===cur),nm=$('#ln').value.trim().replace(/\s+/g,' ');if(!nm)return LW.toast('Впиши прізвище та ім’я');
 const w=wOf(p),k=pw(nm).key;if(groups(w).some(g=>g.p.some(x=>x.key===k)))return LW.toast('Ця людина вже є в '+p.name);
 const gi=+$('#lg').value,gh=isPr(p)?NEWH:(groups(w).find(g=>g.i===gi)||{}).h;
-busy(b,true);try{const j=await saveW(p,addTo(p,w,gi,nm),'Додано: '+nm+(gh?' ('+gh+')':'')+(isPr(p)?' — обери сторону й час':''));LW.toast('✓ Додано'+sentT(j),3500);$('#ln').value='';await load()}catch(err){LW.toast(err.message,4500)}busy(b,false)};
+const bp=readBhp('#lbf');bp.key=k;
+busy(b,true);try{const j=await api({kind:'co_w',place:p.id,w:renum(addTo(p,w,gi,nm)),base:p.w,note:'Додано: '+nm+(gh?' ('+gh+')':'')+(isPr(p)?' — обери сторону й час':''),p:bp});LW.toast('✓ Додано'+sentT(j),3500);$('#ln').value='';$('#lbf').innerHTML=bhpForm(p,{});await load()}catch(err){LW.toast(err.message,4500)}busy(b,false)};
 $('#ll').onclick=e=>{const r=e.target.closest('[data-li]');if(r)detail(P.find(x=>x.id===cur),+r.dataset.li)};
 function moveSheet(p,i){const x=wOf(p).split('\n')[i].match(NUM);if(!x)return;const nm=pw(x[2]).name,raw=x[2];
 const box=$('#ntm');box.hidden=false;
@@ -152,22 +165,43 @@ const cs=cd.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));e.se
 return new Blob([...parts,...cd,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 const xe=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
 const colN=i=>{let s='';i++;while(i){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
-function sheetXml(rows,widths){const R=rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((v,ci)=>{const ref=colN(ci)+(ri+1),st=ri===0?' s="1"':'';
-return typeof v==='number'?'<c r="'+ref+'"'+st+'><v>'+v+'</v></c>':'<c r="'+ref+'" t="inlineStr"'+st+'><is><t xml:space="preserve">'+xe(v==null?'':v)+'</t></is></c>'}).join('')+'</row>').join('');
-return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+R+'</sheetData><autoFilter ref="A1:'+colN(widths.length-1)+rows.length+'"/></worksheet>'}
-function xlsx(sheets){const n=sheets.length,ws=sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheetXml(s.rows,s.w)]);
+const CF=n=>{const F=[['C2:C'+n,0,'OR($C2="00.00.00",AND(ISNUMBER($C2),$C2<TODAY()),AND(LEN($C2)=10,IFERROR(DATE(VALUE(RIGHT($C2,4)),VALUE(MID($C2,4,2)),VALUE(LEFT($C2,2)))<TODAY(),FALSE)),AND(LEN($C2)=7,IFERROR(DATE(VALUE(RIGHT($C2,4)),VALUE(LEFT($C2,2))+1,1)<=TODAY(),FALSE)))'],
+['F2:F'+n,1,'OR(LOWER(TRIM($F2))="ні",LOWER(TRIM($F2))="nie")'],['G2:G'+n,1,'AND($G2<>"",$G2<>"N/D",COUNTIF($G$2:$G$'+n+',$G2)>1)'],
+['C2:C'+n,1,'AND(LEFT($A2,3)="Mag",TRIM($C2)="")'],['E2:E'+n,1,'AND(LEFT($A2,3)="Mag",TRIM($E2)="")'],['F2:F'+n,1,'AND(LEFT($A2,3)="Mag",TRIM($F2)="")']];
+return F.map((f,i)=>'<conditionalFormatting sqref="'+f[0]+'"><cfRule type="expression" dxfId="'+f[1]+'" priority="'+(i+1)+'"><formula>'+xe(f[2])+'</formula></cfRule></conditionalFormatting>').join('')};
+function sheetXml(rows){const n=Math.max(rows.length,1000),R=rows.map((r,ri)=>'<row r="'+(ri+1)+'"'+(ri===0?' ht="36" customHeight="1"':'')+'>'+r.map((v,ci)=>{const ref=colN(ci)+(ri+1),st=ri===0?' s="1"':'';
+return v===''||v==null?(ri===0?'<c r="'+ref+'"'+st+'/>':''):'<c r="'+ref+'" t="inlineStr"'+st+'><is><t xml:space="preserve">'+xe(v)+'</t></is></c>'}).join('')+'</row>').join('');
+return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15.75"/><cols>'+BW.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+R+'</sheetData><autoFilter ref="A1:I'+rows.length+'"/>'+CF(n)+'</worksheet>'}
+function xlsx(sheets){const n=sheets.length,ws=sheets.map((s,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',sheetXml(s.rows)]);
 return zip([['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
 ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xe(s.name.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+'<definedNames>'+sheets.map((s,i)=>'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+xe(s.name.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31)).replace(/'/g,"''")+'\'!$A$1:$'+colN(s.w.length-1)+'$'+s.rows.length+'</definedName>').join('')+'</definedNames></workbook>'],
+['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>'<sheet name="'+xe(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets><definedNames>'+sheets.map((s,i)=>'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+xe(s.name)+'\'!$A$1:$I$'+s.rows.length+'</definedName>').join('')+'</definedNames></workbook>'],
 ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(n+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
-['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF7A1A"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+['xl/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="9"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD8E5F7"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="2"><dxf><font><b/></font><fill><patternFill patternType="solid"><bgColor rgb="FFF49999"/></patternFill></fill></dxf><dxf><fill><patternFill patternType="solid"><bgColor rgb="FFFFEA7F"/></patternFill></fill></dxf></dxfs></styleSheet>'],
 ...ws])}
-const HEAD=['Місце','Група','Прізвище та ім’я','Lider','Годин','Змін','Суботи','Неділі','Вихідних','Не вийшов','Камізелька','Ключ','EJE','Додано','Остання зміна','Дні вихідних','Дні «не вийшов»'],WID=[16,18,28,7,8,7,8,8,9,10,11,10,7,11,13,40,30];
-function exportRows(p,m){const ST=pstats(p,m),out=[];groups(wOf(p)).forEach(g=>g.p.forEach(x=>{const I=info(p,x,m,ST),s=I.s;
-out.push([p.name,g.h,x.name,x.lider?'так':'',Math.round(s.h*100)/100,s.days.size,s.sa.size,s.su.size,I.off.length,s.ab.length,I.vest,I.ky,I.eje===1?'є':I.eje===0?'нема':'',I.ad?fd(I.ad)+'.'+I.ad.slice(0,4):'',I.ls?fd(I.ls)+'.'+I.ls.slice(0,4):'',I.off.map(fd).join(', '),s.ab.map(z=>fd(z.d)).join(', ')])}));return out}
+/* Експорт — точна копія таблиці «BHP — облік» (польською) */
+const BH=['Zmiana/Dział','Imię nazwisko','Data ważności -Kask','Numer Kamizelki','Numer szafki','Szkolenie EJE','Numer Pieczątki','Data szkolenia na magazynie ','Data szkolenia wózki EJE'],BW=[19.43,21.43,10.71,13.14,10.86,12,11.71,13.71,15.86];
+const PLN={'m1':'Magazyn 1','m2':'Magazyn 2','pr-a':'Produkcja A','pr-b':'Produkcja B','pr-c':'Produkcja C'},ZMD={'m1':'Mag1','m2':'Mag2','pr-a':'A','pr-b':'B','pr-c':'C'},XORD=['pr-a','pr-b','pr-c','m1','m2'];
+function bhpRow(p,x){const b=(p.bhp||{})[x.key]||{},v=(p.vest||{})[x.key],e=(p.eje||{})[x.key],pr=isPr(p);
+return[b.zm||ZMD[p.id]||p.id,x.name,b.k||(pr?'N/D':''),v||(pr?'N/D':''),(p.ky||{})[x.key]||'',e===1?'TAK':e===0?'NIE':(pr?'N/D':''),b.pc||(pr?'':'N/D'),b.dm||'',b.dw||'']}
+function bhpRows2(p){const seen=new Set(),out=[];groups(wOf(p)).forEach(g=>g.p.forEach(x=>{if(seen.has(x.key))return;seen.add(x.key);out.push(bhpRow(p,x))}));return out.sort((a,b)=>a[1].localeCompare(b[1],'pl'))}
 $('#lx').onclick=async()=>{const b=$('#lx');busy(b,true,'Готую файл…');
-try{const per=P.map(p=>({name:p.name,rows:[HEAD,...exportRows(p,mo)],w:WID})),all={name:'Усі',rows:[HEAD,...per.flatMap(s=>s.rows.slice(1))],w:WID};
-const name='Працівники_'+mo+'.xlsx',r=await LW.savePdf(name,xlsx([all,...per]));LW.toast(r==='tg'?'📊 Файл надіслано в чат з ботом':'📊 Файл завантажено',3500)}catch(err){LW.toast('Не вдалося: '+err.message,4500)}busy(b,false)};
+try{const per={};P.forEach(p=>per[p.id]=bhpRows2(p));
+const sh=[{name:'Wszyscy',rows:[BH,...XORD.filter(id=>per[id]).flatMap(id=>per[id])]},...['m1','m2','pr-a','pr-b','pr-c'].filter(id=>per[id]).map(id=>({name:PLN[id],rows:[BH,...per[id]]}))];
+const name='BHP_ewidencja_'+td()+'.xlsx',r=await LW.savePdf(name,xlsx(sh));LW.toast(r==='tg'?'📊 Файл надіслано в чат з ботом':'📊 Файл завантажено',3500)}catch(err){LW.toast('Не вдалося: '+err.message,4500)}busy(b,false)};
+
+/* ───── Дані BHP: форма (додавання й редагування) ───── */
+const BF=[['zm','Zmiana/Dział','напр. A, WB, Mag2'],['k','Data ważności – Kask','DD.MM.RRRR'],['vest','Numer Kamizelki',''],['ky','Numer szafki',''],['eje','Szkolenie EJE',''],['pc','Numer Pieczątki',''],['dm','Data szkolenia na magazynie','DD.MM.RRRR'],['dw','Data szkolenia wózki EJE','DD.MM.RRRR']];
+function bhpForm(p,v){return BF.map(([k,l,ph])=>k==='eje'?'<label>'+l+'</label><select data-bf="eje"><option value="">—</option><option value="1"'+(v.eje===1?' selected':'')+'>TAK</option><option value="0"'+(v.eje===0?' selected':'')+'>NIE</option></select>'
+:'<label>'+l+'</label><input type="text" data-bf="'+k+'" value="'+esc(v[k]||'')+'" placeholder="'+esc(k==='zm'?ZMD[p.id]+' (типово)':ph)+'" autocomplete="off">').join('')}
+function readBhp(sel){const o={bhp:{}};document.querySelectorAll(sel+' [data-bf]').forEach(el=>{const k=el.dataset.bf,v=el.value.trim();
+if(k==='eje')o.eje=v===''?null:+v;else if(k==='vest'||k==='ky')o[k]=v;else o.bhp[k]=v});return o}
+function bhpRows(p,x,I){const r=bhpRow(p,x);return[['Zmiana/Dział',r[0]],['⛑ Kask — ważny do',I.b.k],['🦺 Kamizelka',I.vest],['🗄 Szafka',I.ky],['EJE',I.eje===1?'TAK':I.eje===0?'NIE':''],['🔖 Pieczątka',I.b.pc],['📘 Szkolenie na magazynie',I.b.dm],['🚜 Szkolenie wózki EJE',I.b.dw]]}
+function editBhp(p,x,i){const I=info(p,x,mo,{}),box=$('#ntm');box.hidden=false;
+box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">BHP · '+esc(x.name)+'</b><button data-ex>×</button></div><div id="ebf">'+bhpForm(p,{...I.b,vest:I.vest,ky:I.ky,eje:I.eje})+'</div><button class="btn full" data-es style="margin-top:12px">Зберегти</button></div>';
+box.onclick=async e=>{if(e.target===box||e.target.closest('[data-ex]')){detail(p,i);return}
+const b=e.target.closest('[data-es]');if(!b)return;const bp=readBhp('#ebf');bp.key=x.key;busy(b,true);
+try{await api({kind:'co_p',place:p.id,p:bp});LW.toast('✓ Збережено');await load();const q=P.find(z=>z.id===p.id);detail(q,i)}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 
 /* ───── Вкладки ───── */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));window.scrollTo(0,0)});

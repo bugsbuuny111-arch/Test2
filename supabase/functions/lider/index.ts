@@ -13,7 +13,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  {kind:'group'|'gsend', token, text}    — Telegram-група магазину (/group у групі): назва / надіслати список
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
 //  Координатор (роль co, koordynator.html): co_load — люди (з впущанням для статистики) і вихідні всіх магазинів і змін;
-//  co_off / co_w — вихідний людини, склад людей місця. Записує прямо в дані
+//  co_off / co_w / co_p — вихідний людини, склад людей місця, дані людини (камізелька, шафка, EJE, BHP). Записує прямо в дані
 //  лідерів (o, w) і тримає свої записи в data.co, щоб старий телефон лідера їх не затер.
 // Токен бота — секрет LIDER_BOT_TOKEN у Supabase → Edge Functions → Secrets.
 
@@ -342,9 +342,26 @@ async function notifyPlaces(ids: string[], text: string) {
 }
 // Телефон лідера зберігає свої дані: записи координатора лишаються, навіть якщо телефон бачив старі дані.
 // base — rev, який бачив телефон. Повертає true, якщо щось виправлено (телефону варто перезавантажитись).
-function coFix(d: Rec, co: Rec | undefined, base: number, serverW: unknown, full: boolean) {
+// Поля людини, які пише координатор (камізелька, шафка, EJE, BHP): co.pv[поле][людина] = rev запису
+const PF = ["vest", "ky", "eje", "bhp"];
+function coFix(d: Rec, sd: Rec | null | undefined, base: number, full: boolean) {
+  const co = sd?.co, serverW = sd?.w;
   if (!co || typeof co !== "object") return false;
   let ch = false;
+  for (const f of PF) {
+    const pv = co.pv?.[f];
+    if (!pv || !(f in d || full)) continue;
+    const src: Rec = sd?.[f] && typeof sd[f] === "object" ? sd[f] : {};
+    const o: Rec = d[f] && typeof d[f] === "object" ? d[f] : {};
+    let c = false;
+    for (const [k, r] of Object.entries(pv)) {
+      if (!((r as number) > base)) continue;
+      if (JSON.stringify(o[k]) === JSON.stringify(src[k])) continue;
+      if (src[k] === undefined) delete o[k]; else o[k] = src[k];
+      c = true;
+    }
+    if (c) { d[f] = o; ch = true; }
+  }
   if ("o" in d || full) {
     const o: Rec = d.o && typeof d.o === "object" ? d.o : {};
     for (const [k, m] of Object.entries(co.rm || {})) {
@@ -374,6 +391,24 @@ function coFix(d: Rec, co: Rec | undefined, base: number, serverW: unknown, full
   }
   return ch;
 }
+const BHPF = ["k", "pc", "dm", "dw", "zm"];
+const cleanS = (v: unknown) => String(v ?? "").trim().slice(0, 60);
+// p = {key, vest?, ky?, eje? (1|0|null), bhp?: {k, pc, dm, dw, zm}} — порожнє значення видаляє поле
+function setPerson(d: Rec, co: Rec, next: number, p: Rec) {
+  const key = String(p.key || "").toLowerCase().slice(0, 120);
+  if (!key) return;
+  co.pv = co.pv && typeof co.pv === "object" ? co.pv : {};
+  const mark = (f: string) => { co.pv[f] = co.pv[f] || {}; co.pv[f][key] = next; };
+  const obj = (f: string) => (d[f] = d[f] && typeof d[f] === "object" ? d[f] : {});
+  for (const f of ["vest", "ky"]) if (f in p) { const v = cleanS(p[f]); if (v) obj(f)[key] = v; else delete obj(f)[key]; mark(f); }
+  if ("eje" in p) { if (p.eje === 1 || p.eje === 0) obj("eje")[key] = p.eje; else delete obj("eje")[key]; mark("eje"); }
+  if (p.bhp && typeof p.bhp === "object") {
+    const cur: Rec = { ...(obj("bhp")[key] || {}) };
+    for (const f of BHPF) if (f in p.bhp) { const v = cleanS(p.bhp[f]); if (v) cur[f] = v; else delete cur[f]; }
+    if (Object.keys(cur).length) obj("bhp")[key] = cur; else delete obj("bhp")[key];
+    mark("bhp");
+  }
+}
 async function coApi(body: Rec) {
   const now = isoDay(new Date());
   switch (body.kind) {
@@ -382,7 +417,7 @@ async function coApi(body: Rec) {
       for (const p of PLACES) {
         const { data, rev } = await placeGet(p);
         out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, co: data?.co || {},
-          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {} });
+          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {} });
       }
       return json({ places: out, today: now });
     }
@@ -409,6 +444,13 @@ async function coApi(body: Rec) {
         : `📅 <b>Вихідний від координатора</b>\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
       return json({ ok: true, places: ids, sent });
     }
+    case "co_p": {
+      // Дані людини (камізелька, шафка, EJE, BHP) в одному місці
+      const p = placeOf(String(body.place || ""));
+      if (!p || !body.p || typeof body.p !== "object") return json({ error: "bad data" }, 400);
+      await placeMod(p, (d, co, next) => { setPerson(d, co, next, body.p); });
+      return json({ ok: true });
+    }
     case "co_w": {
       const p = placeOf(String(body.place || ""));
       if (!p || typeof body.w !== "string" || body.w.length > 40000) return json({ error: "bad data" }, 400);
@@ -418,6 +460,7 @@ async function coApi(body: Rec) {
         const curW = typeof d.w === "string" ? d.w : null;
         if (curW !== base && !(curW === "" && base === null)) { stale = true; return false; }
         d.w = body.w; co.wrev = next;
+        if (body.p) setPerson(d, co, next, body.p);
       });
       if (stale) return json({ error: "Список щойно змінив лідер — онови сторінку й повтори", stale: true }, 409);
       const note = String(body.note || "").slice(0, 300);
@@ -689,9 +732,9 @@ Deno.serve(async (req) => {
       let fix = false;
       if (sp.set && typeof sp.set === "object") {
         delete sp.set.co;
-        fix = coFix(sp.set, sh?.data?.co, Number(body.srev ?? 0), sh?.data?.w, false);
+        fix = coFix(sp.set, sh?.data, Number(body.srev ?? 0), false);
       }
-      if (Array.isArray(sp.del)) sp.del = sp.del.filter((k: string) => !["co", "o", "hol", "w"].includes(k));
+      if (Array.isArray(sp.del)) sp.del = sp.del.filter((k: string) => !["co", "o", "hol", "w", ...PF].includes(k));
       const empty = !(sp.set && Object.keys(sp.set).length) && !sp.del?.length && !sp.nu?.length && !sp.nd?.length;
       if (empty) return json({ rev: rev + 1, srev, sprev: srev, reload: fix || undefined });
       const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
@@ -720,7 +763,7 @@ Deno.serve(async (req) => {
         if (cur && base !== now && !body.force) return json({ conflict: true, rev: now }, 409);
         const rev = now + 1, co = cur?.data?.co;
         delete body.data.co;
-        const fix = coFix(body.data, co, base, cur?.data?.w, true);
+        const fix = coFix(body.data, cur?.data, base, true);
         if (co) body.data.co = co;
         const up = await sb.from("lw_state").upsert({ acc: s.acc, data: body.data, rev, updated_at: new Date().toISOString() });
         if (up.error) throw up.error;

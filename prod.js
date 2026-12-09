@@ -245,14 +245,20 @@ if(S.vest[key]){S.vest[nk]=S.vest[key];delete S.vest[key]}
 if(S.o[key]){S.o[nk]=(S.o[nk]||[]).concat(S.o[key]);delete S.o[key]}
 if(S.ls[key]){S.ls[nk]=S.ls[key];delete S.ls[key]}
 if(S.ad[key]){S.ad[nk]=S.ad[key];delete S.ad[key]}
+if(S.bhp&&S.bhp[key]){S.bhp[nk]=S.bhp[key];delete S.bhp[key]}
+if(S.ky&&S.ky[key]){S.ky[nk]=S.ky[key];delete S.ky[key]}
+if(S.eje&&S.eje[key]!==undefined){S.eje[nk]=S.eje[key];delete S.eje[key]}
 }
 return nk;
 }
+/* BHP людини (вписує координатор) — лише показ */
+const bhpCard=key=>{const b=(S.bhp||{})[key]||{},R=[['⛑ Каска дійсна до',b.k],['🗄 Шафка',S.ky&&S.ky[key]],['🔖 Печатка',b.pc],['📘 Навчання на складі',b.dm],['🚜 Навчання візки EJE',b.dw]].filter(r=>r[1]);
+return R.length?'<div class="card"><h2>BHP</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1])+'</div></div>').join('')+'<div class="pr">Вписує координатор.</div></div>':''};
 function delW(key){
 let i=widx(key);
 while(i>=0){const L=S.w.split('\n');L.splice(i,1);S.w=L.join('\n');i=widx(key)}
 renum();
-delete S.vest[key];delete S.o[key];delete S.ad[key];if(S.ls)delete S.ls[key];
+delete S.vest[key];delete S.o[key];delete S.ad[key];if(S.bhp)delete S.bhp[key];if(S.ky)delete S.ky[key];if(S.eje)delete S.eje[key];if(S.ls)delete S.ls[key];
 }
 function rmd(fc){
 const b=$('#mdl');b.hidden=!md;if(!md)return;
@@ -404,7 +410,7 @@ $('#wdet').innerHTML='<div class="mon"><button data-bk>‹</button><span class="
 +'<div class="row" style="margin-bottom:14px"><button class="btn" data-cpi style="flex:1">Скопіювати інформацію</button><button class="btn sec" data-wpg style="flex:1">Картка працівника</button></div>'+'<div class="card"><button class="btn sec full" data-dw style="color:var(--rd)">Видалити працівника</button></div>'
 +'<div class="grid g4"><div><b>'+f(R.h)+'</b>годин</div><div><b>'+R.days.size+'</b>змін</div><div><b>'+offs.size+'</b>вихідних</div><div><b class="rd">'+R.ab.length+'</b>не вийшов</div></div>'
 +'<div class="card"><h2>Відоволовування<span class="hb yl">'+DV.length+'</span></h2>'+(DV.length?'<div class="chips">'+DV.map(x=>'<span class="chip yl" data-dvd="'+x.d+'" style="cursor:pointer">'+DL(x.d)+(x.h?' · '+f(x.h)+' год':'')+' ›</span>').join('')+'</div>':'<div class="empty">Немає</div>')+'<div class="pr">'+(DV.length?'Всього '+f(DV.reduce((a,x)=>a+x.h,0))+' год. ':'')+'Рахується, коли людини немає в списку зміни її сторони. Якщо того дня її викликали на іншу сторону, не рахується. Вихідні працівника не рахуються. Тапни на день, щоб побачити списки.</div></div>'
-+'<div class="card"><h2 data-so style="cursor:pointer;margin-bottom:'+(wso?'12':'0')+'px">Робочі зміни<span class="hb">'+Object.keys(days).length+'</span><span class="chv'+(wso?' o':'')+'">›</span></h2>'+(!wso?'':Object.keys(days).length?Object.keys(days).sort().reverse().map(d=>{const L=days[d];return '<div class="it"><div>'+DL(d)+'<small>'+L.map(x=>(x.sl||'—')).join(' + ')+'</small></div><div class="r">'+f(L.reduce((a,x)=>a+x.h,0))+' год</div></div>'}).join(''):'<div class="empty">Змін за цей місяць немає</div>')+'</div>'
++bhpCard(key)+'<div class="card"><h2 data-so style="cursor:pointer;margin-bottom:'+(wso?'12':'0')+'px">Робочі зміни<span class="hb">'+Object.keys(days).length+'</span><span class="chv'+(wso?' o':'')+'">›</span></h2>'+(!wso?'':Object.keys(days).length?Object.keys(days).sort().reverse().map(d=>{const L=days[d];return '<div class="it"><div>'+DL(d)+'<small>'+L.map(x=>(x.sl||'—')).join(' + ')+'</small></div><div class="r">'+f(L.reduce((a,x)=>a+x.h,0))+' год</div></div>'}).join(''):'<div class="empty">Змін за цей місяць немає</div>')+'</div>'
 +'<div class="card"><h2>Не вийшов <span class="rd">★</span></h2>'+(R.ab.length?R.ab.map(x=>'<div class="it"><div>'+DL(x.d)+'<small>'+(x.sl||'')+'</small></div><span class="rd">★</span></div>').join(''):'<div class="empty">Прогулів немає</div>')+'</div>'
 +'<div class="card"><h2>Вихідні</h2>'+(offs.size?'<div class="chips">'+[...offs].sort().map(d=>'<span class="chip rd">'+DL(d)+'</span>').join('')+'</div>':'<div class="empty">Вихідних за цей місяць немає</div>')+calendar(key)+'<button class="btn sec full" data-lm style="margin-top:12px">Остання зміна'+(S.ls[wk]?' · '+fd(S.ls[wk]):'')+'</button></div>';
 }
