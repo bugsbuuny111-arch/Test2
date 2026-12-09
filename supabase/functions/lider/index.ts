@@ -221,23 +221,46 @@ async function viberConnect(chat: number, a: Acc, token: string) {
   if (up.error) throw up.error;
   await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${GRP_NAME[a.grp!]}.\nПісля «Скопіювати» список піде і в Telegram, і у Viber.\n\nВідключити: /unviber`);
 }
-async function sendViber(grp: string, text: string) {
+const CHG = "Зміни ‼️";
+type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | null;
+async function sendViber(grp: string, text: string, prev: Prev) {
   const { data: v } = await sb.from("lw_viber").select("token, from_id, name").eq("grp", grp).maybeSingle();
   if (!v) return null;
-  const r = await vb(v.token, "post", { from: v.from_id, type: "text", text: text.slice(0, 7000) });
+  // Viber-канал не вміє редагувати чи цитувати — надсилаємо новий список з позначкою
+  const r = await vb(v.token, "post", { from: v.from_id, type: "text", text: ((prev ? CHG + "\n\n" : "") + text).slice(0, 7000) });
   return r.status === 0 ? { ok: true } : { error: "Viber: " + (r.status_message || r.status) };
 }
-async function sendGroup(grp: string, text: string) {
-  const [t, v] = await Promise.all([sendTg(grp, text), sendViber(grp, text)]);
+// key — день і зміна генератора: повторне надсилання того самого списку зі змінами
+// редагує повідомлення в Telegram і відповідає на нього «Зміни ‼️», у Viber — новий пост
+async function sendGroup(grp: string, text: string, key = "") {
+  let prev: Prev = null;
+  if (key) {
+    const { data } = await sb.from("lw_posts").select("text, tg_chat, tg_msg").eq("grp", grp).eq("key", key).maybeSingle();
+    prev = data as Prev;
+    if (prev && prev.text === text) return { ok: true, same: true };
+  }
+  const [t, v] = await Promise.all([sendTg(grp, text, prev), sendViber(grp, text, prev)]);
   if (!t && !v) return { none: true };
   const sent = [t?.ok && "Telegram", v?.ok && "Viber"].filter(Boolean);
   const errs = [t?.error, v?.error].filter(Boolean);
   if (!sent.length) return { error: errs.join("; ") };
-  return { ok: true, sent, warn: errs.length ? errs.join("; ") : undefined };
+  if (key) {
+    await sb.from("lw_posts").upsert({ grp, key, text, tg_chat: t?.chat ?? prev?.tg_chat ?? null, tg_msg: t?.msg ?? prev?.tg_msg ?? null, updated_at: new Date().toISOString() });
+    await sb.from("lw_posts").delete().lt("updated_at", new Date(Date.now() - 21 * 864e5).toISOString());
+  }
+  return { ok: true, sent, changed: !!prev, warn: errs.length ? errs.join("; ") : undefined };
 }
-async function sendTg(grp: string, text: string) {
+async function sendTg(grp: string, text: string, prev: Prev): Promise<{ ok?: boolean; error?: string; chat?: number; msg?: number } | null> {
   const { data: g } = await sb.from("lw_groups").select("chat_id, title").eq("grp", grp).maybeSingle();
   if (!g) return null;
+  if (prev?.tg_msg && prev.tg_chat === g.chat_id && text.length <= 4000) {
+    const e = await tg("editMessageText", { chat_id: g.chat_id, message_id: prev.tg_msg, text, link_preview_options: { is_disabled: true } });
+    if (e.ok) {
+      await tg("sendMessage", { chat_id: g.chat_id, text: CHG, reply_parameters: { message_id: prev.tg_msg, allow_sending_without_reply: true } });
+      return { ok: true, chat: g.chat_id, msg: prev.tg_msg };
+    }
+  }
+  if (prev) text = CHG + "\n\n" + text;
   // Telegram приймає до 4096 символів — довгий текст ділимо по рядках
   const parts: string[] = [];
   let cur = "";
@@ -246,14 +269,16 @@ async function sendTg(grp: string, text: string) {
     cur = cur ? cur + "\n" + line : line.slice(0, 4000);
   }
   if (cur) parts.push(cur);
+  let first = 0;
   for (const t of parts) {
     const r = await tg("sendMessage", { chat_id: g.chat_id, text: t, link_preview_options: { is_disabled: true } });
     if (!r.ok) {
       if (/kicked|not found|not a member|deactivated/i.test(r.description || "")) await sb.from("lw_groups").delete().eq("grp", grp);
       return { error: "Telegram: " + (r.description || "помилка") };
     }
+    if (!first) first = r.result?.message_id || 0;
   }
-  return { ok: true };
+  return { ok: true, chat: g.chat_id, msg: parts.length === 1 ? first : undefined };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -556,7 +581,7 @@ Deno.serve(async (req) => {
         const text = String(body.text || "").trim();
         if (!text) return json({ error: "empty" }, 400);
         if (text.length > 30000) return json({ error: "too big" }, 413);
-        const r = await sendGroup(a.grp, text);
+        const r = await sendGroup(a.grp, text, String(body.key || "").slice(0, 80));
         return json(r, r.error ? 502 : 200);
       }
       case "pdf": {

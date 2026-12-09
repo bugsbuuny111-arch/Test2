@@ -646,8 +646,8 @@ const t=e.target,b=t.closest('button');
 if(!b){if(!t.closest('.sh')){gd=null;rgm()}return}
 const a=n=>b.hasAttribute('data-'+n),L=S.gen.sh;let top=false;const pcf=gd.cf;gd.cf=null;
 if(a('gx')){gd=null;rgm();return}
-if(a('gc')){const h=L[+b.dataset.gc];gens(h);save();rn();const t=gcopy(h,+b.dataset.gc);cpBtn(b,t,'Скопіювати');if(LW.gsend)LW.gsend(t);return}
-if(a('gca')){L.forEach(h=>gens(h));save();rn();const t=L.map((h,i)=>gcopy(h,i)).join('\n\n');cpBtn(b,t,'Весь день');if(LW.gsend)LW.gsend(t);return}
+if(a('gc')){const h=L[+b.dataset.gc];gens(h);save();rn();const t=gcopy(h,+b.dataset.gc);cpBtn(b,t,'Скопіювати');if(LW.gsend)LW.gsend(t,(S.gen.d||td())+'|'+b.dataset.gc);return}
+if(a('gca')){L.forEach(h=>gens(h));save();rn();const t=L.map((h,i)=>gcopy(h,i)).join('\n\n');cpBtn(b,t,'Весь день');if(LW.gsend)LW.gsend(t,(S.gen.d||td())+'|all');return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0&&b.classList.contains('r7')&&pcf!=='g:'+k){gd.cf='g:'+k;rgm();return}if(i<0){gd.pin.push(k);const j=gd.pk.indexOf(k);if(j>=0)gd.pk.splice(j,1)}else gd.pin.splice(i,1)}
 else if(a('gpk')){const k=b.dataset.gpk,i=gd.pk.indexOf(k);if(i<0&&b.classList.contains('r7')&&pcf!=='p:'+k){gd.cf='p:'+k;rgm();return}if(i<0){gd.pk.push(k);const j=gd.pin.indexOf(k);if(j>=0)gd.pin.splice(j,1)}else gd.pk.splice(i,1)}
 else if(a('gpo')){gd.po=!gd.po}

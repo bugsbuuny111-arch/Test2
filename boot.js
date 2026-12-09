@@ -77,7 +77,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=3':'app.js?v=2';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=3':'app.js?v=3';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -184,11 +184,11 @@ document.addEventListener('click',e=>{if(e.target.id==='lwmw')openWeekend()});
 
 /* ───── Список з генератора → Telegram-група магазину ───── */
 let gHint=false;
-async function gsend(text){
+async function gsend(text,key){
 if(!isShop()||!text||!navigator.onLine)return;
-try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({kind:'gsend',token:tok,text})});
+try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({kind:'gsend',token:tok,text,key:key||''})});
 const j=await r.json().catch(()=>({}));
-if(j.ok)toast('📤 Надіслано: '+(j.sent||[]).join(' + ')+(j.warn?' · ⚠️ '+j.warn:''),j.warn?5000:2600);
+if(j.same)toast('Цей список уже надіслано — змін немає');else if(j.ok)toast((j.changed?'📤 Зміни надіслано: ':'📤 Надіслано: ')+(j.sent||[]).join(' + ')+(j.warn?' · ⚠️ '+j.warn:''),j.warn?5000:2600);
 else if(j.none){if(!gHint){gHint=true;toast('Групу не привʼязано: додай бота в групу магазину і напиши там /group',4500)}}
 else toast(j.error||'Не вдалося надіслати в групу',4000)}catch(e){toast('Не вдалося надіслати в групу',3000)}}
 
