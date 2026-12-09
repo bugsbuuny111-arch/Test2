@@ -12,9 +12,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  у lw_state акаунта — лише «Мої години» (ключі PERS). save: data — особисте, sp — зміни спільного.
 //  {kind:'group'|'gsend', token, text}    — Telegram-група магазину (/group у групі): назва / надіслати список
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
-//  Координатор (роль co, koordynator.html): co_load — люди, вихідні й свята всіх магазинів і змін;
-//  co_off / co_hol / co_w — вихідний людини, свято для всіх, склад людей місця. Записує прямо в дані
-//  лідерів (o, hol, w) і тримає свої записи в data.co, щоб старий телефон лідера їх не затер.
+//  Координатор (роль co, koordynator.html): co_load — люди (з впущанням для статистики) і вихідні всіх магазинів і змін;
+//  co_off / co_w — вихідний людини, склад людей місця. Записує прямо в дані
+//  лідерів (o, w) і тримає свої записи в data.co, щоб старий телефон лідера їх не затер.
 // Токен бота — секрет LIDER_BOT_TOKEN у Supabase → Edge Functions → Secrets.
 
 const TOKEN = (Deno.env.get("LIDER_BOT_TOKEN") || "").trim().replace(/^["']|["']$/g, "").replace(/^bot/i, "").trim();
@@ -153,7 +153,7 @@ async function askPass(chat: number, a: Acc, editId?: number) {
 }
 async function menu(chat: number, a: Acc, editId?: number, hello = "") {
   await show(chat, `${hello}Ти увійшов як <b>${esc(a.label)}</b>.\n\n` + (a.role === "co"
-    ? "Натисни «Відкрити панель координатора»: тут вписуються вихідні людей, свята для всіх і склад магазинів та змін. Лідери отримають повідомлення в боті."
+    ? "Натисни «Відкрити панель координатора»: тут вписуються вихідні людей і склад магазинів та змін, є повна інформація про працівників і експорт в Excel. Лідери отримають повідомлення в боті."
     : "Натисни «Відкрити Lider Work» — застосунок відкриється прямо в Telegram, з твоїми даними."),
     kb([
       [{ text: a.role === "co" ? "🗂 Відкрити панель координатора" : "⏱️ Відкрити Lider Work", web_app: { url: appFor(a.role) } }],
@@ -381,7 +381,8 @@ async function coApi(body: Rec) {
       const out = [];
       for (const p of PLACES) {
         const { data, rev } = await placeGet(p);
-        out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, hol: data?.hol || {}, co: data?.co || {} });
+        out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, co: data?.co || {},
+          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {} });
       }
       return json({ places: out, today: now });
     }
@@ -407,20 +408,6 @@ async function coApi(body: Rec) {
         ? `📅 <b>Координатор скасував вихідний</b>\n${esc(name)} — ${fRange(from, to)}\nУ ці дні людина знову доступна.`
         : `📅 <b>Вихідний від координатора</b>\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
       return json({ ok: true, places: ids, sent });
-    }
-    case "co_hol": {
-      const date = String(body.date || ""), del = !!body.del;
-      const t = String(body.t || "Вихідний").trim().slice(0, 80) || "Вихідний", k = body.k === "part" ? "part" : "off";
-      if (!DAY.test(date)) return json({ error: "Обери дату" }, 400);
-      for (const p of PLACES) await placeMod(p, (d, co, next) => {
-        d.hol = d.hol && typeof d.hol === "object" ? d.hol : {};
-        if (del) { delete d.hol[date]; delete co.hol[date]; co.hrm[date] = next; }
-        else { d.hol[date] = { t, k, st: "y" }; co.hol[date] = { t, k }; delete co.hrm[date]; }
-      });
-      const sent = await notifyPlaces(PLACES.map((p) => p.id), del
-        ? `🟡 <b>Координатор скасував свято</b>\n${fdm(date)} — звичайний робочий день.`
-        : `🟡 <b>${k === "part" ? "Скорочений день" : "Вихідний у всіх"}</b> (від координатора)\n${fdm(date)} — ${esc(t)}`);
-      return json({ ok: true, sent });
     }
     case "co_w": {
       const p = placeOf(String(body.place || ""));
@@ -573,8 +560,9 @@ async function sendPdf(tgId: number, name: string, b64: string) {
   const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const fd = new FormData();
   fd.append("chat_id", String(tgId));
-  fd.append("caption", "📄 " + name);
-  fd.append("document", new Blob([bin], { type: "application/pdf" }), name);
+  const xl = /\.xlsx$/i.test(name);
+  fd.append("caption", (xl ? "📊 " : "📄 ") + name);
+  fd.append("document", new Blob([bin], { type: xl ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf" }), name);
   const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendDocument`, { method: "POST", body: fd });
   const j = await r.json().catch(() => ({ ok: false }));
   if (!j.ok) throw new Error(j.description || "sendDocument failed");

@@ -144,13 +144,12 @@ select{-webkit-appearance:none;appearance:none}
 <h1>Lider <span>Work</span></h1>
 <div class="tabs">
 <button class="on" data-t="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Вихідні</button>
-<button data-t="s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Свята</button>
 <button data-t="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.6 1.9 5.3 5.4"/></svg>Люди</button>
 </div>
 </header>
 <main>
 <section id="v" class="on">
-<div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 24h48M20 6v12M44 6v12M20 36h8M36 36h8M20 46h8"/></svg><div><b>Координатор</b><small>Вихідні, свята і склад людей для всіх</small></div></div>
+<div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 24h48M20 6v12M44 6v12M20 36h8M36 36h8M20 46h8"/></svg><div><b>Координатор</b><small>Вихідні й працівники всіх магазинів і змін</small></div></div>
 <div class="card"><h2>Новий вихідний</h2>
 <div id="vsel"></div>
 <input type="search" id="vq" placeholder="Пошук людини…" autocomplete="off" style="margin-bottom:8px">
@@ -161,21 +160,14 @@ select{-webkit-appearance:none;appearance:none}
 </div>
 <div class="card"><h2>Вихідні від координатора</h2><div id="vlist"></div></div>
 </section>
-<section id="s">
-<div class="card"><h2>Свято для всіх</h2>
-<div class="row"><div style="flex:1"><label>Дата</label><input type="date" id="sd"></div></div>
-<label>Назва</label><input type="text" id="st" placeholder="Напр. Вихідний (свято)" maxlength="80">
-<div class="sg" id="sk" style="margin-top:12px"><button class="on" data-k="off">Вихідний у всіх</button><button data-k="part">Скорочений день</button></div>
-<button class="btn full" id="sadd">Додати свято</button>
-<p class="hint">Додається в Магазин 1, Магазин 2 і продукцію A, B, C одразу, з позначкою «підтверджено».</p>
-</div>
-<div class="card"><h2>Свята від координатора</h2><div id="slist"></div></div>
-</section>
 <section id="l">
 <div class="sg" id="lp"></div>
+<div class="mon" id="lmon"></div>
+<button class="btn full" id="lx" style="margin-bottom:14px">📊 Експорт в Excel (усі місця)</button>
 <div class="card"><h2>Додати людину</h2>
 <label>Прізвище та ім’я</label><input type="text" id="ln" placeholder="Напр. Kowalski Jan" maxlength="80">
-<label style="margin-top:10px">Група</label><select id="lg"></select>
+<div id="lgw"><label style="margin-top:10px">Група</label><select id="lg"></select></div>
+<p class="hint" id="lhint"></p>
 <button class="btn full" id="ladd" style="margin-top:12px">Додати</button>
 </div>
 <div id="ll"></div>

@@ -215,7 +215,7 @@ return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span cla
 const hdr='<div class="gh"><span class="gi">'+gic(g.t)+'</span><b>'+esc(g.t||'Без групи')+(sk?'<small>'+esc(rng(sk,shOf(sdv,sk)))+'</small>':'')+'</b><em class="gb">'+vis.length+' людей</em></div>';
 return rows?'<div class="card gc">'+hdr+rows+'</div>':(q?'':'<div class="card gc">'+hdr+'<div class="empty" style="padding:6px 16px 12px">Поки немає працівників. Додай їх кнопкою «+ Додати працівника».</div></div>');
 }).join('');
-$('#wo').innerHTML=((S.hol||{})[sdv]&&S.hol[sdv].st!=='n'?'<span style="display:block;margin-bottom:6px;color:#ffd60a">🟡 '+(S.hol[sdv].k==='part'?'Скорочений день':'Вихідний у всіх')+' · '+esc(S.hol[sdv].t)+'</span>':'')+['z','w'].map(s=>SIDE[s].e+' <b>'+SIDE[s].s+'</b> · '+esc(rng(s,shOf(sdv,s)))+' · доступно '+(T[s].t-T[s].o)+' з '+T[s].t).join('<br>')+(off.length?'<span style="display:block;margin-top:6px">Вихідні в цей день: <b class="rd">'+off.map(esc).join(', ')+'</b></span>':'')+(end.length?'<span style="display:block;margin-top:6px">Остання зміна: '+end.map(x=>'<b class="rd">'+esc(x.n)+'</b> ('+(x.l===0?'в цей день':x.l===1?'завтра':'через 2 дні')+')').join(', ')+'</span>':'');
+$('#wo').innerHTML=['z','w'].map(s=>SIDE[s].e+' <b>'+SIDE[s].s+'</b> · '+esc(rng(s,shOf(sdv,s)))+' · доступно '+(T[s].t-T[s].o)+' з '+T[s].t).join('<br>')+(off.length?'<span style="display:block;margin-top:6px">Вихідні в цей день: <b class="rd">'+off.map(esc).join(', ')+'</b></span>':'')+(end.length?'<span style="display:block;margin-top:6px">Остання зміна: '+end.map(x=>'<b class="rd">'+esc(x.n)+'</b> ('+(x.l===0?'в цей день':x.l===1?'завтра':'через 2 дні')+')').join(', ')+'</span>':'');
 }
 let wk=null,cmo=cm,sel={a:null,b:null},wsy=0,md=null,wso=false;
 function renum(){let c=0;S.w=S.w.split('\n').map(l=>{const m=l.match(NUM);return m?(++c)+'. '+m[2]:l}).join('\n')}
@@ -648,9 +648,7 @@ function rhome0(){
 const T=td(),ST=dayStat(T),W=hwarn();
 const dl=D=>dd(D).toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'});
 const hd=(s,t,x)=>'<div class="srh">'+SIDE[s].e+' <b>'+SIDE[s].k+'</b><span class="hb '+s+'">'+esc(rng(s,t))+'</span></div>'+x;
-const HL=Object.keys(S.hol||{}).filter(d=>d>=T&&S.hol[d].st!=='n'&&(dd(d)-dd(T))/864e5<=14).sort();
-let h=HL.length?'<div class="chips" style="margin-bottom:12px">'+HL.map(d=>'<span class="chip" style="background:rgba(255,214,10,.14)">🟡 '+(+d.slice(8))+'.'+d.slice(5,7)+' · '+esc(S.hol[d].t)+'</span>').join('')+'</div>':'';
-h+=W.length?'<div class="card warn"><h2>⚠ Увага<span class="hb">'+W.length+'</span></h2>'+W.map(x=>'<div class="it" style="padding:7px 0"><div>'+esc(x)+'</div></div>').join('')+'</div>':'';
+let h=W.length?'<div class="card warn"><h2>⚠ Увага<span class="hb">'+W.length+'</span></h2>'+W.map(x=>'<div class="it" style="padding:7px 0"><div>'+esc(x)+'</div></div>').join('')+'</div>':'';
 h+='<div class="card"><h2>Сьогодні<span class="hb">'+esc(dl(T))+'</span></h2>'+['z','w'].map(s=>{const o=ST[s],rest=o?o.t-o.c-o.a:0;
 return '<div class="sr '+s+'">'+hd(s,shOf(T,s),o?'<div class="grid"><div><b>'+o.t+'</b>вписано</div><div><b>'+o.c+'</b>прийшли</div><div><b'+(o.a?' class="rd"':'')+'>'+o.a+'</b>не прийшли</div></div><div class="pr"'+(rest?' style="color:var(--yl)"':'')+'>'+(rest?'Ще не відмічено: '+rest:'Усіх відмічено')+'</div>':'<div class="empty">Списку на сьогодні немає</div>')+'</div>'}).join('')+'<button class="btn sec full" data-rot style="margin-top:10px">Змінити поточну зміну</button></div>';
 $('#hm0').innerHTML=h;
