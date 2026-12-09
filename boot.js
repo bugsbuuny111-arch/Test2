@@ -77,7 +77,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=3':'app.js?v=1';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=3':'app.js?v=2';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -182,6 +182,16 @@ function closeWeekend(){const o=el('#lwmwo');if(!o)return;const f=o.querySelecto
 setTimeout(()=>{o.hidden=true;f.src='about:blank'},150);if(TG&&TG.BackButton){TG.BackButton.offClick(closeWeekend);TG.BackButton.hide()}}
 document.addEventListener('click',e=>{if(e.target.id==='lwmw')openWeekend()});
 
+/* ───── Список з генератора → Telegram-група магазину ───── */
+let gHint=false;
+async function gsend(text){
+if(!isShop()||!text||!navigator.onLine)return;
+try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({kind:'gsend',token:tok,text})});
+const j=await r.json().catch(()=>({}));
+if(j.ok)toast('📤 Надіслано в групу'+(j.title?' «'+j.title+'»':''));
+else if(j.none){if(!gHint){gHint=true;toast('Групу не привʼязано: додай бота в групу магазину і напиши там /group',4500)}}
+else toast(j.error||'Не вдалося надіслати в групу',4000)}catch(e){toast('Не вдалося надіслати в групу',3000)}}
+
 setTimeout(boot,0);
-return{get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast};
+return{get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast,gsend};
 })();

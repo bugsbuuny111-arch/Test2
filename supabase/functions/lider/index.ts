@@ -10,6 +10,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  {kind:'load'|'save'|'logout', token}    — дані акаунта; зі slot:'mw' — Magazyn weekend (лише магазин 1/2)
 //  Магазин 1 і магазин 2: «Впущання» і «Працівники» спільні для обох акаунтів магазину (lw_shared),
 //  у lw_state акаунта — лише «Мої години» (ключі PERS). save: data — особисте, sp — зміни спільного.
+//  {kind:'group'|'gsend', token, text}    — Telegram-група магазину (/group у групі): назва / надіслати список
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
 // Токен бота — секрет LIDER_BOT_TOKEN у Supabase → Edge Functions → Secrets.
 
@@ -158,8 +159,49 @@ async function logout(id: number) {
   await sb.from("lw_sessions").delete().eq("tg_id", id);
 }
 
+// ───────── Група магазину: сюди йдуть списки з генератора ─────────
+const GRP_NAME: Record<string, string> = { m1: "Магазин 1", m2: "Магазин 2" };
+// deno-lint-ignore no-explicit-any
+async function onGroup(m: any) {
+  const chat = m.chat.id as number;
+  if (m.migrate_to_chat_id) { await sb.from("lw_groups").update({ chat_id: m.migrate_to_chat_id }).eq("chat_id", chat); return; }
+  const cmd = String(m.text || "").trim().match(/^\/(group|ungroup)(@\w+)?$/i)?.[1]?.toLowerCase();
+  if (!cmd || !m.from) return;
+  if (cmd === "ungroup") {
+    const { data } = await sb.from("lw_groups").delete().eq("chat_id", chat).select("grp");
+    return tg("sendMessage", { chat_id: chat, text: data?.length ? "Групу відвʼязано. Списки сюди більше не надходитимуть." : "Ця група ні до чого не привʼязана." });
+  }
+  const a = await linkOf(m.from.id);
+  if (!a) return tg("sendMessage", { chat_id: chat, text: "Спершу увійди в свій акаунт у особистому чаті з ботом, а тоді напиши /group тут ще раз." });
+  if (!a.grp || !GRP_NAME[a.grp]) return tg("sendMessage", { chat_id: chat, text: "Групу можна привʼязати лише лідерам магазину 1 і магазину 2." });
+  const up = await sb.from("lw_groups").upsert({ grp: a.grp, chat_id: chat, title: String(m.chat.title || ""), by_acc: a.id, updated_at: new Date().toISOString() });
+  if (up.error) throw up.error;
+  await tg("sendMessage", { chat_id: chat, text: `✅ Групу привʼязано: ${GRP_NAME[a.grp]}.\nПісля «Скопіювати» в генераторі змін список надходитиме сюди.` });
+}
+async function sendGroup(grp: string, text: string) {
+  const { data: g } = await sb.from("lw_groups").select("chat_id, title").eq("grp", grp).maybeSingle();
+  if (!g) return { none: true };
+  // Telegram приймає до 4096 символів — довгий текст ділимо по рядках
+  const parts: string[] = [];
+  let cur = "";
+  for (const line of text.split("\n")) {
+    if (cur && (cur + "\n" + line).length > 4000) { parts.push(cur); cur = ""; }
+    cur = cur ? cur + "\n" + line : line.slice(0, 4000);
+  }
+  if (cur) parts.push(cur);
+  for (const t of parts) {
+    const r = await tg("sendMessage", { chat_id: g.chat_id, text: t, link_preview_options: { is_disabled: true } });
+    if (!r.ok) {
+      if (/kicked|not found|not a member|deactivated/i.test(r.description || "")) await sb.from("lw_groups").delete().eq("grp", grp);
+      return { error: "Не вдалося надіслати в групу: " + (r.description || "помилка Telegram") };
+    }
+  }
+  return { ok: true, title: g.title };
+}
+
 // deno-lint-ignore no-explicit-any
 async function onMessage(m: any) {
+  if ((m.chat?.type === "group" || m.chat?.type === "supergroup")) return onGroup(m);
   if (m.chat?.type !== "private" || !m.from) return;
   const chat = m.chat.id as number, text = String(m.text || "").trim();
   const st = await botRow(chat);
@@ -295,8 +337,9 @@ Deno.serve(async (req) => {
     if (url.searchParams.get("setup")) {
       if (!TOKEN) return noToken();
       const hook = `${SB_URL}/functions/v1/lider`;
-      const a = await tg("setWebhook", { url: hook, secret_token: await hookSecret(), allowed_updates: ["message", "callback_query"], drop_pending_updates: true });
+      const a = await tg("setWebhook", { url: hook, secret_token: await hookSecret(), allowed_updates: ["message", "callback_query", "my_chat_member"], drop_pending_updates: true });
       await tg("setMyCommands", { commands: [{ command: "start", description: "Меню / вхід" }, { command: "logout", description: "Вийти з акаунта" }, { command: "forget", description: "Забути цей Telegram (знову питати пароль)" }] });
+      await tg("setMyCommands", { scope: { type: "all_group_chats" }, commands: [{ command: "group", description: "Привʼязати цю групу до магазину" }, { command: "ungroup", description: "Відвʼязати групу" }] });
       await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Lider Work", web_app: { url: APP } } });
       await tg("setMyShortDescription", { short_description: "Облік годин, впущання й працівників для лідерів змін ⏱️" });
       await tg("setMyDescription", { description: "⏱️ Lider Work\n\nОблік робочого часу, впущання на зміни, працівники й звіти — прямо в Telegram.\n\nНатисни «Почати» й увійди в свій акаунт: лідер магазину 1, лідер магазину 2 або лідер продукції (зміна A, B чи C)." });
@@ -312,6 +355,8 @@ Deno.serve(async (req) => {
       try {
         if (upd.message) await onMessage(upd.message);
         else if (upd.callback_query) await onCallback(upd.callback_query);
+        else if (upd.my_chat_member && ["left", "kicked"].includes(upd.my_chat_member.new_chat_member?.status))
+          await sb.from("lw_groups").delete().eq("chat_id", upd.my_chat_member.chat.id);
       } catch (e) {
         console.error(e);
         const chat = upd.message?.chat?.id || upd.callback_query?.message?.chat?.id;
@@ -431,6 +476,22 @@ Deno.serve(async (req) => {
         await sb.from("lw_sessions").delete().eq("token_hash", await sha(String(body.token)));
         if (s.tg_id) await sb.from("lw_links").delete().eq("tg_id", s.tg_id).eq("acc", s.acc);
         return json({ ok: true });
+      }
+      case "group": {
+        const a = await account(s.acc);
+        if (!a?.grp) return json({ none: true });
+        const { data: g } = await sb.from("lw_groups").select("title").eq("grp", a.grp).maybeSingle();
+        return json(g ? { title: g.title } : { none: true });
+      }
+      case "gsend": {
+        const a = await account(s.acc);
+        if (!a?.grp) return json({ error: "forbidden" }, 403);
+        if (!TOKEN) return noToken();
+        const text = String(body.text || "").trim();
+        if (!text) return json({ error: "empty" }, 400);
+        if (text.length > 30000) return json({ error: "too big" }, 413);
+        const r = await sendGroup(a.grp, text);
+        return json(r, r.error ? 502 : 200);
       }
       case "pdf": {
         if (!s.tg_id) return json({ error: "no telegram" }, 400);
