@@ -4,7 +4,7 @@ const FN='https://qoqajsupdkyfmslxjvxy.supabase.co/functions/v1/lider';
 const KEY='sb_publishable_7j7mv4qvFtpkJShY8SDJwg_Z-hfZSu2';
 const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
 const el=s=>document.querySelector(s);
-const APP=document.body.dataset.app==='pr'?'pr':'lw';   // pr — L produkcja (produkcja.html), lw — Lider Work (index.html)
+const APP=['pr','co'].includes(document.body.dataset.app)?document.body.dataset.app:'lw';   // pr — L produkcja (produkcja.html), co — панель координатора (koordynator.html), lw — Lider Work (index.html)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tok=localStorage.getItem('lw_token')||'',me=null,rev=0,dirty=false,timer=null,busy=false,again=false;
 const metaK=()=>'lw_meta_'+me.acc;
@@ -65,10 +65,12 @@ loginScreen();
 }
 function freshState(){return APP==='pr'?{n:[]}:{rate:0,e:[],n:[],w:'',vest:{},o:{},ad:{},ky:{},eje:{},mg2:1,me2:1}}
 /* Лідер продукції — у L produkcja, решта — у Lider Work */
-const pageFor=r=>r==='pr'?'pr':'lw';
+const pageFor=r=>r==='pr'||r==='co'?r:'lw';
+const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
-if(pageFor(me.role)!==APP){location.replace((APP==='pr'?'./':'produkcja.html')+location.hash);return}
+if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=1';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
@@ -77,7 +79,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=3':'app.js?v=3';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=4':'app.js?v=3';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -106,7 +108,7 @@ else if(snap.n&&!('n' in ns.k))del.push('n');
 if(Object.keys(set).length)sp.set=set;if(del.length)sp.del=del;
 return{p,sp:Object.keys(sp).length?sp:null,ns}}
 /* Інший лідер магазину щось змінив: кнопка «Оновити» */
-function staleChip(){if(el('#lwup'))return;const b=document.createElement('button');b.id='lwup';b.type='button';b.textContent='🔄 Інший лідер вніс зміни — оновити';
+function staleChip(){if(el('#lwup'))return;const b=document.createElement('button');b.id='lwup';b.type='button';b.textContent='🔄 Є нові зміни — оновити';
 b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:150;border:0;border-radius:999px;padding:10px 16px;background:linear-gradient(135deg,#ff7a1a,#ff5a0f);color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;max-width:92vw';
 b.onclick=async()=>{b.disabled=true;b.textContent='Оновлюю…';await flush();location.reload()};document.body.appendChild(b)}
 function push(S){last=S;seq++;dirty=true;setMeta();clearTimeout(timer);timer=setTimeout(flush,700)}
@@ -116,10 +118,11 @@ if(busy){again=true;return}busy=true;
 try{
 const data=last||JSON.parse(localStorage.getItem(LW.key)||'null');if(!data)return;
 const sent=seq,body={kind:'save',token:tok,data,rev,force:true};let x=null;
-if(shared){x=split(data);body.data=x.p;body.v=2;if(x.sp)body.sp=x.sp}
+if(shared){x=split(data);body.data=x.p;body.v=2;body.srev=srev;if(x.sp)body.sp=x.sp}
 const j=await call(body,keep);
 rev=j.rev;dirty=seq!==sent;setMeta();if(dirty)again=true;
 if(shared){if(j.sprev!==undefined&&j.sprev!==srev)staleChip();snap=x.ns;srev=j.srev;setSnap()}
+else if(j.reload&&!dirty){toast('Координатор вніс зміни — оновлюю…');setTimeout(()=>location.reload(),900)}
 }catch(e){if(e.status===401){toast('Сесія закінчилась — увійди знову',4000);setTimeout(()=>location.reload(),1500)}else toast('Немає зʼєднання — збережу, щойно зʼявиться інтернет',3000)}
 finally{busy=false;if(again){again=false;flush()}}
 }
@@ -193,5 +196,6 @@ else if(j.none){if(!gHint){gHint=true;toast('Групу не привʼязан�
 else toast(j.error||'Не вдалося надіслати в групу',4000)}catch(e){toast('Не вдалося надіслати в групу',3000)}}
 
 setTimeout(boot,0);
-return{get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast,gsend};
+async function api(body){return call(Object.assign({token:tok},body))}
+return{api,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},push,savePdf,toast,gsend};
 })();

@@ -12,6 +12,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  у lw_state акаунта — лише «Мої години» (ключі PERS). save: data — особисте, sp — зміни спільного.
 //  {kind:'group'|'gsend', token, text}    — Telegram-група магазину (/group у групі): назва / надіслати список
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
+//  Координатор (роль co, koordynator.html): co_load — люди, вихідні й свята всіх магазинів і змін;
+//  co_off / co_hol / co_w — вихідний людини, свято для всіх, склад людей місця. Записує прямо в дані
+//  лідерів (o, hol, w) і тримає свої записи в data.co, щоб старий телефон лідера їх не затер.
 // Токен бота — секрет LIDER_BOT_TOKEN у Supabase → Edge Functions → Secrets.
 
 const TOKEN = (Deno.env.get("LIDER_BOT_TOKEN") || "").trim().replace(/^["']|["']$/g, "").replace(/^bot/i, "").trim();
@@ -63,7 +66,8 @@ const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g,
 
 // ───────── Акаунти ─────────
 type Acc = { id: string; role: string; grp?: string | null; label: string; sort: number; pass_hash: string; pass_salt: string };
-const ROLES: [string, string][] = [["m1", "🏬 Лідер магазину 1"], ["m2", "🏬 Лідер магазину 2"], ["pr", "🏭 Лідер продукції"]];
+const ROLES: [string, string][] = [["m1", "🏬 Лідер магазину 1"], ["m2", "🏬 Лідер магазину 2"], ["pr", "🏭 Лідер продукції"], ["co", "🗂 Координатор"]];
+const appFor = (role: string) => APP + (role === "pr" ? "produkcja.html" : role === "co" ? "koordynator.html" : "");
 async function accounts(): Promise<Acc[]> {
   const { data, error } = await sb.from("lw_accounts").select("*").order("sort");
   if (error) throw error;
@@ -148,9 +152,11 @@ async function askPass(chat: number, a: Acc, editId?: number) {
     kb([[{ text: "← Назад", callback_data: "r:" + a.role }]]), editId);
 }
 async function menu(chat: number, a: Acc, editId?: number, hello = "") {
-  await show(chat, `${hello}Ти увійшов як <b>${esc(a.label)}</b>.\n\nНатисни «Відкрити Lider Work» — застосунок відкриється прямо в Telegram, з твоїми даними.`,
+  await show(chat, `${hello}Ти увійшов як <b>${esc(a.label)}</b>.\n\n` + (a.role === "co"
+    ? "Натисни «Відкрити панель координатора»: тут вписуються вихідні людей, свята для всіх і склад магазинів та змін. Лідери отримають повідомлення в боті."
+    : "Натисни «Відкрити Lider Work» — застосунок відкриється прямо в Telegram, з твоїми даними."),
     kb([
-      [{ text: "⏱️ Відкрити Lider Work", web_app: { url: APP } }],
+      [{ text: a.role === "co" ? "🗂 Відкрити панель координатора" : "⏱️ Відкрити Lider Work", web_app: { url: appFor(a.role) } }],
       [{ text: "🔄 Змінити акаунт", callback_data: "switch" }, { text: "🚪 Вийти", callback_data: "logout" }],
     ]), editId);
 }
@@ -279,6 +285,160 @@ async function sendTg(grp: string, text: string, prev: Prev): Promise<{ ok?: boo
     if (!first) first = r.result?.message_id || 0;
   }
   return { ok: true, chat: g.chat_id, msg: parts.length === 1 ? first : undefined };
+}
+
+// ───────── Координатор: вихідні, свята і склад людей для всіх магазинів і змін ─────────
+const PLACES: { id: string; name: string; shared: boolean }[] = [
+  { id: "m1", name: "Магазин 1", shared: true }, { id: "m2", name: "Магазин 2", shared: true },
+  { id: "pr-a", name: "Продукція · A", shared: false }, { id: "pr-b", name: "Продукція · B", shared: false }, { id: "pr-c", name: "Продукція · C", shared: false },
+];
+const placeOf = (id: string) => PLACES.find((p) => p.id === id);
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const fdm = (d: string) => +d.slice(8, 10) + "." + d.slice(5, 7);
+const fRange = (a: string, b: string) => a === b ? fdm(a) : fdm(a) + "–" + fdm(b);
+async function placeGet(p: { id: string; shared: boolean }) {
+  const { data } = await sb.from(p.shared ? "lw_shared" : "lw_state").select("data, rev").eq(p.shared ? "grp" : "acc", p.id).maybeSingle();
+  return { data: (data?.data ?? null) as Rec | null, rev: Number(data?.rev ?? 0) };
+}
+// Змінити дані місця (оптимістично: оновлюємо, лише якщо rev не змінився, інакше пробуємо ще раз)
+async function placeMod(p: { id: string; shared: boolean }, fn: (d: Rec, co: Rec, next: number) => void | false) {
+  const t = p.shared ? "lw_shared" : "lw_state", k = p.shared ? "grp" : "acc";
+  for (let i = 0; i < 6; i++) {
+    const cur = await placeGet(p), next = cur.rev + 1;
+    const d: Rec = structuredClone(cur.data ?? (p.shared ? { w: "" } : {}));
+    const co: Rec = d.co && typeof d.co === "object" ? d.co : {};
+    for (const x of ["o", "hol", "rm", "hrm"]) if (!co[x] || typeof co[x] !== "object") co[x] = {};
+    const old = isoDay(new Date(Date.now() - 40 * 864e5));   // старі «скасовано» більше не потрібні
+    for (const kk of Object.keys(co.rm)) { for (const dd of Object.keys(co.rm[kk])) if (dd < old) delete co.rm[kk][dd]; if (!Object.keys(co.rm[kk]).length) delete co.rm[kk]; }
+    for (const dd of Object.keys(co.hrm)) if (dd < old) delete co.hrm[dd];
+    if (fn(d, co, next) === false) return null;
+    d.co = co;
+    const now = new Date().toISOString();
+    if (!cur.data) {
+      const ins = await sb.from(t).insert({ [k]: p.id, data: d, rev: next, updated_at: now });
+      if (!ins.error) return d;
+      continue;
+    }
+    const { data: up, error } = await sb.from(t).update({ data: d, rev: next, updated_at: now }).eq(k, p.id).eq("rev", cur.rev).select("rev");
+    if (error) throw error;
+    if (up && up.length) return d;
+  }
+  throw new Error("Дані саме змінюються — спробуй ще раз");
+}
+// Повідомлення лідерам місць у чат з ботом
+async function notifyPlaces(ids: string[], text: string) {
+  if (!TOKEN || !ids.length) return 0;
+  const accs = (await accounts()).filter((a) => ids.includes(a.grp || a.id));
+  if (!accs.length) return 0;
+  const { data } = await sb.from("lw_links").select("tg_id, acc").in("acc", accs.map((a) => a.id));
+  let n = 0;
+  for (const l of data || []) {
+    const a = accs.find((x) => x.id === l.acc)!;
+    const r = await tg("sendMessage", { chat_id: l.tg_id, text, parse_mode: "HTML", reply_markup: kb([[{ text: "⏱️ Відкрити Lider Work", web_app: { url: appFor(a.role) } }]]) });
+    if (r.ok) n++;
+  }
+  return n;
+}
+// Телефон лідера зберігає свої дані: записи координатора лишаються, навіть якщо телефон бачив старі дані.
+// base — rev, який бачив телефон. Повертає true, якщо щось виправлено (телефону варто перезавантажитись).
+function coFix(d: Rec, co: Rec | undefined, base: number, serverW: unknown, full: boolean) {
+  if (!co || typeof co !== "object") return false;
+  let ch = false;
+  if ("o" in d || full) {
+    const o: Rec = d.o && typeof d.o === "object" ? d.o : {};
+    for (const [k, m] of Object.entries(co.rm || {})) {
+      if (!Array.isArray(o[k])) continue;
+      const L = o[k].filter((x: string) => !((m as Rec)[x] > base));
+      if (L.length !== o[k].length) { o[k] = L; ch = true; }
+    }
+    for (const [k, L] of Object.entries(co.o || {})) {
+      const S = new Set(Array.isArray(o[k]) ? o[k] : []), n0 = S.size;
+      (L as string[]).forEach((x) => S.add(x));
+      if (S.size !== n0) { o[k] = [...S].sort(); ch = true; }
+    }
+    d.o = o;
+  }
+  if ("hol" in d || full) {
+    const h: Rec = d.hol && typeof d.hol === "object" ? d.hol : {};
+    for (const [dd, r] of Object.entries(co.hrm || {})) if (h[dd] && (r as number) > base) { delete h[dd]; ch = true; }
+    for (const [dd, v] of Object.entries(co.hol || {})) {
+      const x = v as Rec, c = h[dd];
+      if (!c || c.t !== x.t || c.k !== x.k) { h[dd] = { t: x.t, k: x.k, st: c && c.t === x.t && c.k === x.k ? c.st : "y" }; ch = true; }
+    }
+    d.hol = h;
+  }
+  if ("w" in d && base < Number(co.wrev || 0) && d.w !== serverW) {
+    if (typeof serverW === "string") d.w = serverW; else delete d.w;
+    ch = true;
+  }
+  return ch;
+}
+async function coApi(body: Rec) {
+  const now = isoDay(new Date());
+  switch (body.kind) {
+    case "co_load": {
+      const out = [];
+      for (const p of PLACES) {
+        const { data, rev } = await placeGet(p);
+        out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, hol: data?.hol || {}, co: data?.co || {} });
+      }
+      return json({ places: out, today: now });
+    }
+    case "co_off": {
+      const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
+      const from = String(body.from || ""), to = String(body.to || body.from || "");
+      if (!key || !DAY.test(from) || !DAY.test(to) || to < from) return json({ error: "Обери людину і дати" }, 400);
+      const days: string[] = [];
+      for (let d = new Date(from + "T00:00:00Z"); isoDay(d) <= to; d = new Date(d.getTime() + 864e5)) { days.push(isoDay(d)); if (days.length > 62) return json({ error: "Не більше 62 днів за раз" }, 400); }
+      const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
+      if (!ids.length) return json({ error: "Людини немає в жодному списку" }, 400);
+      const del = !!body.del;
+      for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
+        d.o = d.o && typeof d.o === "object" ? d.o : {};
+        const O = new Set<string>(Array.isArray(d.o[key]) ? d.o[key] : []), C = new Set<string>(co.o[key] || []);
+        co.rm[key] = co.rm[key] || {};
+        days.forEach((x) => { if (del) { O.delete(x); C.delete(x); co.rm[key][x] = next; } else { O.add(x); C.add(x); delete co.rm[key][x]; } });
+        if (O.size) d.o[key] = [...O].sort(); else delete d.o[key];
+        if (C.size) co.o[key] = [...C].sort(); else delete co.o[key];
+        if (!Object.keys(co.rm[key]).length) delete co.rm[key];
+      });
+      const sent = await notifyPlaces(ids, del
+        ? `📅 <b>Координатор скасував вихідний</b>\n${esc(name)} — ${fRange(from, to)}\nУ ці дні людина знову доступна.`
+        : `📅 <b>Вихідний від координатора</b>\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
+      return json({ ok: true, places: ids, sent });
+    }
+    case "co_hol": {
+      const date = String(body.date || ""), del = !!body.del;
+      const t = String(body.t || "Вихідний").trim().slice(0, 80) || "Вихідний", k = body.k === "part" ? "part" : "off";
+      if (!DAY.test(date)) return json({ error: "Обери дату" }, 400);
+      for (const p of PLACES) await placeMod(p, (d, co, next) => {
+        d.hol = d.hol && typeof d.hol === "object" ? d.hol : {};
+        if (del) { delete d.hol[date]; delete co.hol[date]; co.hrm[date] = next; }
+        else { d.hol[date] = { t, k, st: "y" }; co.hol[date] = { t, k }; delete co.hrm[date]; }
+      });
+      const sent = await notifyPlaces(PLACES.map((p) => p.id), del
+        ? `🟡 <b>Координатор скасував свято</b>\n${fdm(date)} — звичайний робочий день.`
+        : `🟡 <b>${k === "part" ? "Скорочений день" : "Вихідний у всіх"}</b> (від координатора)\n${fdm(date)} — ${esc(t)}`);
+      return json({ ok: true, sent });
+    }
+    case "co_w": {
+      const p = placeOf(String(body.place || ""));
+      if (!p || typeof body.w !== "string" || body.w.length > 40000) return json({ error: "bad data" }, 400);
+      const base = body.base === null || body.base === undefined ? null : String(body.base);
+      let stale = false;
+      await placeMod(p, (d, co, next) => {
+        const curW = typeof d.w === "string" ? d.w : null;
+        if (curW !== base && !(curW === "" && base === null)) { stale = true; return false; }
+        d.w = body.w; co.wrev = next;
+      });
+      if (stale) return json({ error: "Список щойно змінив лідер — онови сторінку й повтори", stale: true }, 409);
+      const note = String(body.note || "").slice(0, 300);
+      const sent = note ? await notifyPlaces([p.id], `👤 <b>Координатор</b> · ${esc(p.name)}\n${esc(note)}`) : 0;
+      return json({ ok: true, sent });
+    }
+  }
+  return json({ error: "unknown kind" }, 400);
 }
 
 // deno-lint-ignore no-explicit-any
@@ -489,6 +649,11 @@ Deno.serve(async (req) => {
 
     const s = await sessionOf(String(body.token || ""));
     if (!s) return json({ error: "unauthorized" }, 401);
+    if (String(body.kind || "").startsWith("co_")) {
+      const a = await account(s.acc);
+      if (!a || a.role !== "co") return json({ error: "forbidden" }, 403);
+      return await coApi(body);
+    }
     // Додаткові розділи: Magazyn weekend — лише лідерам магазину 1 і 2
     if (body.slot !== undefined && ["load", "rev", "save"].includes(body.kind)) {
       const slot = String(body.slot), a = await account(s.acc);
@@ -532,12 +697,19 @@ Deno.serve(async (req) => {
       const sp = body.v === 2 ? (body.sp && typeof body.sp === "object" ? body.sp : {})
         : !("n" in body.data) ? {}
         : { set: pick(body.data, false), del: Object.keys(sh?.data || {}).filter((k) => !PERS.has(k) && !(k in body.data)) };
+      // ключ co — лише координатора; його записи (вихідні, свята, склад) не затираються старим телефоном
+      let fix = false;
+      if (sp.set && typeof sp.set === "object") {
+        delete sp.set.co;
+        fix = coFix(sp.set, sh?.data?.co, Number(body.srev ?? 0), sh?.data?.w, false);
+      }
+      if (Array.isArray(sp.del)) sp.del = sp.del.filter((k: string) => !["co", "o", "hol", "w"].includes(k));
       const empty = !(sp.set && Object.keys(sp.set).length) && !sp.del?.length && !sp.nu?.length && !sp.nd?.length;
-      if (empty) return json({ rev: rev + 1, srev, sprev: srev });
+      if (empty) return json({ rev: rev + 1, srev, sprev: srev, reload: fix || undefined });
       const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
       if (error) throw error;
       const x = Array.isArray(r) ? r[0] : r;
-      return json({ rev: rev + 1, srev: Number(x.srev), sprev: Number(x.sprev) });
+      return json({ rev: rev + 1, srev: Number(x.srev), sprev: fix ? -1 : Number(x.sprev), reload: fix || undefined });
     }
     switch (body.kind) {
       case "me": {
@@ -555,13 +727,16 @@ Deno.serve(async (req) => {
       case "save": {
         if (typeof body.data !== "object" || !body.data) return json({ error: "bad data" }, 400);
         if (JSON.stringify(body.data).length > 4_000_000) return json({ error: "too big" }, 413);
-        const { data: cur } = await sb.from("lw_state").select("rev").eq("acc", s.acc).maybeSingle();
+        const { data: cur } = await sb.from("lw_state").select("data, rev").eq("acc", s.acc).maybeSingle();
         const base = Number(body.rev || 0), now = cur?.rev ?? 0;
         if (cur && base !== now && !body.force) return json({ conflict: true, rev: now }, 409);
-        const rev = now + 1;
+        const rev = now + 1, co = cur?.data?.co;
+        delete body.data.co;
+        const fix = coFix(body.data, co, base, cur?.data?.w, true);
+        if (co) body.data.co = co;
         const up = await sb.from("lw_state").upsert({ acc: s.acc, data: body.data, rev, updated_at: new Date().toISOString() });
         if (up.error) throw up.error;
-        return json({ rev });
+        return json({ rev, reload: fix || undefined });
       }
       case "logout": {
         await sb.from("lw_sessions").delete().eq("token_hash", await sha(String(body.token)));
