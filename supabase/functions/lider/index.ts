@@ -8,12 +8,18 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  {kind:'tg_pick', initData, acc}        — вхід без пароля в акаунт, у який цей Telegram уже входив
 //  {kind:'login', acc, pass, initData?}    — вхід паролем (і привʼязка Telegram, якщо є initData)
 //  {kind:'load'|'save'|'logout', token}    — дані акаунта; зі slot:'mw' — Magazyn weekend (лише магазин 1/2)
+//  Магазин 1 і магазин 2: «Впущання» і «Працівники» спільні для обох акаунтів магазину (lw_shared),
+//  у lw_state акаунта — лише «Мої години» (ключі PERS). save: data — особисте, sp — зміни спільного.
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
 // Токен бота — секрет LIDER_BOT_TOKEN у Supabase → Edge Functions → Secrets.
 
 const TOKEN = (Deno.env.get("LIDER_BOT_TOKEN") || "").trim().replace(/^["']|["']$/g, "").replace(/^bot/i, "").trim();
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const APP = "https://bugsbuuny111-arch.github.io/Test2/";
+// «Мої години» та особисті налаштування — у кожного свої; решта даних магазину спільна
+const PERS = new Set(["rate", "e", "me", "me2", "nt", "ntS", "ntP", "nts", "nst", "ntd", "nfs", "cpo", "rpo", "wco", "s7m", "s7d"]);
+// deno-lint-ignore no-explicit-any
+type Rec = Record<string, any>;
 const SESSION_DAYS = 60, MAX_FAILS = 5, LOCK_MIN = 15;
 
 const sb = createClient(SB_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -55,7 +61,7 @@ const same = (a: string, b: string) => { if (a.length !== b.length) return false
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ───────── Акаунти ─────────
-type Acc = { id: string; role: string; label: string; sort: number; pass_hash: string; pass_salt: string };
+type Acc = { id: string; role: string; grp?: string | null; label: string; sort: number; pass_hash: string; pass_salt: string };
 const ROLES: [string, string][] = [["m1", "🏬 Лідер магазину 1"], ["m2", "🏬 Лідер магазину 2"], ["pr", "🏭 Лідер продукції"]];
 async function accounts(): Promise<Acc[]> {
   const { data, error } = await sb.from("lw_accounts").select("*").order("sort");
@@ -362,6 +368,40 @@ Deno.serve(async (req) => {
       const up = await sb.from("lw_slots").upsert({ acc: s.acc, slot, data: body.data, rev: now + 1, updated_at: new Date().toISOString() });
       if (up.error) throw up.error;
       return json({ rev: now + 1 });
+    }
+    // Спільні дані магазину
+    const acc0 = ["load", "rev", "save"].includes(body.kind) ? await account(s.acc) : null;
+    const grp = acc0?.grp || null;
+    if (grp) {
+      const pick = (d: Rec, own: boolean) => Object.fromEntries(Object.entries(d || {}).filter(([k]) => PERS.has(k) === own));
+      const { data: me0 } = await sb.from("lw_state").select("data, rev").eq("acc", s.acc).maybeSingle();
+      let { data: sh } = await sb.from("lw_shared").select("data, rev").eq("grp", grp).maybeSingle();
+      if (!sh) {
+        const seed = pick(me0?.data, false);
+        await sb.from("lw_shared").upsert({ grp, data: seed, rev: 1 }, { onConflict: "grp", ignoreDuplicates: true });
+        ({ data: sh } = await sb.from("lw_shared").select("data, rev").eq("grp", grp).maybeSingle());
+      }
+      const rev = me0?.rev ?? 0, srev = sh?.rev ?? 0;
+      if (body.kind === "rev") return json({ rev, srev });
+      if (body.kind === "load") {
+        const data = me0 || sh?.data && Object.keys(sh.data).length ? { ...(sh?.data || {}), ...pick(me0?.data, true) } : null;
+        return json({ data, rev, srev, shared: true, pers: [...PERS] });
+      }
+      if (typeof body.data !== "object" || !body.data) return json({ error: "bad data" }, 400);
+      if (JSON.stringify(body).length > 4_000_000) return json({ error: "too big" }, 413);
+      const up = await sb.from("lw_state").upsert({ acc: s.acc, data: pick(body.data, true), rev: rev + 1, updated_at: new Date().toISOString() });
+      if (up.error) throw up.error;
+      // старий застосунок без sp надсилає все цілком — тоді спільне замінюється повністю
+      // (новий застосунок шле v:2 і sp лише коли спільне змінилось)
+      const sp = body.v === 2 ? (body.sp && typeof body.sp === "object" ? body.sp : {})
+        : !("n" in body.data) ? {}
+        : { set: pick(body.data, false), del: Object.keys(sh?.data || {}).filter((k) => !PERS.has(k) && !(k in body.data)) };
+      const empty = !(sp.set && Object.keys(sp.set).length) && !sp.del?.length && !sp.nu?.length && !sp.nd?.length;
+      if (empty) return json({ rev: rev + 1, srev, sprev: srev });
+      const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
+      if (error) throw error;
+      const x = Array.isArray(r) ? r[0] : r;
+      return json({ rev: rev + 1, srev: Number(x.srev), sprev: Number(x.sprev) });
     }
     switch (body.kind) {
       case "me": {

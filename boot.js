@@ -71,23 +71,55 @@ el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace((APP==='pr'?'./':'produkcja.html')+location.hash);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
-if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true}           // незбережені зміни з цього телефона
-else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false}
-setMeta();
+shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
+if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true;            // незбережені зміни з цього телефона
+if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);srev=j.srev||0}}}
+else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
+setMeta();setSnap();
 el('#lw-load').hidden=true;
 const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=3':'app.js?v=1';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
 let last=null,seq=0;
+/* Магазин 1 / магазин 2: «Впущання» і «Працівники» спільні для двох акаунтів магазину, «Мої години» (PERS) — свої.
+   На сервер іде лише те, що змінилось у спільному відтоді, як цей телефон бачив його востаннє (snap),
+   а нотатки впущання — поштучно за id, тож два лідери не затирають зміни одне одного. */
+let shared=false,PERS=new Set(),snap=null,srev=0;
+const snapK=()=>'lw_snap_'+me.acc;
+function getSnap(){try{return JSON.parse(localStorage.getItem(snapK())||'null')}catch(e){return null}}
+function setSnap(){if(!shared)return;try{localStorage.setItem(snapK(),JSON.stringify({s:snap,r:srev}))}catch(e){}}
+function mkSnap(d){const o={k:{},n:null};d=d||{};
+Object.keys(d).forEach(k=>{if(PERS.has(k))return;
+if(k==='n'&&Array.isArray(d.n)&&d.n.every(x=>x&&x.id!=null)){o.n={};d.n.forEach(x=>{o.n[x.id]=JSON.stringify(x)});return}
+o.k[k]=JSON.stringify(d[k])});return o}
+function split(d){
+const p={},sp={},set={},del=[],ns=mkSnap(d);
+Object.keys(d).forEach(k=>{if(PERS.has(k))p[k]=d[k]});
+Object.keys(ns.k).forEach(k=>{if(snap.k[k]!==ns.k[k])set[k]=d[k]});
+Object.keys(snap.k).forEach(k=>{if(!(k in ns.k)&&!(k==='n'&&ns.n))del.push(k)});
+if(ns.n){if(!snap.n)set.n=d.n;else{const nu=[],nd=[];
+Object.keys(ns.n).forEach(id=>{if(snap.n[id]!==ns.n[id])nu.push(JSON.parse(ns.n[id]))});
+Object.keys(snap.n).forEach(id=>{if(!(id in ns.n))nd.push(JSON.parse(snap.n[id]).id)});
+if(nu.length)sp.nu=nu;if(nd.length)sp.nd=nd}}
+else if(snap.n&&!('n' in ns.k))del.push('n');
+if(Object.keys(set).length)sp.set=set;if(del.length)sp.del=del;
+return{p,sp:Object.keys(sp).length?sp:null,ns}}
+/* Інший лідер магазину щось змінив: кнопка «Оновити» */
+function staleChip(){if(el('#lwup'))return;const b=document.createElement('button');b.id='lwup';b.type='button';b.textContent='🔄 Інший лідер вніс зміни — оновити';
+b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:150;border:0;border-radius:999px;padding:10px 16px;background:linear-gradient(135deg,#ff7a1a,#ff5a0f);color:#fff;font:700 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;max-width:92vw';
+b.onclick=async()=>{b.disabled=true;b.textContent='Оновлюю…';await flush();location.reload()};document.body.appendChild(b)}
 function push(S){last=S;seq++;dirty=true;setMeta();clearTimeout(timer);timer=setTimeout(flush,700)}
 async function flush(keep){
 clearTimeout(timer);if(!dirty)return;
 if(busy){again=true;return}busy=true;
 try{
 const data=last||JSON.parse(localStorage.getItem(LW.key)||'null');if(!data)return;
-const sent=seq,j=await call({kind:'save',token:tok,data,rev,force:true},keep);
+const sent=seq,body={kind:'save',token:tok,data,rev,force:true};let x=null;
+if(shared){x=split(data);body.data=x.p;body.v=2;if(x.sp)body.sp=x.sp}
+const j=await call(body,keep);
 rev=j.rev;dirty=seq!==sent;setMeta();if(dirty)again=true;
+if(shared){if(j.sprev!==undefined&&j.sprev!==srev)staleChip();snap=x.ns;srev=j.srev;setSnap()}
 }catch(e){if(e.status===401){toast('Сесія закінчилась — увійди знову',4000);setTimeout(()=>location.reload(),1500)}else toast('Немає зʼєднання — збережу, щойно зʼявиться інтернет',3000)}
 finally{busy=false;if(again){again=false;flush()}}
 }
@@ -95,8 +127,11 @@ document.addEventListener('visibilitychange',async()=>{
 if(!me)return;
 if(document.hidden){flush(true);return}
 if(dirty){flush();return}
-try{const j=await call({kind:'rev',token:tok});if(j.rev>rev&&!dirty){toast('Оновлюю дані з іншого телефона…');setTimeout(()=>location.reload(),600)}}catch(e){}
+try{const j=await call({kind:'rev',token:tok});if((j.rev>rev||(shared&&j.srev>srev))&&!dirty){toast('Оновлюю дані…');setTimeout(()=>location.reload(),600)}}catch(e){}
 });
+/* Поки застосунок відкритий — раз на 30 с перевіряємо, чи не змінив чогось інший лідер магазину */
+setInterval(async()=>{if(!me||!shared||document.hidden||el('#lwup'))return;
+try{const j=await call({kind:'rev',token:tok});if(j.srev>srev)staleChip()}catch(e){}},30000);
 addEventListener('online',()=>flush());
 addEventListener('pagehide',()=>flush(true));
 
@@ -123,7 +158,7 @@ if(v==='x'){m.hidden=true;return}
 if(v==='exp'){const t=localStorage.getItem(LW.key)||'';let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';return}
 if(v==='out'){if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно вийти? Тапни ще раз';return}
 await flush();try{await call({kind:'logout',token:tok})}catch(err){}
-setTok('');localStorage.removeItem(LW.key);localStorage.removeItem(metaK());location.reload()}
+setTok('');localStorage.removeItem(LW.key);localStorage.removeItem(metaK());localStorage.removeItem(snapK());location.reload()}
 });
 
 /* ───── PDF: у Telegram надсилаємо файлом у чат з ботом, у браузері — завантажуємо ───── */
