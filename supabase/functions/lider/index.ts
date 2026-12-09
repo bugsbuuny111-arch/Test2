@@ -178,6 +178,25 @@ async function onGroup(m: any) {
   if (up.error) throw up.error;
   await tg("sendMessage", { chat_id: chat, text: `✅ Групу привʼязано: ${GRP_NAME[a.grp]}.\nПісля «Скопіювати» в генераторі змін список надходитиме сюди.` });
 }
+// Бота додали в групу/канал: якщо додав лідер магазину, що увійшов у бота, — привʼязуємо одразу
+// deno-lint-ignore no-explicit-any
+async function onMember(u: any) {
+  const chat = u.chat, st = u.new_chat_member?.status, old = u.old_chat_member?.status;
+  console.log("my_chat_member", chat?.type, old, "->", st);
+  if (!chat || chat.type === "private") return;
+  if (st === "left" || st === "kicked") { await sb.from("lw_groups").delete().eq("chat_id", chat.id); return; }
+  if (st !== "member" && st !== "administrator") return;
+  const a = u.from ? await linkOf(u.from.id) : null;
+  if (a?.grp && GRP_NAME[a.grp]) {
+    const { data: g } = await sb.from("lw_groups").select("chat_id").eq("grp", a.grp).maybeSingle();
+    if (g?.chat_id === chat.id) return;
+    const up = await sb.from("lw_groups").upsert({ grp: a.grp, chat_id: chat.id, title: String(chat.title || ""), by_acc: a.id, updated_at: new Date().toISOString() });
+    if (up.error) throw up.error;
+    await tg("sendMessage", { chat_id: chat.id, text: `✅ Групу привʼязано: ${GRP_NAME[a.grp]}.\nПісля «Скопіювати» в генераторі змін список надходитиме сюди.` });
+  } else if (old === "left" || old === "kicked") {
+    await tg("sendMessage", { chat_id: chat.id, text: "Привіт! Щоб сюди надходили списки, лідер магазину (який увійшов у бота) має написати тут /group@FinansManeger_bot." });
+  }
+}
 async function sendGroup(grp: string, text: string) {
   const { data: g } = await sb.from("lw_groups").select("chat_id, title").eq("grp", grp).maybeSingle();
   if (!g) return { none: true };
@@ -201,7 +220,7 @@ async function sendGroup(grp: string, text: string) {
 
 // deno-lint-ignore no-explicit-any
 async function onMessage(m: any) {
-  if ((m.chat?.type === "group" || m.chat?.type === "supergroup")) return onGroup(m);
+  if (m.chat?.type === "group" || m.chat?.type === "supergroup") { console.log("group msg", String(m.text || "").slice(0, 40)); return onGroup(m); }
   if (m.chat?.type !== "private" || !m.from) return;
   const chat = m.chat.id as number, text = String(m.text || "").trim();
   const st = await botRow(chat);
@@ -355,8 +374,7 @@ Deno.serve(async (req) => {
       try {
         if (upd.message) await onMessage(upd.message);
         else if (upd.callback_query) await onCallback(upd.callback_query);
-        else if (upd.my_chat_member && ["left", "kicked"].includes(upd.my_chat_member.new_chat_member?.status))
-          await sb.from("lw_groups").delete().eq("chat_id", upd.my_chat_member.chat.id);
+        else if (upd.my_chat_member) await onMember(upd.my_chat_member);
       } catch (e) {
         console.error(e);
         const chat = upd.message?.chat?.id || upd.callback_query?.message?.chat?.id;
