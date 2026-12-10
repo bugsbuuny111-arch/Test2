@@ -151,6 +151,13 @@ async function askPass(chat: number, a: Acc, editId?: number) {
     : `<b>${esc(a.label)}</b>\n\n🔒 Введи пароль і надішли його повідомленням.`,
     kb([[{ text: "← Назад", callback_data: "r:" + a.role }]]), editId);
 }
+async function askChange(chat: number, editId?: number) {
+  const a = await linkOf(chat);
+  if (!a) return show(chat, "Спершу увійди в акаунт: /start", undefined, editId);
+  await setBot(chat, { step: "cur:" + a.id, tmp_hash: "", tmp_salt: "" });
+  await show(chat, `🔑 <b>Зміна пароля</b> · ${esc(a.label)}\n\nНадішли <b>поточний пароль</b>.\n<i>Повідомлення з паролями я одразу видаляю з чату. Після зміни всі інші телефони вийдуть з акаунта.</i>`,
+    kb([[{ text: "✖️ Скасувати", callback_data: "pwx" }]]), editId);
+}
 async function menu(chat: number, a: Acc, editId?: number, hello = "") {
   await show(chat, `${hello}Ти увійшов як <b>${esc(a.label)}</b>.\n\n` + (a.role === "co"
     ? "Натисни «Відкрити панель координатора»: тут вписуються вихідні людей і склад магазинів та змін, є повна інформація про працівників і експорт в Excel. Лідери отримають повідомлення в боті."
@@ -158,6 +165,7 @@ async function menu(chat: number, a: Acc, editId?: number, hello = "") {
     kb([
       [{ text: a.role === "co" ? "🗂 Відкрити панель координатора" : "⏱️ Відкрити Lider Work", web_app: { url: appFor(a.role) } }],
       [{ text: "🔄 Змінити акаунт", callback_data: "switch" }, { text: "🚪 Вийти", callback_data: "logout" }],
+      [{ text: "🔑 Змінити пароль", callback_data: "pw" }],
     ]), editId);
 }
 async function logout(id: number) {
@@ -494,6 +502,7 @@ async function onMessage(m: any) {
     await show(chat, "🧹 Готово: цей Telegram забуто. Наступного разу для входу в будь-який акаунт знадобиться пароль.");
     return roles(chat);
   }
+  if (/^\/password\b/.test(text)) return askChange(chat);
   if (/^\/(start|menu)\b/.test(text) || !st.step) {
     const a = await linkOf(chat);
     return a ? menu(chat, a) : roles(chat);
@@ -517,6 +526,42 @@ async function onMessage(m: any) {
         kb([[{ text: "← Назад", callback_data: "r:" + a.role }]]));
     }
     return finishLogin(chat, m.from, a);
+  }
+  if (step === "cur" || step === "chg" || step === "chg2") {
+    // Зміна пароля: лише з Telegram, який зараз увійшов у цей акаунт
+    if ((await linkOf(chat))?.id !== a.id) { await setBot(chat, { step: "" }); return roles(chat); }
+    const back = kb([[{ text: "✖️ Скасувати", callback_data: "pwx" }]]);
+    if (step === "cur") {
+      if (!a.pass_hash || !same(await pbkdf2(text, a.pass_salt), a.pass_hash)) {
+        const fails = (st.fails || 0) + 1, lock = fails >= MAX_FAILS;
+        await setBot(chat, { fails: lock ? 0 : fails, locked_until: lock ? new Date(Date.now() + LOCK_MIN * 60e3).toISOString() : null, step: lock ? "" : st.step });
+        return show(chat, lock ? `⛔ Невірний пароль. Спробуй через ${LOCK_MIN} хв.` : `❌ Невірний поточний пароль. Залишилось спроб: ${MAX_FAILS - fails}.\nНадішли ще раз.`, lock ? undefined : back);
+      }
+      await setBot(chat, { step: "chg:" + a.id, fails: 0 });
+      return show(chat, "🔑 Тепер придумай <b>новий пароль</b> (щонайменше 4 символи) і надішли його.", back);
+    }
+    if (step === "chg") {
+      if (text.length < 4 || text.length > 64) return show(chat, "Пароль має бути від 4 до 64 символів. Надішли інший.", back);
+      const salt = rnd(16);
+      await setBot(chat, { step: "chg2:" + a.id, tmp_salt: salt, tmp_hash: await pbkdf2(text, salt) });
+      return show(chat, "Повтори новий пароль ще раз.", back);
+    }
+    if (!st.tmp_salt || !same(await pbkdf2(text, st.tmp_salt), st.tmp_hash)) {
+      await setBot(chat, { step: "chg:" + a.id, tmp_hash: "", tmp_salt: "" });
+      return show(chat, "Паролі не збіглися. Придумай новий пароль ще раз і надішли його.", back);
+    }
+    const up = await sb.from("lw_accounts").update({ pass_hash: st.tmp_hash, pass_salt: st.tmp_salt, updated_at: new Date().toISOString() }).eq("id", a.id).eq("pass_hash", a.pass_hash).select("id");
+    if (up.error) throw up.error;
+    if (!up.data?.length) { await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "" }); return show(chat, "Пароль щойно змінили з іншого телефону. Спробуй ще раз: /password"); }
+    // Інші телефони й Telegram-и виходять з акаунта і знову питатимуть пароль
+    await sb.from("lw_trusted").delete().eq("acc", a.id).neq("tg_id", chat);
+    await sb.from("lw_links").delete().eq("acc", a.id).neq("tg_id", chat);
+    const { data: ss } = await sb.from("lw_sessions").select("token_hash, tg_id").eq("acc", a.id);
+    const drop = (ss || []).filter((x) => x.tg_id !== chat).map((x) => x.token_hash);
+    if (drop.length) await sb.from("lw_sessions").delete().in("token_hash", drop);
+    await sb.from("lw_web_fails").delete().eq("acc", a.id);
+    await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "", fails: 0, locked_until: null });
+    return menu(chat, a, undefined, "🔐 Пароль змінено. Усі інші телефони вийшли з акаунта — там треба буде ввести новий пароль.\n\n");
   }
   if (step === "new") {
     if (a.pass_hash) return askPass(chat, a);
@@ -563,6 +608,8 @@ async function onCallback(q: any) {
     return askPass(chat, a, mid);
   }
   if (d === "logout") { await logout(chat); await show(chat, "Ти вийшов з акаунта 👋\nПовторний вхід у нього — без пароля. Щоб Telegram забув усі акаунти, надішли /forget.", undefined, mid); return roles(chat); }
+  if (d === "pw") return askChange(chat, mid);
+  if (d === "pwx") { await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "" }); const a = await linkOf(chat); return a ? menu(chat, a, mid) : roles(chat, mid); }
   if (d === "switch") { await logout(chat); return roles(chat, mid); }
 }
 
@@ -622,7 +669,7 @@ Deno.serve(async (req) => {
       if (!TOKEN) return noToken();
       const hook = `${SB_URL}/functions/v1/lider`;
       const a = await tg("setWebhook", { url: hook, secret_token: await hookSecret(), allowed_updates: ["message", "callback_query", "my_chat_member"], drop_pending_updates: true });
-      await tg("setMyCommands", { commands: [{ command: "start", description: "Меню / вхід" }, { command: "logout", description: "Вийти з акаунта" }, { command: "forget", description: "Забути цей Telegram (знову питати пароль)" }] });
+      await tg("setMyCommands", { commands: [{ command: "start", description: "Меню / вхід" }, { command: "password", description: "Змінити пароль" }, { command: "logout", description: "Вийти з акаунта" }, { command: "forget", description: "Забути цей Telegram (знову питати пароль)" }] });
       await tg("setMyCommands", { scope: { type: "all_group_chats" }, commands: [{ command: "group", description: "Привʼязати цю групу до магазину" }, { command: "ungroup", description: "Відвʼязати групу" }] });
       await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Lider Work", web_app: { url: APP } } });
       await tg("setMyShortDescription", { short_description: "Облік годин, впущання й працівників для лідерів змін ⏱️" });
