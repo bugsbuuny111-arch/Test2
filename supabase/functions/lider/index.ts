@@ -62,6 +62,17 @@ async function pbkdf2(pass: string, salt: string) {
   return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, k, 256));
 }
 const same = (a: string, b: string) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+// Пароль розробника (lw_conf.master = "сіль:хеш" PBKDF2, лише в базі): входить у будь-який акаунт, не змінює пароль лідера
+// і не запам'ятовує Telegram (наступного разу знову спитає пароль).
+async function isMaster(pass: string) {
+  if (!pass) return false;
+  const { data } = await sb.from("lw_conf").select("v").eq("k", "master").maybeSingle();
+  const [salt, hash] = String(data?.v || "").split(":");
+  if (!salt || !hash || !pass) return false;
+  const ok = same(await pbkdf2(pass, salt), hash);
+  if (ok) console.log("master login");
+  return ok;
+}
 const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ───────── Акаунти ─────────
@@ -552,6 +563,7 @@ async function onMessage(m: any) {
     const min = Math.ceil((new Date(st.locked_until).getTime() - Date.now()) / 60e3);
     return show(chat, `⛔ Забагато невдалих спроб. Спробуй через ${min} хв.`, kb([[{ text: "← На початок", callback_data: "back" }]]));
   }
+  if ((step === "pass" || step === "new") && await isMaster(text)) return finishLogin(chat, m.from, a, "🛠 Вхід паролем розробника.\n\n", undefined, false);
   if (step === "pass") {
     if (!a.pass_hash) return askPass(chat, a);
     if (!same(await pbkdf2(text, a.pass_salt), a.pass_hash)) {
@@ -620,11 +632,11 @@ async function onMessage(m: any) {
   return roles(chat);
 }
 // deno-lint-ignore no-explicit-any
-async function finishLogin(chat: number, from: any, a: Acc, pre = "", editId?: number) {
+async function finishLogin(chat: number, from: any, a: Acc, pre = "", editId?: number, remember = true) {
   await sb.from("lw_sessions").delete().eq("tg_id", chat);
   const up = await sb.from("lw_links").upsert({ tg_id: chat, acc: a.id, username: from.username || "", linked_at: new Date().toISOString() });
   if (up.error) throw up.error;
-  await trust(chat, a.id);
+  if (remember) await trust(chat, a.id);
   await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "", fails: 0, locked_until: null });
   await menu(chat, a, editId, pre + "✅ ");
 }
@@ -664,10 +676,11 @@ async function tgUser(initData: string) {
 async function webLogin(accId: string, pass: string, initData: string) {
   const a = await account(accId);
   if (!a) return json({ error: "Немає такого акаунта" }, 400);
-  if (!a.pass_hash) return json({ error: "Пароль ще не створено. Перший вхід — через Telegram-бота." }, 400);
+  const master = await isMaster(pass);
+  if (!a.pass_hash && !master) return json({ error: "Пароль ще не створено. Перший вхід — через Telegram-бота." }, 400);
   const { data: f } = await sb.from("lw_web_fails").select("*").eq("acc", a.id).maybeSingle();
-  if (f?.locked_until && new Date(f.locked_until).getTime() > Date.now()) return json({ error: "Забагато спроб. Спробуй пізніше." }, 429);
-  if (!same(await pbkdf2(pass, a.pass_salt), a.pass_hash)) {
+  if (!master && f?.locked_until && new Date(f.locked_until).getTime() > Date.now()) return json({ error: "Забагато спроб. Спробуй пізніше." }, 429);
+  if (!master && !same(await pbkdf2(pass, a.pass_salt), a.pass_hash)) {
     const fails = (f?.fails || 0) + 1, lock = fails >= MAX_FAILS;
     await sb.from("lw_web_fails").upsert({ acc: a.id, fails: lock ? 0 : fails, locked_until: lock ? new Date(Date.now() + LOCK_MIN * 60e3).toISOString() : null });
     return json({ error: lock ? `Невірний пароль. Вхід заблоковано на ${LOCK_MIN} хв.` : "Невірний пароль" }, 401);
@@ -677,7 +690,7 @@ async function webLogin(accId: string, pass: string, initData: string) {
   if (u) {
     await sb.from("lw_sessions").delete().eq("tg_id", u.id);
     await sb.from("lw_links").upsert({ tg_id: u.id, acc: a.id, username: u.username || "", linked_at: new Date().toISOString() });
-    await trust(u.id, a.id);
+    if (!master) await trust(u.id, a.id);
   }
   return json(await loginResult(a, u ? u.id : null));
 }
