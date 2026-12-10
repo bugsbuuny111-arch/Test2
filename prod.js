@@ -261,7 +261,11 @@ function bset(k,f,v){if(f==='vest'||f==='ky'){S[f]=S[f]||{};if(v)S[f][k]=v;else 
 if(f==='eje'){S.eje=S.eje||{};if(v==='')delete S.eje[k];else S.eje[k]=+v;return}
 S.bhp=S.bhp||{};const o={...(S.bhp[k]||{})};if(v)o[f]=v;else delete o[f];if(Object.keys(o).length)S.bhp[k]=o;else delete S.bhp[k]}
 const isNew=k=>{const n=((S.bhp||{})[k]||{}).nw;return !!n&&(Date.now()-new Date(n+'T00:00').getTime())/864e5<3};
-const bwk=k=>{const b=(S.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')};
+/* Вікендові: позначка в BHP або група в списку з заголовком «Вікенд …» / WA / WB */
+let wkS=null,wkC={};
+const wkHd=h=>/вікенд|weekend/i.test(h)||/(^|[^\p{L}])W[AB]([^\p{L}]|$)/u.test(h)?((h.match(/W[AB]/)||[])[0]||WKL):'';
+const wkGrp=()=>{if(wkS===S.w)return wkC;wkS=S.w;wkC={};let lab='';parse(S.w||'',1).forEach(r=>{if(r.k==='h')lab=wkHd(r.x);else if(r.k==='i'&&lab)wkC[pw(r.x).key]=lab});return wkC};
+const bwk=k=>{const b=(S.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')||wkGrp()[k]||''};
 const bBadges=k=>(isNew(k)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+(bwk(k)?' <em class="lb" style="color:#fff;background:#0a84ff;border-color:#0a84ff">'+bwk(k)+'</em>':'');
 const bhpCard=key=>{const R=BHPE.map(([f,l])=>[l,f==='eje'?(bget(key,f)===1?'TAK':bget(key,f)===0?'NIE':''):bget(key,f)]);if(WKL)R.push(['📅 Вікенд '+WKL,bwk(key)?'так':'']);
 return '<div class="card"><h2>BHP'+(isNew(key)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+'</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1]||'—')+'</div></div>').join('')+''+(WKL?'<button class="btn sec full" data-wkt style="margin-top:10px;'+(bwk(key)?'color:#4da3ff;border-color:#0a84ff':'')+'">'+(bwk(key)?'🔵 На вікендовій зміні '+WKL+' · прибрати':'➕ Додати на вікендову зміну '+WKL)+'</button>':'')+'<button class="btn sec full" data-bhe style="margin-top:10px">✎ Заповнити</button>'+(isNew(key)?'<div class="pr">Новий працівник від координатора: '+esc(BHPHINT)+'</div>':'')+'</div>'};
@@ -635,7 +639,7 @@ const o=b.firstChild?b.firstChild.scrollTop:0,D=S.gen.d,L=S.gen.sh,last=L.length
 const dis=p=>p.off||(p.mo&&gd.t!=='m');
 const mk=D.slice(0,7),SM=wstats(mk),DVm=dvAll(mk),cand=ppl.filter(p=>!dis(p)),avg=cand.length?cand.reduce((a,p)=>a+((SM[p.key]||{h:0}).h),0)/cand.length:0;
 const hl=p=>!dis(p)&&((DVm[p.key]||[]).length>0||((SM[p.key]||{h:0}).h<avg-0.01));
-const chp=p=>{const on=gd.pin.includes(p.key)&&!dis(p);return '<button class="gp'+(on?' on':'')+(bwk(p.key)?' wk':'')+(!on&&hl(p)?' hl':'')+(dis(p)?' x':'')+'" data-gk="'+esc(p.key)+'"'+(dis(p)?' disabled':'')+'>'+esc(p.name)+(p.lider?' · Lider':'')+(p.mo?' · ранкові':'')+' · '+f((SM[p.key]||{h:0}).h)+' год</button>'};
+const chp=p=>{const on=gd.pin.includes(p.key)&&!dis(p);return '<button class="gp'+(on?' on':'')+(bwk(p.key)?' wk':'')+(!on&&!bwk(p.key)&&hl(p)?' hl':'')+(dis(p)?' x':'')+'" data-gk="'+esc(p.key)+'"'+(dis(p)?' disabled':'')+'>'+esc(p.name)+(p.lider?' · Lider':'')+(p.mo?' · ранкові':'')+' · '+f((SM[p.key]||{h:0}).h)+' год</button>'};
 const chips=own.length?own.map(chp).join(''):'<div class="empty">'+(hid?'Усіх уже вибрано':'У цій стороні немає працівників')+'</div>';
 const chipsO=oth.map(chp).join('');
 const cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!dis(p))).length;

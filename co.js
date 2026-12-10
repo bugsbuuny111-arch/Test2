@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=13')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=14')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -106,7 +106,10 @@ return{s,off,vest:(p.vest||{})[x.key]||'',ky:(p.ky||{})[x.key]||'',eje:(p.eje||{
 const VIEWS=[['m1','Магазин 1'],['m2','Магазин 2'],['pr-a','Продукція A'],['pr-b','Продукція B'],['pr-c','Продукція C'],['wb','Вікенд WB','pr-a','WB'],['wa','Вікенд WA','pr-c','WA'],['dur','DUR']];
 const vOf=id=>{const v=VIEWS.find(x=>x[0]===id)||VIEWS[0];return{id:v[0],name:v[1],pl:v[2]||v[0],wk:v[3]||''}};
 const WKP={'pr-a':'WB','pr-c':'WA'};
-const wkx=(p,k)=>{const b=(p.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')};
+const wkHd=h=>/вікенд|weekend/i.test(h)||/(^|[^\p{L}])W[AB]([^\p{L}]|$)/u.test(h)?((h.match(/W[AB]/)||[])[0]||'WK'):'';
+const wkG=new Map();
+const wkGrp=p=>{const w=wOf(p),c=wkG.get(p.id);if(c&&c.w===w)return c.m;const m={};groups(w).forEach(g=>{const l=g.h?wkHd(g.h):'';if(l)g.p.forEach(x=>m[x.key]=l==='WK'?(WKP[p.id]||'WK'):l)});wkG.set(p.id,{w,m});return m};
+const wkx=(p,k)=>{const b=(p.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')||wkGrp(p)[k]||''};
 const isNewx=(p,k)=>{const n=((p.bhp||{})[k]||{}).nw;return !!n&&(Date.now()-new Date(n+'T00:00').getTime())/864e5<3};
 const kindOf=p=>p.id==='dur'?'dur':isPr(p)?'pr':'mag';
 const badges=(p,k)=>(isNewx(p,k)?' <span class="pl2" style="background:#34c759;color:#fff">NEW</span>':'')+(wkx(p,k)?' <span class="pl2" style="color:#fff;background:#0a84ff">'+wkx(p,k)+'</span>':'');
