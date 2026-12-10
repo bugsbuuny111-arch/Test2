@@ -175,6 +175,9 @@ async function logout(id: number) {
 
 // ───────── Група магазину: сюди йдуть списки з генератора ─────────
 const GRP_NAME: Record<string, string> = { m1: "Магазин 1", m2: "Магазин 2" };
+// Куди йдуть списки: магазин — його група (grp), зміна продукції — свій акаунт (Viber-канал зміни)
+const CH_NAME: Record<string, string> = { ...GRP_NAME, "pr-a": "Продукція · A", "pr-b": "Продукція · B", "pr-c": "Продукція · C" };
+const chanOf = (a: Acc | null) => a?.grp && GRP_NAME[a.grp] ? a.grp : a?.role === "pr" && CH_NAME[a.id] ? a.id : null;
 // deno-lint-ignore no-explicit-any
 async function onGroup(m: any) {
   const chat = m.chat.id as number;
@@ -221,7 +224,7 @@ async function vb(token: string, method: string, body: Record<string, any>) {
   if (j.status !== 0) console.error("viber", method, j.status, j.status_message);
   return j;
 }
-async function viberConnect(chat: number, a: Acc, token: string) {
+async function viberConnect(chat: number, a: Acc, g: string, token: string) {
   const hook = await vb(token, "set_webhook", { url: `${SB_URL}/functions/v1/lider?viber=1` });
   if (hook.status !== 0) return show(chat, `❌ Viber не прийняв токен (${esc(hook.status_message || hook.status)}). Перевір, що скопіював його повністю з «Інструменти розробника» каналу.`);
   const info = await vb(token, "get_account_info", {});
@@ -229,11 +232,11 @@ async function viberConnect(chat: number, a: Acc, token: string) {
   // deno-lint-ignore no-explicit-any
   const sa = (info.members || []).find((m: any) => m.role === "superadmin") || (info.members || [])[0];
   if (!sa?.id) return show(chat, "❌ Не знайшов суперадміна каналу. Токен має взяти саме суперадмін (творець) каналу.");
-  const t = await vb(token, "post", { from: sa.id, type: "text", text: `✅ Канал підключено до Lider Work (${GRP_NAME[a.grp!]}). Сюди надходитимуть списки з генератора змін.` });
+  const t = await vb(token, "post", { from: sa.id, type: "text", text: `✅ Канал підключено до Lider Work (${CH_NAME[g]}). Сюди надходитимуть списки з генератора змін.` });
   if (t.status !== 0) return show(chat, `❌ Тестове повідомлення не надіслалось (${esc(t.status_message || t.status)}).`);
-  const up = await sb.from("lw_viber").upsert({ grp: a.grp, token, from_id: sa.id, name: String(info.name || ""), by_acc: a.id, updated_at: new Date().toISOString() });
+  const up = await sb.from("lw_viber").upsert({ grp: g, token, from_id: sa.id, name: String(info.name || ""), by_acc: a.id, updated_at: new Date().toISOString() });
   if (up.error) throw up.error;
-  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${GRP_NAME[a.grp!]}.\nПісля «Скопіювати» список піде і в Telegram, і у Viber.\n\nВідключити: /unviber`);
+  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g]}.\nПісля «Скопіювати» в генераторі змін список піде у Viber.\n\nВідключити: /unviber`);
 }
 const CHG = "Зміни ‼️";
 type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | null;
@@ -490,11 +493,12 @@ async function onMessage(m: any) {
   if (/^\/(un)?viber\b/i.test(text)) {
     if (text.length > 12) await tg("deleteMessage", { chat_id: chat, message_id: m.message_id });
     const a = await linkOf(chat);
-    if (!a?.grp || !GRP_NAME[a.grp]) return show(chat, "Viber-канал можуть підключити лише лідери магазину 1 і 2 (спершу увійди в свій акаунт).");
-    if (/^\/unviber/i.test(text)) { await sb.from("lw_viber").delete().eq("grp", a.grp); return show(chat, `Viber-канал відключено від ${GRP_NAME[a.grp]}.`); }
+    const g = chanOf(a);
+    if (!a || !g) return show(chat, "Viber-канал можуть підключити лише лідери магазинів і змін продукції (спершу увійди в свій акаунт).");
+    if (/^\/unviber/i.test(text)) { await sb.from("lw_viber").delete().eq("grp", g); return show(chat, `Viber-канал відключено від ${CH_NAME[g]}.`); }
     const token = text.replace(/^\/viber(@\w+)?/i, "").trim();
     if (!token) return show(chat, "Надішли: <code>/viber ТОКЕН</code>\nТокен — у Viber: інформація про канал → «Інструменти розробника» (бачить лише суперадмін). Повідомлення з токеном я одразу видалю.");
-    return viberConnect(chat, a, token);
+    return viberConnect(chat, a, g, token);
   }
   if (/^\/forget\b/.test(text)) {
     await logout(chat);
@@ -830,12 +834,13 @@ Deno.serve(async (req) => {
       }
       case "gsend": {
         const a = await account(s.acc);
-        if (!a?.grp) return json({ error: "forbidden" }, 403);
+        const g = chanOf(a);
+        if (!g) return json({ error: "forbidden" }, 403);
         if (!TOKEN) return noToken();
         const text = String(body.text || "").trim();
         if (!text) return json({ error: "empty" }, 400);
         if (text.length > 30000) return json({ error: "too big" }, 413);
-        const r = await sendGroup(a.grp, text, String(body.key || "").slice(0, 80));
+        const r = await sendGroup(g, text, String(body.key || "").slice(0, 80));
         return json(r, r.error ? 502 : 200);
       }
       case "pdf": {

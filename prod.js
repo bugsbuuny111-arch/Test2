@@ -610,7 +610,7 @@ function rtpl(){const T=td(),fn=shOf(T,'z')==='n'||shOf(T,'w')==='n',L=fn?TPL.sl
 $('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення для групи. Текст можна змінити — зміни збережуться. «12 год» у генераторі: «До 12 год» після ранкової, «12 год до нічної» перед нічною.</div>'+L.map(x=>'<div class="card"><h2>'+esc(x[1])+'</h2><textarea class="tpa" data-tk="'+x[0]+'" rows="6">'+esc(tplT(x[0]))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-tc="'+x[0]+'">Скопіювати</button>'+(S.tpl[x[0]]!=null?'<button class="btn sec" data-tr="'+x[0]+'">↺ Стандартний</button>':'')+'</div></div>').join('')}
 $('#tl').addEventListener('input',e=>{const k=e.target.dataset.tk;if(!k)return;S.tpl[k]=e.target.value;save()});
 $('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.tc){cpBtn(b,tplT(b.dataset.tc),'Скопіювати');return}
+if(b.dataset.tc){const tx=tplT(b.dataset.tc);cpBtn(b,tx,'Скопіювати');if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.tc);return}
 if(b.dataset.tr){delete S.tpl[b.dataset.tr];save();rtpl()}};
 function rgm(top){
 const b=$('#gm');b.hidden=!gd;if(!gd)return;
@@ -651,13 +651,13 @@ if(a('gx')){gd=null;rgm();rhome();return}
 if(a('gc')||a('gca')){
 const lab=a('gc')?'Скопіювати повідомлення':'Скопіювати повідомлення';
 gflush();gnotes();rn();
-const txt=gmsg(L);
+const ty=gtype(),txt=gmsg(L,ty);
 if(gd&&gd.ei===undefined)gd=gdraft();
 rgm();
 const nb=$('#gm [data-gca]')||b;
 if(!txt){nb.textContent='Спочатку вибери людей';setTimeout(()=>{nb.textContent=lab},1800);return}
-cpBtn(nb,txt,lab);return}
-if(a('gq')){cpBtn(b,tplT(b.dataset.gq),b.textContent);return}
+cpBtn(nb,txt,lab);if(LW.gsend)LW.gsend(txt,(D||td())+'|'+ty);return}
+if(a('gq')){const tx=tplT(b.dataset.gq);cpBtn(b,tx,b.textContent);if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.gq);return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0)gd.pin.push(k);else gd.pin.splice(i,1)}
 else if(a('gs')){
 if(gd.ei!==undefined){gd.side=b.dataset.gs;gd.t=shOf(D,gd.side);const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];gd.pin=[]}
