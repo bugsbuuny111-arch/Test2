@@ -130,7 +130,7 @@ header h1{display:flex;align-items:center;gap:10px}
 #lwmwo .bar b{flex:1;font-size:16px}#lwmwo iframe{flex:1;border:0;width:100%;background:#1a1a1a}
 input[type=text]{width:100%;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font:inherit;-webkit-appearance:none;appearance:none}
 select{-webkit-appearance:none;appearance:none}
-#lbf input,#lbf select,#ebf input,#ebf select{margin-bottom:8px;width:100%;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font:inherit}
+#nbf input,#nbf select,#ebf input,#ebf select{margin-bottom:8px;width:100%;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);font:inherit}
 .pp{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}.pp>div{flex:1;min-width:0}.pp small{display:block;color:var(--mu);font-size:13px}
 .pp .x{border:0;background:var(--c2);color:var(--mu);width:34px;height:34px;border-radius:10px;font-size:16px;cursor:pointer;flex:none}
 .pl2{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--c2);color:var(--mu);margin:2px 4px 0 0}
@@ -164,19 +164,13 @@ select{-webkit-appearance:none;appearance:none}
 <div class="sg" id="lp"></div>
 <div class="mon" id="lmon"></div>
 <button class="btn full" id="lx" style="margin-bottom:14px">📊 Експорт BHP в Excel (усі місця)</button>
-<div class="card"><h2>Додати людину</h2>
-<label>Прізвище та ім’я</label><input type="text" id="ln" placeholder="Напр. Kowalski Jan" maxlength="80">
-<div id="lgw"><label style="margin-top:10px">Група</label><select id="lg"></select></div>
-<p class="hint" id="lhint"></p>
-<h2 style="font-size:15px;margin:14px 0 8px">BHP</h2><div id="lbf"></div>
-<button class="btn full" id="ladd" style="margin-top:12px">Додати</button>
-</div>
+<button class="btn full" id="lnew" style="margin-bottom:14px">➕ Додати працівника</button>
 <div id="ll"></div>
 </section>
 </main>
 <div id="ntm" hidden></div>
 <div id="lw-load"><div class="lws"></div><div>Завантаження…</div></div>
 <div id="lw-login" hidden><div class="lgw"><div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 28 32 8l26 20v26H6z"/><path d="M18 54V36h28v18M18 45h28M32 36v18"/></svg><div><b>Lider <span>Work</span></b><small>Вхід в акаунт</small></div></div><div class="lgb"></div></div></div>
-<script src="boot.js?v=10"></script>
+<script src="boot.js?v=11"></script>
 </body>
 </html>

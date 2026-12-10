@@ -291,6 +291,7 @@ async function sendTg(grp: string, text: string, prev: Prev): Promise<{ ok?: boo
 const PLACES: { id: string; name: string; shared: boolean }[] = [
   { id: "m1", name: "Магазин 1", shared: true }, { id: "m2", name: "Магазин 2", shared: true },
   { id: "pr-a", name: "Продукція · A", shared: false }, { id: "pr-b", name: "Продукція · B", shared: false }, { id: "pr-c", name: "Продукція · C", shared: false },
+  { id: "dur", name: "DUR", shared: true },   // лише координатор (лідера немає)
 ];
 const placeOf = (id: string) => PLACES.find((p) => p.id === id);
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -391,7 +392,7 @@ function coFix(d: Rec, sd: Rec | null | undefined, base: number, full: boolean) 
   }
   return ch;
 }
-const BHPF = ["k", "pc", "dm", "dw", "zm"];
+const BHPF = ["k", "pc", "dm", "dw", "zm", "wk", "nw"];   // wk — вікендова зміна (WB/WA), nw — дата додавання (NEW 3 дні)
 const cleanS = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 // p = {key, vest?, ky?, eje? (1|0|null), bhp?: {k, pc, dm, dw, zm}} — порожнє значення видаляє поле
 function setPerson(d: Rec, co: Rec, next: number, p: Rec) {

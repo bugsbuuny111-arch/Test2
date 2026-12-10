@@ -309,7 +309,7 @@ else if(n7>=7)s7l.push(w.name+' ('+n7+'-й)');
 if(q&&!w.name.toLowerCase().includes(q))return '';
 const st=M[w.key]||{h:0,s:0,a:0};
 const vv=S.vest[w.key],ini=vv||w.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'">'+esc(ini)+'</span><span class="tx"><i>'+(ix+1)+'.</i> '+esc(w.name)+(c7>0||n7>1?' <em class="lb" style="white-space:nowrap;display:inline-block;'+(c7>=6||n7>=7?'color:var(--rd);border-color:var(--rd);background:rgba(255,90,95,.16)':'color:var(--ac);border-color:var(--ac);background:var(--acs)')+'">'+(!n7||n7===c7?c7+'д':c7+'д→'+n7)+'</em>':'')+'<small>'+f(st.h)+' год · '+st.s+' змін · сб '+Object.keys(st.sb||{}).length+' · нд '+Object.keys(st.nd||{}).length+(st.a?' · <span class="rd">★'+st.a+'</span>':'')+(DV[w.key]?' · <span class="vd">відоволов. '+DV[w.key].length+'</span>':'')+'</small><span class="bdg">'+(w.lider?'<em class="lb">Lider</em>':'')+(S.ls[w.key]?'<em class="lb" style="color:var(--rd);border-color:var(--rd)">до '+fd(S.ls[w.key])+'</em>':'')+w.dates.map(d=>'<u class="rd">'+d.t+'</u>').join('')+runs(O).map(t=>'<u class="rd">'+t+'</u>').join('')+'<button class="ej'+(S.eje[w.key]===1?' y':S.eje[w.key]===0?' n':'')+'">EJE'+(S.eje[w.key]===1?' ✓':S.eje[w.key]===0?' ✗':'')+'</button><button class="ky'+(S.ky[w.key]?' on':'')+'">🔑'+(S.ky[w.key]?' '+esc(S.ky[w.key]):'')+'</button></span></span><span class="chv">›</span></div>';
+return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'">'+esc(ini)+'</span><span class="tx"><i>'+(ix+1)+'.</i> '+esc(w.name)+bBadges(w.key)+(c7>0||n7>1?' <em class="lb" style="white-space:nowrap;display:inline-block;'+(c7>=6||n7>=7?'color:var(--rd);border-color:var(--rd);background:rgba(255,90,95,.16)':'color:var(--ac);border-color:var(--ac);background:var(--acs)')+'">'+(!n7||n7===c7?c7+'д':c7+'д→'+n7)+'</em>':'')+'<small>'+f(st.h)+' год · '+st.s+' змін · сб '+Object.keys(st.sb||{}).length+' · нд '+Object.keys(st.nd||{}).length+(st.a?' · <span class="rd">★'+st.a+'</span>':'')+(DV[w.key]?' · <span class="vd">відоволов. '+DV[w.key].length+'</span>':'')+'</small><span class="bdg">'+(w.lider?'<em class="lb">Lider</em>':'')+(S.ls[w.key]?'<em class="lb" style="color:var(--rd);border-color:var(--rd)">до '+fd(S.ls[w.key])+'</em>':'')+w.dates.map(d=>'<u class="rd">'+d.t+'</u>').join('')+runs(O).map(t=>'<u class="rd">'+t+'</u>').join('')+'<button class="ej'+(S.eje[w.key]===1?' y':S.eje[w.key]===0?' n':'')+'">EJE'+(S.eje[w.key]===1?' ✓':S.eje[w.key]===0?' ✗':'')+'</button><button class="ky'+(S.ky[w.key]?' on':'')+'">🔑'+(S.ky[w.key]?' '+esc(S.ky[w.key]):'')+'</button></span></span><span class="chv">›</span></div>';
 }).join('');
 return rows?'<div class="card gc"><div class="gh"><span class="gi">'+gic(g.t)+'</span><b>'+esc(g.t||'Без групи')+'</b><em class="gb">'+vis.length+' людей</em></div>'+rows+'</div>':'';
 }).join('');
@@ -369,9 +369,21 @@ if(S.eje[key]!==undefined){S.eje[nk]=S.eje[key];delete S.eje[key]}
 }
 return nk;
 }
-/* BHP людини (вписує координатор) — лише показ */
-const bhpCard=key=>{const b=(S.bhp||{})[key]||{},R=[['⛑ Каска дійсна до',b.k],['🗄 Шафка',S.ky&&S.ky[key]],['🔖 Печатка',b.pc],['📘 Навчання на складі',b.dm],['🚜 Навчання візки EJE',b.dw]].filter(r=>r[1]);
-return R.length?'<div class="card"><h2>BHP</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1])+'</div></div>').join('')+'<div class="pr">Вписує координатор.</div></div>':''};
+const BHPE=[['k','⛑ Каска дійсна до','DD.MM.RRRR'],['vest','🦺 Камізелька',''],['ky','🗄 Шафка',''],['eje','EJE',''],['dm','📘 Навчання на складі','DD.MM.RRRR'],['dw','🚜 Навчання візки EJE','DD.MM.RRRR']],WKL='',BHPHINT='впиши камізельку, шафку, EJE й дати.';
+/* BHP людини: спільні з координатором дані (печатка, шафка, камізелька…); NEW — 3 дні після додавання координатором */
+const bget=(k,f)=>f==='vest'?(S.vest||{})[k]:f==='ky'?(S.ky||{})[k]:f==='eje'?(S.eje||{})[k]:((S.bhp||{})[k]||{})[f];
+function bset(k,f,v){if(f==='vest'||f==='ky'){S[f]=S[f]||{};if(v)S[f][k]=v;else delete S[f][k];return}
+if(f==='eje'){S.eje=S.eje||{};if(v==='')delete S.eje[k];else S.eje[k]=+v;return}
+S.bhp=S.bhp||{};const o={...(S.bhp[k]||{})};if(v)o[f]=v;else delete o[f];if(Object.keys(o).length)S.bhp[k]=o;else delete S.bhp[k]}
+const isNew=k=>{const n=((S.bhp||{})[k]||{}).nw;return !!n&&(Date.now()-new Date(n+'T00:00').getTime())/864e5<3};
+const bwk=k=>{const b=(S.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')};
+const bBadges=k=>(isNew(k)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+(bwk(k)?' <em class="lb" style="color:#0a84ff;border-color:#0a84ff">'+bwk(k)+'</em>':'');
+const bhpCard=key=>{const R=BHPE.map(([f,l])=>[l,f==='eje'?(bget(key,f)===1?'TAK':bget(key,f)===0?'NIE':''):bget(key,f)]);if(WKL)R.push(['📅 Вікенд '+WKL,bwk(key)?'так':'']);
+return '<div class="card"><h2>BHP'+(isNew(key)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+'</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1]||'—')+'</div></div>').join('')+'<button class="btn sec full" data-bhe style="margin-top:10px">✎ Заповнити</button>'+(isNew(key)?'<div class="pr">Новий працівник від координатора: '+esc(BHPHINT)+'</div>':'')+'</div>'};
+function bhpModal(k){const w=wfind(k);return '<div class="sh"><h3>BHP'+(w?' · '+esc(w.name):'')+'</h3>'+BHPE.map(([f,l,ph])=>'<label>'+l+'</label>'+(f==='eje'?'<select data-bf="eje" style="margin-bottom:10px"><option value="">—</option><option value="1"'+(bget(k,f)===1?' selected':'')+'>TAK</option><option value="0"'+(bget(k,f)===0?' selected':'')+'>NIE</option></select>':'<input type="text" data-bf="'+f+'" value="'+esc(bget(k,f)||'')+'" placeholder="'+esc(ph||'')+'" style="margin-bottom:10px">')).join('')
++(WKL?'<label class="chk"><input type="checkbox" data-bwk'+(bwk(k)?' checked':'')+'> Вікендова зміна '+WKL+'</label>':'')+'<div class="row" style="margin-top:6px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="bhs" style="flex:1">Зберегти</button></div></div>'}
+function bhpSave(k){document.querySelectorAll('#mdl [data-bf]').forEach(el=>bset(k,el.dataset.bf,el.value.trim()));
+const c=document.querySelector('#mdl [data-bwk]');if(c&&WKL){const b=(S.bhp||{})[k]||{};if(/^W[AB]$/.test(b.zm||''))bset(k,'zm','');bset(k,'wk',c.checked?WKL:'')}}
 function delW(key){
 const i=widx(key);
 if(i>=0){const L=S.w.split('\n');L.splice(i,1);S.w=L.join('\n');renum()}
@@ -379,6 +391,7 @@ delete S.vest[key];delete S.o[key];delete S.ad[key];if(S.bhp)delete S.bhp[key];d
 }
 function rmd(fc){
 const b=$('#mdl');b.hidden=!md;if(!md)return;
+if(md.t==='bhp'){b.innerHTML=bhpModal(md.k);return}
 if(md.t==='vest'){const w=wfind(md.k);
 b.innerHTML='<div class="sh"><h3>Номер камізельки'+(w?' · '+esc(w.name):'')+'</h3><input type="text" id="mi" placeholder="Напр. 13 або Lider" value="'+esc(S.vest[md.k]||'')+'"><div class="row" style="margin-top:12px"><button class="btn sec" data-m="clr" style="flex:1">Очистити</button><button class="btn" data-m="ok" style="flex:1">Зберегти</button></div></div>';
 }else if(md.t==='rp'){const O=S.rpo||{};let res=false;const W=[];parse(S.w,1).forEach(r=>{if(r.k==='h')res=/запас/i.test(r.x);else if(r.k==='i'){const w=pw(r.x);W.push({k:w.key,n:w.name,res})}});
@@ -419,7 +432,8 @@ if(m.dataset.m==='kall'||m.dataset.m==='knone'){document.querySelectorAll('#mdl 
 if(m.dataset.m==='kcp'){const ks=[...document.querySelectorAll('#mdl [data-kk]:checked')].map(c=>c.dataset.kk);if(!ks.length)return;const tx=parse(S.w,1).filter(r=>r.k==='i').map(r=>pw(r.x)).filter(w=>ks.includes(w.key)).map(w=>w.name+' — '+S.ky[w.key]).join('\n');cpBtn(m,tx,'Скопіювати').then(()=>setTimeout(()=>{md=null;rmd()},700));return}
 if(m.dataset.m==='cpdf'){const ks=[...document.querySelectorAll('#mdl [data-ck]:checked')].map(c=>c.dataset.ck),h=k=>ks.includes(k),dfl=['sh','off','ab','dv'].filter(h),O={kpi:h('sum'),ch_h:h('sum'),ch_s:h('sum'),ch_t:h('sum'),ch_w:h('wk'),ch_p:h('st'),cmp:h('sum'),rank:h('sum'),att:h('sum'),dvp:h('sum'),sum:h('sum'),cal:dfl.length>0,det:dfl.length>0,dfl};if(!Object.values(O).some(x=>x===true))return;S.cpo=ks;save();const k=md.k,nm=((wfind(k)||{}).name||'').replace(/\s+/g,'-');try{const P=rpRender(rpModel([k],O));md=null;rmd();rpView(P,'Lider-Work-'+nm+'-'+wmo+'.pdf')}catch(e){m.textContent='Помилка, спробуй ще раз'}return}
 if(m.dataset.m==='cpy'){const ks=[...document.querySelectorAll('#mdl [data-ck]:checked')].map(c=>c.dataset.ck);if(!ks.length)return;S.cpo=ks;save();cpBtn(m,wtxt(md.k,ks),'Скопіювати').then(()=>setTimeout(()=>{md=null;rmd()},700));return}
-if(m.dataset.m==='ok'){if(v)S.vest[md.k]=v;else delete S.vest[md.k]}
+if(m.dataset.m==='x'&&md.t==='bhp'){md=null;rmd();return}
+if(m.dataset.m==='bhs')bhpSave(md.k);else if(m.dataset.m==='ok'){if(v)S.vest[md.k]=v;else delete S.vest[md.k]}
 else if(m.dataset.m==='clr')delete S.vest[md.k];
 else if(m.dataset.m==='kok'){if(v)S.ky[md.k]=v;else delete S.ky[md.k]}
 else if(m.dataset.m==='kclr')delete S.ky[md.k];
@@ -545,6 +559,7 @@ if(e.target.closest('.av')){md={t:'vest',k:r.dataset.w};rmd(true);return}
 wsy=window.scrollY;wk=r.dataset.w;wso=false;sel={a:null,b:null};cmo=wmo;rw();window.scrollTo(0,0)};
 $('#wdet').onclick=e=>{
 const t=e.target;
+if(t.closest('[data-bhe]')){md={t:'bhp',k:wk};rmd();return}
 const dv=t.closest('[data-dvd]');if(dv){md={t:'dvd',k:wk,d:dv.dataset.dvd};rmd();return}
 if(t.closest('[data-cpi]')){md={t:'cpi',k:wk};rmd();return}
 if(t.closest('[data-vk]')){md={t:'vest',k:wk};rmd(true);return}

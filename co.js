@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=4')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=5')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -93,16 +93,21 @@ return[...O].sort()}
 const ejeT=v=>v===1?'є':v===0?'нема':'—';
 function info(p,x,m,ST){const s=ST[x.key]||{h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]},off=poffs(p,x,m);
 return{s,off,vest:(p.vest||{})[x.key]||'',ky:(p.ky||{})[x.key]||'',eje:(p.eje||{})[x.key],ad:(p.ad||{})[x.key]||'',ls:(p.ls||{})[x.key]||'',b:(p.bhp||{})[x.key]||{}}}
-function rl(){const p=P.find(x=>x.id===cur)||P[0];if(!p)return;cur=p.id;
-$('#lp').innerHTML=P.map(x=>'<button data-lp="'+x.id+'"'+(x.id===cur?' class="on"':'')+'>'+esc(x.name)+'</button>').join('');
+/* Вкладки: місця + вікендові зміни (люди змін A і C з позначкою WB / WA) + DUR (лише координатор) */
+const VIEWS=[['m1','Магазин 1'],['m2','Магазин 2'],['pr-a','Продукція A'],['pr-b','Продукція B'],['pr-c','Продукція C'],['wb','Вікенд WB','pr-a','WB'],['wa','Вікенд WA','pr-c','WA'],['dur','DUR']];
+const vOf=id=>{const v=VIEWS.find(x=>x[0]===id)||VIEWS[0];return{id:v[0],name:v[1],pl:v[2]||v[0],wk:v[3]||''}};
+const WKP={'pr-a':'WB','pr-c':'WA'};
+const wkx=(p,k)=>{const b=(p.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')};
+const isNewx=(p,k)=>{const n=((p.bhp||{})[k]||{}).nw;return !!n&&(Date.now()-new Date(n+'T00:00').getTime())/864e5<3};
+const kindOf=p=>p.id==='dur'?'dur':isPr(p)?'pr':'mag';
+const badges=(p,k)=>(isNewx(p,k)?' <span class="pl2" style="background:#34c759;color:#fff">NEW</span>':'')+(wkx(p,k)?' <span class="pl2" style="color:#0a84ff">'+wkx(p,k)+'</span>':'');
+function rl(){const v=vOf(cur),p=P.find(x=>x.id===v.pl);if(!p)return;cur=v.id;
+$('#lp').innerHTML=VIEWS.map(x=>'<button data-lp="'+x[0]+'"'+(x[0]===cur?' class="on"':'')+'>'+esc(x[1])+'</button>').join('');
 $('#lmon').innerHTML='<button data-lmo="-1">‹</button><b>'+mlabel(mo)+'</b><button data-lmo="1">›</button>';
-const G=groups(wOf(p)),ST=pstats(p,mo);
-$('#lgw').hidden=isPr(p);
-$('#lg').innerHTML=G.filter(g=>g.h).map(g=>'<option value="'+g.i+'">'+esc(g.h)+'</option>').join('')+'<option value="-1">(в кінець списку)</option>';
-if(!$('#lbf').dataset.p||$('#lbf').dataset.p!==p.id){$('#lbf').innerHTML=bhpForm(p,{});$('#lbf').dataset.p=p.id}
-$('#lhint').textContent=isPr(p)?'На продукції людина додається в групу «Нові»: зелену чи червону сторону і час обирає лідер.':'';
+let G=groups(wOf(p));const ST=pstats(p,mo);
+if(v.wk)G=G.map(g=>({...g,p:g.p.filter(x=>wkx(p,x.key)===v.wk)})).filter(g=>g.p.length);
 $('#ll').innerHTML=G.length?G.map(g=>'<div class="card">'+(g.h?'<h2>'+esc(g.h)+'<span class="hb">'+g.p.length+'</span></h2>':'')+(g.p.length?g.p.map(x=>{const I=info(p,x,mo,ST);
-return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🔑 '+esc(I.ky):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join(''):'<div class="card"><div class="empty">Список порожній. Додай першу людину.</div></div>';
+return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+badges(p,x.key)+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🗄 '+esc(I.ky):'')+(I.b.pc?' · 🔖 '+esc(I.b.pc):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join(''):'<div class="card"><div class="empty">'+(v.wk?'На вікендовій зміні '+v.wk+' ще нікого. Познач людину зі зміни '+(v.wk==='WB'?'A':'C')+' (BHP → «Вікендова зміна») або додай нового.':'Список порожній. Додай першу людину.')+'</div></div>';
 }
 function detail(p,i){const x=groups(wOf(p)).flatMap(g=>g.p.map(z=>({...z,g:g.h}))).find(z=>z.line===i);if(!x)return;
 const ST=pstats(p,mo),I=info(p,x,mo,ST),s=I.s,box=$('#ntm');box.hidden=false;
@@ -134,12 +139,26 @@ return addLine(w,gi,name)}
 const delLine=(w,i)=>{const L=w.split('\n');L.splice(i,1);return L.join('\n')};
 $('#lp').onclick=e=>{const b=e.target.closest('[data-lp]');if(b){cur=b.dataset.lp;rl()}};
 $('#lmon').onclick=e=>{const b=e.target.closest('[data-lmo]');if(b){mo=shiftM(mo,+b.dataset.lmo);rl()}};
-$('#ladd').onclick=async()=>{const b=$('#ladd'),p=P.find(x=>x.id===cur),nm=$('#ln').value.trim().replace(/\s+/g,' ');if(!nm)return LW.toast('Впиши прізвище та ім’я');
-const w=wOf(p),k=pw(nm).key;if(groups(w).some(g=>g.p.some(x=>x.key===k)))return LW.toast('Ця людина вже є в '+p.name);
-const gi=+$('#lg').value,gh=isPr(p)?NEWH:(groups(w).find(g=>g.i===gi)||{}).h;
-const bp=readBhp('#lbf');bp.key=k;
-busy(b,true);try{const j=await api({kind:'co_w',place:p.id,w:renum(addTo(p,w,gi,nm)),base:p.w,note:'Додано: '+nm+(gh?' ('+gh+')':'')+(isPr(p)?' — обери сторону й час':''),p:bp});LW.toast('✓ Додано'+sentT(j),3500);$('#ln').value='';$('#lbf').innerHTML=bhpForm(p,{});await load()}catch(err){LW.toast(err.message,4500)}busy(b,false)};
-$('#ll').onclick=e=>{const r=e.target.closest('[data-li]');if(r)detail(P.find(x=>x.id===cur),+r.dataset.li)};
+/* Новий працівник: окреме вікно */
+function newSheet(){const box=$('#ntm');box.hidden=false;
+box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">➕ Новий працівник</b><button data-nx>×</button></div>'
++'<label>Прізвище та ім’я</label><input type="text" id="nn" placeholder="Напр. Kowalski Jan" maxlength="80" autocomplete="off" style="margin-bottom:10px">'
++'<label>Куди</label><select id="nv" style="margin-bottom:10px">'+VIEWS.map(x=>'<option value="'+x[0]+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>').join('')+'</select>'
++'<div id="ngw"><label>Група</label><select id="ng" style="margin-bottom:10px"></select></div><div id="nbf"></div><p class="hint" id="nh"></p><button class="btn full" data-ns style="margin-top:8px">Додати</button></div>';
+const upd=()=>{const v=vOf($('#nv').value),p=P.find(x=>x.id===v.pl),k=kindOf(p),G=groups(wOf(p));
+$('#ngw').hidden=k!=='mag';$('#ng').innerHTML=G.filter(g=>g.h).map(g=>'<option value="'+g.i+'">'+esc(g.h)+'</option>').join('')+'<option value="-1">(в кінець списку)</option>';
+$('#nbf').innerHTML=bhpForm(p,{},true);
+$('#nh').textContent=k==='mag'?'Лідер магазину отримає повідомлення в боті й допише решту (камізелька, шафка…). Біля людини 3 дні буде позначка NEW.':k==='pr'?'Лідер зміни отримає повідомлення в боті: людина з’явиться в групі «Нові 🆕» з позначкою NEW (3 дні); сторону, час і печатку дає лідер.'+(v.wk?' Позначка вікендової зміни '+v.wk+'.':''):'DUR бачить лише координатор.'};
+$('#nv').onchange=upd;upd();setTimeout(()=>$('#nn').focus(),50);
+box.onclick=async e=>{if(e.target===box||e.target.closest('[data-nx]')){box.hidden=true;return}
+const b=e.target.closest('[data-ns]');if(!b)return;const nm=$('#nn').value.trim().replace(/\s+/g,' ');if(!nm)return LW.toast('Впиши прізвище та ім’я');
+const v=vOf($('#nv').value),p=P.find(x=>x.id===v.pl),k0=kindOf(p),w=wOf(p),k=pw(nm).key;if(groups(w).some(g=>g.p.some(x=>x.key===k)))return LW.toast('Ця людина вже є в '+p.name);
+const gi=+$('#ng').value,gh=k0==='pr'?NEWH:(groups(w).find(g=>g.i===gi)||{}).h,bp=readBhp('#nbf');bp.key=k;bp.bhp.nw=td();if(v.wk)bp.bhp.wk=v.wk;
+const note=k0==='mag'?'🆕 Новий працівник (NEW): '+nm+(gh?' ('+gh+')':'')+'.\nВпиши номер камізельки, шафку, EJE й дати навчань (картка працівника → BHP → «Заповнити»).'
+:k0==='pr'?'🆕 Новий працівник (NEW): '+nm+(v.wk?' · вікендова зміна '+v.wk:'')+'.\nОбери сторону й час, видай печатку (за потреби ключ від шафки) — картка працівника → BHP → «Заповнити».':'';
+busy(b,true,'Додаю…');try{const j=await api({kind:'co_w',place:p.id,w:renum(addTo(p,w,gi,nm)),base:p.w,note,p:bp});LW.toast('✓ Додано'+sentT(j),3500);box.hidden=true;cur=v.id;await load()}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
+$('#lnew').onclick=newSheet;
+$('#ll').onclick=e=>{const r=e.target.closest('[data-li]');if(r)detail(P.find(x=>x.id===vOf(cur).pl),+r.dataset.li)};
 function moveSheet(p,i){const x=wOf(p).split('\n')[i].match(NUM);if(!x)return;const nm=pw(x[2]).name,raw=x[2];
 const box=$('#ntm');box.hidden=false;
 box.innerHTML='<div class="sh"><h3>Перевести: '+esc(nm)+'</h3><div class="pr" style="color:var(--mu);margin-bottom:10px">Зараз: '+esc(p.name)+'. Обери, куди перевести:</div>'+P.filter(q=>q.id!==p.id).map(q=>'<button class="opt" data-mt="'+q.id+'" style="text-align:left">'+esc(q.name)+'</button>').join('')+'<button class="btn sec full" data-mx>Скасувати</button></div>';
@@ -181,26 +200,32 @@ return zip([['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standal
 ...ws])}
 /* Експорт — точна копія таблиці «BHP — облік» (польською) */
 const BH=['Zmiana/Dział','Imię nazwisko','Data ważności -Kask','Numer Kamizelki','Numer szafki','Szkolenie EJE','Numer Pieczątki','Data szkolenia na magazynie ','Data szkolenia wózki EJE'],BW=[19.43,21.43,10.71,13.14,10.86,12,11.71,13.71,15.86];
-const PLN={'m1':'Magazyn 1','m2':'Magazyn 2','pr-a':'Produkcja A','pr-b':'Produkcja B','pr-c':'Produkcja C'},ZMD={'m1':'Mag1','m2':'Mag2','pr-a':'A','pr-b':'B','pr-c':'C'},XORD=['pr-a','pr-b','pr-c','m1','m2'];
-function bhpRow(p,x){const b=(p.bhp||{})[x.key]||{},v=(p.vest||{})[x.key],e=(p.eje||{})[x.key],pr=isPr(p);
-return[b.zm||ZMD[p.id]||p.id,x.name,b.k||(pr?'N/D':''),v||(pr?'N/D':''),(p.ky||{})[x.key]||'',e===1?'TAK':e===0?'NIE':(pr?'N/D':''),b.pc||(pr?'':'N/D'),b.dm||'',b.dw||'']}
+const PLN={'m1':'Magazyn 1','m2':'Magazyn 2','pr-a':'Produkcja A','pr-b':'Produkcja B','pr-c':'Produkcja C','dur':'DUR'},ZMD={'m1':'Mag1','m2':'Mag2','pr-a':'A','pr-b':'B','pr-c':'C','dur':'DUR'},XORD=['pr-a','pr-b','pr-c','m1','m2','dur'];
+function bhpRow(p,x){const b=(p.bhp||{})[x.key]||{},v=(p.vest||{})[x.key],e=(p.eje||{})[x.key],pr=isPr(p),du=p.id==='dur',nd=pr||du;
+return[wkx(p,x.key)||b.zm||ZMD[p.id]||p.id,x.name,b.k||(nd?'N/D':''),v||(nd?'N/D':''),(p.ky||{})[x.key]||'',e===1?'TAK':e===0?'NIE':(nd?'N/D':''),b.pc||(pr?'':'N/D'),b.dm||(du?'N/D':''),b.dw||(du?'N/D':'')]}
 function bhpRows2(p){const seen=new Set(),out=[];groups(wOf(p)).forEach(g=>g.p.forEach(x=>{if(seen.has(x.key))return;seen.add(x.key);out.push(bhpRow(p,x))}));return out.sort((a,b)=>a[1].localeCompare(b[1],'pl'))}
 $('#lx').onclick=async()=>{const b=$('#lx');busy(b,true,'Готую файл…');
 try{const per={};P.forEach(p=>per[p.id]=bhpRows2(p));
-const sh=[{name:'Wszyscy',rows:[BH,...XORD.filter(id=>per[id]).flatMap(id=>per[id])]},...['m1','m2','pr-a','pr-b','pr-c'].filter(id=>per[id]).map(id=>({name:PLN[id],rows:[BH,...per[id]]}))];
+const sh=[{name:'Wszyscy',rows:[BH,...XORD.filter(id=>per[id]).flatMap(id=>per[id])]},...['m1','m2','pr-a','pr-b','pr-c','dur'].filter(id=>per[id]).map(id=>({name:PLN[id],rows:[BH,...per[id]]}))];
 const name='BHP_ewidencja_'+td()+'.xlsx',r=await LW.savePdf(name,xlsx(sh));LW.toast(r==='tg'?'📊 Файл надіслано в чат з ботом':'📊 Файл завантажено',3500)}catch(err){LW.toast('Не вдалося: '+err.message,4500)}busy(b,false)};
 
 /* ───── Дані BHP: форма (додавання й редагування) ───── */
-const BF=[['zm','Zmiana/Dział','напр. A, WB, Mag2'],['k','Data ważności – Kask','DD.MM.RRRR'],['vest','Numer Kamizelki',''],['ky','Numer szafki',''],['eje','Szkolenie EJE',''],['pc','Numer Pieczątki',''],['dm','Data szkolenia na magazynie','DD.MM.RRRR'],['dw','Data szkolenia wózki EJE','DD.MM.RRRR']];
-function bhpForm(p,v){return BF.map(([k,l,ph])=>k==='eje'?'<label>'+l+'</label><select data-bf="eje"><option value="">—</option><option value="1"'+(v.eje===1?' selected':'')+'>TAK</option><option value="0"'+(v.eje===0?' selected':'')+'>NIE</option></select>'
-:'<label>'+l+'</label><input type="text" data-bf="'+k+'" value="'+esc(v[k]||'')+'" placeholder="'+esc(k==='zm'?ZMD[p.id]+' (типово)':ph)+'" autocomplete="off">').join('')}
-function readBhp(sel){const o={bhp:{}};document.querySelectorAll(sel+' [data-bf]').forEach(el=>{const k=el.dataset.bf,v=el.value.trim();
-if(k==='eje')o.eje=v===''?null:+v;else if(k==='vest'||k==='ky')o[k]=v;else o.bhp[k]=v});return o}
-function bhpRows(p,x,I){const r=bhpRow(p,x);return[['Zmiana/Dział',r[0]],['⛑ Kask — ważny do',I.b.k],['🦺 Kamizelka',I.vest],['🗄 Szafka',I.ky],['EJE',I.eje===1?'TAK':I.eje===0?'NIE':''],['🔖 Pieczątka',I.b.pc],['📘 Szkolenie na magazynie',I.b.dm],['🚜 Szkolenie wózki EJE',I.b.dw]]}
+const BL={zm:['Zmiana/Dział (kod)','напр. L000180/ К1 2050'],k:['Data ważności – Kask','DD.MM.RRRR'],vest:['Numer Kamizelki',''],ky:['Numer szafki',''],eje:['Szkolenie EJE',''],pc:['Numer Pieczątki',''],dm:['Data szkolenia na magazynie','DD.MM.RRRR'],dw:['Data szkolenia wózki EJE','DD.MM.RRRR']};
+const FK={mag:['k','vest','ky','eje','dm','dw'],pr:['pc','ky'],dur:['zm','ky']};
+function bhpForm(p,v,add){const wk=WKP[p.id];return FK[kindOf(p)].map(k=>{const[l,ph]=BL[k];return k==='eje'?'<label>'+l+'</label><select data-bf="eje"><option value="">—</option><option value="1"'+(v.eje===1?' selected':'')+'>TAK</option><option value="0"'+(v.eje===0?' selected':'')+'>NIE</option></select>'
+:'<label>'+l+'</label><input type="text" data-bf="'+k+'" value="'+esc(v[k]||'')+'" placeholder="'+esc(ph)+'" autocomplete="off">'}).join('')
++(wk&&!add?'<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" data-bwk="'+wk+'"'+(v.wkf?' checked':'')+' style="width:20px;height:20px"> Вікендова зміна '+wk+'</label>':'')}
+function readBhp(sel,curB){const o={bhp:{}};document.querySelectorAll(sel+' [data-bf]').forEach(el=>{const k=el.dataset.bf,v=el.value.trim();
+if(k==='eje')o.eje=v===''?null:+v;else if(k==='vest'||k==='ky')o[k]=v;else o.bhp[k]=v});
+const c=document.querySelector(sel+' [data-bwk]');if(c){o.bhp.wk=c.checked?c.dataset.bwk:'';if(curB&&/^W[AB]$/.test(curB.zm||''))o.bhp.zm=''}return o}
+function bhpRows(p,x,I){const r=bhpRow(p,x),k=kindOf(p),Z=[['Zmiana/Dział',r[0]]];
+if(k==='mag')return Z.concat([['⛑ Kask — ważny do',I.b.k],['🦺 Kamizelka',I.vest],['🗄 Szafka',I.ky],['EJE',I.eje===1?'TAK':I.eje===0?'NIE':''],['📘 Szkolenie na magazynie',I.b.dm],['🚜 Szkolenie wózki EJE',I.b.dw]]);
+if(k==='pr')return Z.concat([['🔖 Pieczątka',I.b.pc],['🗄 Szafka / ключ',I.ky]].concat(WKP[p.id]?[['📅 Вікенд '+WKP[p.id],wkx(p,x.key)?'так':'']]:[]));
+return Z.concat([['🗄 Szafka',I.ky]])}
 function editBhp(p,x,i){const I=info(p,x,mo,{}),box=$('#ntm');box.hidden=false;
-box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">BHP · '+esc(x.name)+'</b><button data-ex>×</button></div><div id="ebf">'+bhpForm(p,{...I.b,vest:I.vest,ky:I.ky,eje:I.eje})+'</div><button class="btn full" data-es style="margin-top:12px">Зберегти</button></div>';
+box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">BHP · '+esc(x.name)+'</b><button data-ex>×</button></div><div id="ebf">'+bhpForm(p,{...I.b,vest:I.vest,ky:I.ky,eje:I.eje,wkf:!!wkx(p,x.key)})+'</div><button class="btn full" data-es style="margin-top:12px">Зберегти</button></div>';
 box.onclick=async e=>{if(e.target===box||e.target.closest('[data-ex]')){detail(p,i);return}
-const b=e.target.closest('[data-es]');if(!b)return;const bp=readBhp('#ebf');bp.key=x.key;busy(b,true);
+const b=e.target.closest('[data-es]');if(!b)return;const bp=readBhp('#ebf',I.b);bp.key=x.key;busy(b,true);
 try{await api({kind:'co_p',place:p.id,p:bp});LW.toast('✓ Збережено');await load();const q=P.find(z=>z.id===p.id);detail(q,i)}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 
 /* ───── Вкладки ───── */
