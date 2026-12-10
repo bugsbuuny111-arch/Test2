@@ -18,6 +18,7 @@ h1{margin:0 auto;max-width:530px;font-size:26px;font-weight:800;letter-spacing:-
 .tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:calc(100% - 24px);max-width:536px;z-index:15;display:flex;gap:4px;background:rgba(27,31,34,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--bd);border-radius:24px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;border:0;border-radius:18px;background:none;color:var(--mu);font:600 12px inherit;font-family:inherit;cursor:pointer;transition:background .15s,color .15s}
 .tabs button svg{width:22px;height:22px;flex:none}
+.tpa{width:100%;min-height:150px;resize:vertical}
 .tabs button.on{background:var(--acs);color:var(--ac)}
 main{padding:6px 14px calc(110px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto}
 section{display:none}section.on{display:block}
@@ -111,7 +112,7 @@ header h1{display:flex;align-items:center;gap:10px}
 <body data-app="pr">
 <header>
 <h1>L <span>produkcja</span></h1>
-<div class="tabs"><button class="on" data-t="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Головна</button><button data-t="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 4.5 1.8 5 5"/></svg>Впущання</button><button data-t="w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6"/></svg>Працівники</button></div>
+<div class="tabs"><button class="on" data-t="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Головна</button><button data-t="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 4.5 1.8 5 5"/></svg>Впущання</button><button data-t="w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6"/></svg>Працівники</button><button data-t="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Тексти</button></div>
 </header>
 <main>
 <section id="h" class="on">
@@ -152,12 +153,16 @@ header h1{display:flex;align-items:center;gap:10px}
 </div>
 <div id="wdet" hidden></div>
 </section>
+
+<section id="t">
+<div id="tl"></div>
+</section>
 </main>
 <div id="mdl" hidden></div>
 <div id="gm" hidden></div>
 <div id="nf" hidden></div>
 <div id="lw-load"><div class="lws"></div><div>Завантаження…</div></div>
 <div id="lw-login" hidden><div class="lgw"><div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 28 32 8l26 20v26H6z"/><path d="M18 54V36h28v18M18 45h28M32 36v18"/></svg><div><b>L <span>produkcja</span></b><small>Вхід в акаунт</small></div></div><div class="lgb"></div></div></div>
-<script src="boot.js?v=11"></script>
+<script src="boot.js?v=12"></script>
 </body>
 </html>

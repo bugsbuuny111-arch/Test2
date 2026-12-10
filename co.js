@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=5')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=6')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -86,7 +86,16 @@ function pstats(p,m){const M={},al=p.al||{},cano=k=>al[k]||k;
 (p.n||[]).forEach(n=>{const D=ndOf(n);if(D.slice(0,7)!==m)return;const A=n.a||{},H=n.h||{},C=n.c||{},wd=new Date(D+'T00:00').getDay();
 parseN(n.t,n.mt).forEach(r=>{const k=cano(pw(r.x).key),o=M[k]||(M[k]={h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]});
 if(C[r.key]){const hx=H[r.key]!=null?H[r.key]:r.hh;o.h+=hx;o.days.add(D);const z=o.sh.find(q=>q.d===D);if(z){z.h+=hx;z.sl=(z.sl||'—')+' + '+(r.sl||'—')}else o.sh.push({d:D,sl:r.sl,h:hx});if(wd===6)o.sa.add(D);if(wd===0)o.su.add(D)}
-else if(A[r.key])o.ab.push({d:D,sl:r.sl})})});return M}
+else if(A[r.key])o.ab.push({d:D,sl:r.sl})})});
+if(p.id==='dur')durAuto(p,m,M);return M}
+/* DUR: години рахуються самі — кожен робочий день (DURW), крім вихідних від координатора, з дати додавання до сьогодні */
+const DURH=8,DURW=[1,2,3,4,5];
+function durAuto(p,m,M){const T=td(),y=+m.slice(0,4),mm=+m.slice(5),n=new Date(y,mm,0).getDate();
+groups(wOf(p)).forEach(g=>g.p.forEach(x=>{const off=new Set(poffs(p,x,m)),st=(p.ad||{})[x.key]||((p.bhp||{})[x.key]||{}).nw||'';
+const o=M[x.key]||(M[x.key]={h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]});
+for(let d=1;d<=n;d++){const D=m+'-'+pad(d);if(D>T)break;if(st&&D<st)continue;const wd=new Date(D+'T00:00').getDay();
+if(!DURW.includes(wd)||off.has(D)||o.days.has(D))continue;o.h+=DURH;o.days.add(D);o.sh.push({d:D,sl:'авто',h:DURH});if(wd===6)o.sa.add(D);if(wd===0)o.su.add(D)}
+o.sh.sort((a,b)=>a.d<b.d?-1:1)}))}
 function poffs(p,x,m){const y=+m.slice(0,4),mm=+m.slice(5),O=new Set(((p.o||{})[x.key]||[]).filter(d=>d.slice(0,7)===m));
 (x.x.match(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g)||[]).forEach(t=>{const[d,mo,yy]=t.split('.').map(Number);const Y=yy?(yy<100?2000+yy:yy):0;if(mo===mm&&(!Y||Y===y))O.add(m+'-'+pad(d))});
 return[...O].sort()}
@@ -107,7 +116,7 @@ $('#lmon').innerHTML='<button data-lmo="-1">‹</button><b>'+mlabel(mo)+'</b><bu
 let G=groups(wOf(p));const ST=pstats(p,mo);
 if(v.wk)G=G.map(g=>({...g,p:g.p.filter(x=>wkx(p,x.key)===v.wk)})).filter(g=>g.p.length);
 $('#ll').innerHTML=G.length?G.map(g=>'<div class="card">'+(g.h?'<h2>'+esc(g.h)+'<span class="hb">'+g.p.length+'</span></h2>':'')+(g.p.length?g.p.map(x=>{const I=info(p,x,mo,ST);
-return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+badges(p,x.key)+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🗄 '+esc(I.ky):'')+(I.b.pc?' · 🔖 '+esc(I.b.pc):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join(''):'<div class="card"><div class="empty">'+(v.wk?'На вікендовій зміні '+v.wk+' ще нікого. Познач людину зі зміни '+(v.wk==='WB'?'A':'C')+' (BHP → «Вікендова зміна») або додай нового.':'Список порожній. Додай першу людину.')+'</div></div>';
+return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+badges(p,x.key)+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🗄 '+esc(I.ky):'')+(I.b.pc?' · 🔖 '+esc(I.b.pc):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join('')+(v.id==='dur'?'<div class="pr" style="margin:-4px 4px 14px">⏱ Години DUR рахуються самі: '+DURH+' год щодня пн–пт, крім вихідних. Познач вихідний у «📅 Вихідні» — ці дні не рахуються.</div>':''):'<div class="card"><div class="empty">'+(v.wk?'На вікендовій зміні '+v.wk+' ще нікого. Познач людину зі зміни '+(v.wk==='WB'?'A':'C')+' (BHP → «Вікендова зміна») або додай нового.':'Список порожній. Додай першу людину.')+'</div></div>';
 }
 function detail(p,i){const x=groups(wOf(p)).flatMap(g=>g.p.map(z=>({...z,g:g.h}))).find(z=>z.line===i);if(!x)return;
 const ST=pstats(p,mo),I=info(p,x,mo,ST),s=I.s,box=$('#ntm');box.hidden=false;

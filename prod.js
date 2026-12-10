@@ -27,13 +27,16 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
 document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
 if(b.dataset.t==='h')rhome();
+if(b.dataset.t==='t')rtpl();
 window.scrollTo(0,0);
 });
 
 /* Сторони, зміни і ротація */
 const SIDE={z:{n:'Зелена сторона',k:'Зелена',e:'🟩',s:'Z'},w:{n:'Червона сторона',k:'Червона',e:'🟥',s:'W'}};
-const SHN={m:'Ранкова',d:'Полуднева',n:'Нічна'};
-const TM={z:{m:['05:30','13:30'],d:['13:30','21:30'],n:['21:30','05:30']},w:{m:['06:00','14:00'],d:['14:00','22:00'],n:['22:00','06:00']}};
+const SHN={m:'Ранкова',d:'Полуднева',n:'Нічна',e:'До 12 год',p:'12 год до нічної'};
+const TM={z:{m:['05:30','13:30'],d:['13:30','21:30'],n:['21:30','05:30'],e:['13:30','17:30'],p:['17:30','21:30']},w:{m:['06:00','14:00'],d:['14:00','22:00'],n:['22:00','06:00'],e:['14:00','18:00'],p:['18:00','22:00']}};
+/* 12-годинна зміна: e — ранкова лишається до 17:30/18:00, p — нічна виходить раніше з 17:30/18:00 */
+const CHAIN={m:'e',e:'m',p:'n',n:'p'};
 /* Коло по тижнях: ранкова → нічна → полуднева → ранкова. Тиждень з пн 16.11.2026 = ранкова */
 const ROT=['m','n','d'];
 const RBASE='2026-11-16';
@@ -475,7 +478,7 @@ return out.sort((a,b)=>hv(b.key)-hv(a.key));
 /* Люди, яких уже вибрано на іншу сторону / іншу зміну цього дня */
 function gtaken(){
 const t=new Set();if(!gd)return t;
-S.gen.sh.forEach((h,i)=>{if(i!==gd.ei)h.keys.forEach(k=>t.add(k))});
+S.gen.sh.forEach((h,i)=>{if(i!==gd.ei&&CHAIN[h.t]!==gd.t)h.keys.forEach(k=>t.add(k))});
 const dr=S.gen.dr||{};
 Object.keys(dr).forEach(s=>{if(s!==gd.side)(dr[s].pin||[]).forEach(k=>t.add(k))});
 return t;
@@ -500,8 +503,11 @@ const D=S.gen.d,dr=S.gen.dr||(S.gen.dr={}),used=S.gen.sh.map(x=>x.side);
 side=side||S.gen.ds||['z','w'].find(s=>!used.includes(s))||'z';
 const d=dr[side];if(d)return{side:d.side,t:d.t,s:d.s,e:d.e,pin:d.pin.slice(),man:d.man};
 const t=shOf(D,side),T=TM[side][t];
-return{side,t,s:T[0],e:T[1],pin:[],man:''};
+return{side,t,s:T[0],e:T[1],pin:gpre(side,t),man:''};
 }
+/* Хто вже на роботі: для «До 12 год» — люди ранкової, для нічної — ті, хто вийшов раніше (12 год) */
+function gpre(side,t){const from=t==='e'?'m':t==='n'?'p':'';if(!from)return[];
+const K=[];S.gen.sh.filter(h=>h.t===from&&(t==='n'||h.side===side)).forEach(h=>{if(t==='n'&&h.side!==side)return;h.keys.forEach(k=>{if(!K.includes(k))K.push(k)})});return K}
 function gsaveDraft(){
 if(!gd||gd.ei!==undefined)return;
 S.gen.dr=S.gen.dr||{};S.gen.dr[gd.side]={side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.slice(),man:gd.man};S.gen.ds=gd.side;save();
@@ -524,14 +530,16 @@ else{let id=Date.now();while(S.n.some(x=>x.id===id))id++;n={id,t:tx,c:{},a:{},d:
 save();
 }
 /* Чернетки + створені зміни без запису: для передперегляду повідомлення */
+/* Людина вже зайнята цього дня — крім звʼязаної 12-годинної зміни (ранкова ↔ до 12 год, 12 год до нічної ↔ нічна) */
+const ubusy=(U,k,t)=>U.some(u=>u[0]===k&&CHAIN[u[1]]!==t);
 function gpl(){
-const D=S.gen.d,L=S.gen.sh.slice(),used=new Set();L.forEach(h=>h.keys.forEach(k=>used.add(k)));
+const D=S.gen.d,L=S.gen.sh.slice(),U=[];L.forEach(h=>h.keys.forEach(k=>U.push([k,h.t])));
 const dr=Object.assign({},S.gen.dr||{});
 if(gd&&gd.ei===undefined)dr[gd.side]={side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin,man:gd.man};
 if(gd&&gd.ei!==undefined)return L;
-['z','w'].forEach(sd=>{const d=dr[sd];if(!d||L.some(h=>h.side===sd))return;
-const g=gbuild({side:sd,t:d.t,s:d.s,e:d.e,pin:d.pin.filter(k=>!used.has(k)),man:d.man},D);
-if(g.names.length){g.keys.forEach(k=>used.add(k));L.push(g)}});
+['z','w'].forEach(sd=>{const d=dr[sd];if(!d||L.some(h=>h.side===sd&&h.t===d.t))return;
+const g=gbuild({side:sd,t:d.t,s:d.s,e:d.e,pin:d.pin.filter(k=>!ubusy(U,k,d.t)),man:d.man},D);
+if(g.names.length){g.keys.forEach(k=>U.push([k,g.t]));L.push(g)}});
 return L;
 }
 /* Повідомлення для групи: обидві сторони в одному тексті */
@@ -544,7 +552,25 @@ return n===0?'Сьогодні':n===1?'Завтра':'';
 }
 function gcnt(){const D=S.gen.d,tk=gtaken(),ppl=gall(D,gd.side).filter(p=>!tk.has(p.key));return gd.pin.filter(k=>ppl.some(p=>p.key===k&&!(p.off||(p.mo&&gd.t!=='m')))).length}
 function ordInfo(o,t){if(!o)return '';return t===o?'✓ Вистачає: '+t+' з '+o:t>o?'Більше за замовлення: '+t+' з '+o+' (+'+(t-o)+')':'Вибрано '+t+' з '+o+' · бракує '+(o-t)}
-function gmsg(L){
+const BASE=['m','d','n'];
+const gtype=()=>gd?gd.t:(S.gen.sh.length?S.gen.sh[S.gen.sh.length-1].t:'m');
+const sideSort=(a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s);
+const SDL={z:['зеленій стороні','зелену сторону'],w:['червоній стороні','червону сторону']};
+function gmsg(L,t){t=t||gtype();
+if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
+hs.forEach(h=>{o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' залишається:','');h.names.forEach((x,j)=>o.push((j+1)+'. '+x));o.push('')});
+o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');return o.join('\n')}
+if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];
+hs.forEach((h,i)=>{o.push(i===0?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' виходять:':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');h.names.forEach((x,j)=>o.push((j+1)+'. '+x));o.push('')});
+o.push('Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE)+'‼️');return o.join('\n')}
+const base=gmsg0(L.filter(h=>BASE.includes(h.t)));
+if(!base||t!=='n')return base;
+/* Перехід зі сторони на сторону: хто вийшов раніше (12 год) на одну сторону, а в нічній — на іншій */
+const P0={};S.gen.sh.filter(h=>h.t==='p').forEach(h=>h.keys.forEach(k=>P0[k]=h.side));
+const tr={};L.filter(h=>h.t==='n').forEach(h=>h.keys.forEach((k,j)=>{if(P0[k]&&P0[k]!==h.side)(tr[h.side]=tr[h.side]||{h,n:[]}).n.push(h.names[j])}));
+const add=Object.keys(tr).sort().map(sd=>{const x=tr[sd];return '‼️На '+SDL[sd][1]+' '+SIDE[sd].e+' '+hmf(ms(x.h.s))+' '+(x.n.length>1?'переходять':'переходить')+'\n\n'+x.n.map((n,j)=>(j+1)+'. '+n).join('\n')+'‼️'});
+return add.length?base+'\n\n'+add.join('\n\n'):base}
+function gmsg0(L){
 const D=S.gen.d,hs=L.filter(h=>h.names.length).sort((a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s));
 if(!hs.length)return '';
 const same=hs.every(h=>h.t===hs[0].t),rg=h=>hmf(ms(h.s))+'-'+hmf(ms(h.e));
@@ -561,15 +587,31 @@ return o.join('\n');
 /* Збирає чернетки обох сторін у зміни, якщо їх ще не згенеровано */
 function gflush(){
 if(gd&&gd.ei===undefined)gsaveDraft();
-const D=S.gen.d,dr=S.gen.dr||{},used=new Set();
-S.gen.sh.forEach(h=>h.keys.forEach(k=>used.add(k)));
+const D=S.gen.d,dr=S.gen.dr||{},U=[];
+S.gen.sh.forEach(h=>h.keys.forEach(k=>U.push([k,h.t])));
 ['z','w'].forEach(s=>{
-const d=dr[s];if(!d||S.gen.sh.some(h=>h.side===s))return;
-const g=gbuild({side:s,t:d.t,s:d.s,e:d.e,pin:d.pin.filter(k=>!used.has(k)),man:d.man},D);
-if(g.names.length){g.keys.forEach(k=>used.add(k));S.gen.sh.push(g);delete dr[s]}
+const d=dr[s];if(!d||S.gen.sh.some(h=>h.side===s&&h.t===d.t))return;
+const g=gbuild({side:s,t:d.t,s:d.s,e:d.e,pin:d.pin.filter(k=>!ubusy(U,k,d.t)),man:d.man},D);
+if(g.names.length){g.keys.forEach(k=>U.push([k,g.t]));S.gen.sh.push(g);delete dr[s]}
 });
 S.gen.ds='';save();
 }
+/* Заготовлені тексти для групи: питання про 12-годинну зміну і «ніхто не залишається». Лідер може змінити текст — зберігається в S.tpl */
+const TPL=[
+['q_m','☀️ Ранкова · хто залишається на 12 год',()=>'Доброго ранку\n\nХто хотів би сьогодні залишитися на 12-годинну робочу зміну попрошу вподобати (лайкнути) це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 11:30!'],
+['no_m','☀️ Ранкова · на 12 год ніхто не залишається',()=>'На 12 год ніхто не залишається. З '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+' всі можуть йти додому. Список на роботу буде до 19:00'],
+['q_n','🌙 Нічна · хто виходить на 12 год',()=>'Добрий ранок\nХто хотів би сьогодні вийти на 12-годинну робочу зміну попрошу вподобати це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 15:00‼️'],
+['no_n','🌙 Нічна · на 12 год ніхто не виходить',()=>'На 12 год ніхто не виходить. На роботу як завжди з '+hmf(ms(TM.z.n[0]))+' і '+hmf(ms(TM.w.n[0]))+'.']];
+S.tpl=S.tpl||{};
+const tplT=k=>{const x=TPL.find(y=>y[0]===k);return S.tpl[k]!=null?S.tpl[k]:x?x[2]():''};
+/* Після списку ранкової чи нічної — одразу наступне повідомлення */
+const gnext=t=>t==='m'?['q_m','no_m']:t==='n'?['q_n','no_n']:[];
+function rtpl(){const T=td(),fn=shOf(T,'z')==='n'||shOf(T,'w')==='n',L=fn?TPL.slice(2).concat(TPL.slice(0,2)):TPL;
+$('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення для групи. Текст можна змінити — зміни збережуться. «12 год» у генераторі: «До 12 год» після ранкової, «12 год до нічної» перед нічною.</div>'+L.map(x=>'<div class="card"><h2>'+esc(x[1])+'</h2><textarea class="tpa" data-tk="'+x[0]+'" rows="6">'+esc(tplT(x[0]))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-tc="'+x[0]+'">Скопіювати</button>'+(S.tpl[x[0]]!=null?'<button class="btn sec" data-tr="'+x[0]+'">↺ Стандартний</button>':'')+'</div></div>').join('')}
+$('#tl').addEventListener('input',e=>{const k=e.target.dataset.tk;if(!k)return;S.tpl[k]=e.target.value;save()});
+$('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.tc){cpBtn(b,tplT(b.dataset.tc),'Скопіювати');return}
+if(b.dataset.tr){delete S.tpl[b.dataset.tr];save();rtpl()}};
 function rgm(top){
 const b=$('#gm');b.hidden=!gd;if(!gd)return;
 const o=b.firstChild?b.firstChild.scrollTop:0,D=S.gen.d,L=S.gen.sh,last=L.length-1,ed=gd.ei!==undefined,all0=gall(D,gd.side),tk=gtaken(),ppl=all0.filter(p=>!tk.has(p.key)),hid=all0.length-ppl.length,own=ppl.filter(p=>p.side===gd.side),oth=ppl.filter(p=>p.side!==gd.side),os=gd.side==='z'?'w':'z';
@@ -587,7 +629,7 @@ const cards=L.map((h,i)=>'<div class="card"><h2>'+SIDE[h.side].e+' '+SIDE[h.side
 b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Зміна · '+fd(D)+'</b><button data-gx>×</button></div>'+cards
 +'<h3>'+(ed?'Редагувати зміну':L.length?'Ще одна зміна':'Нова зміна')+'</h3>'
 +'<div class="sg">'+['z','w'].map(s=>'<button data-gs="'+s+'"'+(gd.side===s?' class="on"':'')+'>'+SIDE[s].e+' '+SIDE[s].s+' · '+SIDE[s].k+'</button>').join('')+'</div>'
-+'<div class="sg">'+ROT.concat([]).map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+SHN[t]+'</button>').join('')+'</div>'
++'<div class="sg">'+ROT.concat(['e','p']).map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+SHN[t]+'</button>').join('')+'</div>'
 +'<div class="pr">За ротацією цього тижня: <b>'+esc(rng(gd.side,shOf(D,gd.side)))+'</b></div>'
 +'<div class="row"><div style="flex:1"><label>Початок</label><input type="time" id="gs" value="'+gd.s+'"></div><div style="flex:1"><label>Кінець</label><input type="time" id="ge" value="'+gd.e+'"></div></div>'
 +'<label>Замовлено на '+SIDE[gd.side].k.toLowerCase()+' сторону (за бажанням)</label><input type="number" id="gord" min="0" inputmode="numeric" value="'+(ordv||'')+'" placeholder="Скільки людей треба"><div class="pr" id="gordt">'+ordx+'</div>'
@@ -595,7 +637,8 @@ b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">З�
 +'<label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gman" value="'+esc(gd.man)+'" placeholder="Напр. Ivanov Petro">'
 +'<button class="btn full" data-go style="margin-top:12px">'+(ed?'Зберегти':'Згенерувати')+'</button>'
 +'<h3 style="margin-top:16px">Повідомлення</h3><div class="msg" id="gpv">'+esc(gmsg(gpl())||'Вибери людей — тут з’явиться повідомлення')+'</div>'
-+'<div class="row"><button class="btn" style="flex:1" data-gca>Скопіювати повідомлення</button>'+(L.length?'<button class="btn sec" style="flex:1;color:var(--rd)" data-gz>Почати заново</button>':'')+'</div></div>';
++'<div class="row"><button class="btn" style="flex:1" data-gca>Скопіювати повідомлення</button>'+(L.length?'<button class="btn sec" style="flex:1;color:var(--rd)" data-gz>Почати заново</button>':'')+'</div>'
++(gnext(gd.t).length?'<h3 style="margin-top:16px">Далі в групу · 12 год</h3><div class="pr">Після списку скинь питання, хто хоче на 12-годинну зміну.</div>'+gnext(gd.t).map(k=>'<button class="btn sec full" style="margin-top:8px" data-gq="'+k+'">'+esc(TPL.find(x=>x[0]===k)[1])+'</button>').join(''):'')+'</div>';
 b.firstChild.scrollTop=top?0:o;
 }
 $('#gen').onclick=()=>{const D=$('#wd').value||td();if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true)};
@@ -614,16 +657,17 @@ rgm();
 const nb=$('#gm [data-gca]')||b;
 if(!txt){nb.textContent='Спочатку вибери людей';setTimeout(()=>{nb.textContent=lab},1800);return}
 cpBtn(nb,txt,lab);return}
+if(a('gq')){cpBtn(b,tplT(b.dataset.gq),b.textContent);return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0)gd.pin.push(k);else gd.pin.splice(i,1)}
 else if(a('gs')){
 if(gd.ei!==undefined){gd.side=b.dataset.gs;gd.t=shOf(D,gd.side);const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];gd.pin=[]}
 else{gsaveDraft();S.gen.ds=b.dataset.gs;gd=gdraft(b.dataset.gs)}}
-else if(a('gt')){gd.t=b.dataset.gt;const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1]}
+else if(a('gt')){gd.t=b.dataset.gt;const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];if(gd.ei===undefined){const pre=gpre(gd.side,gd.t);if(pre.length)gd.pin=pre}}
 else if(a('gall')){gd.pin=[...new Set(gpeople(D).filter(p=>p.side===gd.side&&!p.off&&(!p.mo||gd.t==='m')&&!tk.has(p.key)).map(p=>p.key))]}
 else if(a('gnone')){gd.pin=[]}
 else if(a('ge')){const h=L[+b.dataset.ge];gd={side:h.side,t:h.t,s:h.s,e:h.e,pin:h.par.pin.slice(),man:h.par.man,ei:+b.dataset.ge};top=true}
 else if(a('go')&&gd.ei!==undefined){if(!gd.s||!gd.e)return;const o=L[gd.ei],g=gbuild({side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.filter(k=>!tk.has(k)),man:gd.man},D);if(!g.names.length)return;L[gd.ei]=g;gnotes();rn();gd=gdraft();top=true}
-else if(a('go')){if(!gd.s||!gd.e)return;const n0=L.length;gflush();if(L.length===n0)return;gnotes();rn();gd=gdraft();top=true}
+else if(a('go')){if(!gd.s||!gd.e)return;const n0=L.length,pt=gd.t;gflush();if(L.length===n0)return;gnotes();rn();gd=gdraft();if(gd.t!==pt&&!(S.gen.dr||{})[gd.side]){const T=TM[gd.side][pt];gd.t=pt;gd.s=T[0];gd.e=T[1];gd.pin=gpre(gd.side,pt)}top=true}
 else if(a('gr')){const o=L[L.length-1],g=gbuild(o.par,D);L[L.length-1]=g;gnotes();rn();gd=gdraft()}
 else if(a('gd')){L.pop();gnotes();rn();gd=gdraft();top=true}
 else if(a('gz')){S.gen.sh=[];gnotes();rn();S.gen={d:D,c:td(),sh:[]};save();gd=gdraft();top=true}
