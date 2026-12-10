@@ -305,6 +305,7 @@ const PLACES: { id: string; name: string; shared: boolean }[] = [
   { id: "dur", name: "DUR", shared: true },   // лише координатор (лідера немає)
 ];
 const placeOf = (id: string) => PLACES.find((p) => p.id === id);
+const CHATS = ["m1", "m2", "pr-a", "pr-b", "pr-c"];   // місця, у яких є чати (DUR — без лідера й каналу)
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const fdm = (d: string) => +d.slice(8, 10) + "." + d.slice(5, 7);
@@ -478,6 +479,36 @@ async function coApi(body: Rec) {
       const note = String(body.note || "").slice(0, 300);
       const sent = note ? await notifyPlaces([p.id], `👤 <b>Координатор</b> · ${esc(p.name)}\n${esc(note)}`) : 0;
       return json({ ok: true, sent });
+    }
+    case "co_chats": {
+      // Підключені чати кожного місця: Telegram-група, Viber-канал, лідери в боті; і остання історія розсилок
+      const [g, v, l, accs, h] = await Promise.all([
+        sb.from("lw_groups").select("grp, title"), sb.from("lw_viber").select("grp, name"), sb.from("lw_links").select("acc"), accounts(),
+        sb.from("lw_bcast").select("id, text, places, res, bot, at").order("at", { ascending: false }).limit(20),
+      ]);
+      const chats = CHATS.map((id) => ({
+        id, name: placeOf(id)!.name,
+        tg: (g.data || []).find((x) => x.grp === id)?.title ?? null,
+        vb: (v.data || []).find((x) => x.grp === id)?.name ?? null,
+        leaders: (l.data || []).filter((x) => { const a = accs.find((y) => y.id === x.acc); return a && (a.grp || a.id) === id; }).length,
+      }));
+      return json({ chats, hist: h.data || [] });
+    }
+    case "co_bcast": {
+      const text = String(body.text || "").trim();
+      if (!text) return json({ error: "Напиши текст повідомлення" }, 400);
+      if (text.length > 4000) return json({ error: "Задовгий текст (до 4000 символів)" }, 400);
+      const ids = [...new Set((Array.isArray(body.places) ? body.places : []).map(String))].filter((x) => CHATS.includes(x));
+      const bot = !!body.bot;
+      if (!ids.length) return json({ error: "Обери, куди надіслати" }, 400);
+      const res: Rec = {};
+      for (const id of ids) {
+        const r: Rec = await sendGroup(id, text);
+        res[id] = r.none ? { none: true } : r.error ? { error: r.error } : { sent: r.sent, warn: r.warn };
+      }
+      const n = bot ? await notifyPlaces(ids, `📢 <b>Координатор</b>\n\n${esc(text)}`) : 0;
+      await sb.from("lw_bcast").insert({ text, places: ids, res, bot: n });
+      return json({ ok: true, res, bot: n });
     }
   }
   return json({ error: "unknown kind" }, 400);

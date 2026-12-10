@@ -117,6 +117,7 @@ header{padding:16px 18px 10px}h1{font-size:28px}
 #lw-login[hidden],#lw-load[hidden]{display:none}
 .lgw{width:100%;max-width:420px}.lgw .hero{margin-bottom:18px}
 .lgp{font-size:17px;margin:4px 2px 14px;line-height:1.45}.lgn{color:var(--mu);font-size:14px;margin:10px 2px;line-height:1.45}.lge{color:var(--rd);font-weight:600;margin:4px 2px 12px}
+.cr{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid var(--bd);border-radius:14px;margin-bottom:8px;background:var(--c2);cursor:pointer}.cr input{width:20px;height:20px;accent-color:var(--ac);flex:none;margin-top:2px}.cr b{display:block;font-size:16px;color:var(--tx)}.cr small{display:block;color:var(--mu);font-size:13px;margin-top:3px;line-height:1.4}.cr.dis{opacity:.5;cursor:default}.cr.dis b{color:var(--tx)}.chi{border-top:1px solid var(--bd);padding:10px 0;font-size:14px}.chi:first-child{border-top:0}.chi .t{white-space:pre-wrap;color:var(--tx);margin:4px 0}.chi small{color:var(--mu)}
 .lgr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lgr .opt{text-align:center}
 #lgf input{width:100%;padding:13px;border:1px solid var(--bd);border-radius:14px;background:var(--card);color:var(--tx);font:inherit;font-size:18px}
 #lw-load{flex-direction:column;gap:14px;color:var(--mu)}
@@ -146,6 +147,7 @@ select{-webkit-appearance:none;appearance:none}
 <div class="tabs">
 <button class="on" data-t="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Вихідні</button>
 <button data-t="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.6 1.9 5.3 5.4"/></svg>Люди</button>
+<button data-t="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Чати</button>
 </div>
 </header>
 <main>
@@ -167,10 +169,21 @@ select{-webkit-appearance:none;appearance:none}
 <button class="btn full" id="lnew" style="margin-bottom:14px">➕ Додати працівника</button>
 <div id="ll"></div>
 </section>
+<section id="c">
+<div class="card"><h2>📢 Розсилка</h2>
+<textarea id="ct" placeholder="Текст повідомлення…" style="min-height:140px"></textarea>
+<div class="row" style="justify-content:space-between;align-items:center;margin:2px 0 8px"><b style="font-size:15px">Куди</b><button class="btn sec" id="call" style="padding:7px 12px;font-size:14px">Усі чати</button></div>
+<div id="cl"><div class="empty">Завантаження…</div></div>
+<label class="chk" style="margin-top:6px"><input type="checkbox" id="cbot">Також лідерам в особисті повідомлення бота</label>
+<button class="btn full" id="csend">📢 Надіслати</button>
+<p class="hint">Повідомлення піде в Viber-канали та Telegram-групи вибраних місць. Канал підключає лідер командою /viber у боті.</p>
+</div>
+<div class="card"><h2>Історія розсилок</h2><div id="ch"></div></div>
+</section>
 </main>
 <div id="ntm" hidden></div>
 <div id="lw-load"><div class="lws"></div><div>Завантаження…</div></div>
 <div id="lw-login" hidden><div class="lgw"><div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 28 32 8l26 20v26H6z"/><path d="M18 54V36h28v18M18 45h28M32 36v18"/></svg><div><b>Lider <span>Work</span></b><small>Вхід в акаунт</small></div></div><div class="lgb"></div></div></div>
-<script src="boot.js?v=18"></script>
+<script src="boot.js?v=19"></script>
 </body>
 </html>

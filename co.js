@@ -238,7 +238,31 @@ const b=e.target.closest('[data-es]');if(!b)return;const bp=readBhp('#ebf',I.b);
 try{await api({kind:'co_p',place:p.id,p:bp});LW.toast('✓ Збережено');await load();const q=P.find(z=>z.id===p.id);detail(q,i)}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 
 /* ───── Вкладки ───── */
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));window.scrollTo(0,0)});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));window.scrollTo(0,0);if(b.dataset.t==='c')lc()});
+/* Чати: розсилка координатора у Viber-канали, Telegram-групи і бот лідерів */
+let CH=null;const csel=new Set();
+const chOn=c=>!!(c.tg||c.vb||c.leaders);
+const fdt=s=>{const d=new Date(s);return d.toLocaleDateString('uk-UA',{day:'numeric',month:'2-digit'})+' '+d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})};
+async function lc(){try{const j=await api({kind:'co_chats'});CH=j;rc()}catch(e){$('#cl').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'}}
+function rc(){if(!CH)return;
+$('#cl').innerHTML=CH.chats.map(c=>{const on=chOn(c),ch=!!(c.tg||c.vb);
+const d=[c.vb?'Viber: '+esc(c.vb):'',c.tg?'Telegram: '+esc(c.tg):'',c.leaders?'лідерів у боті: '+c.leaders:''].filter(Boolean).join(' · ')||'нічого не підключено';
+return '<label class="cr'+(on?'':' dis')+'"><input type="checkbox" data-cp="'+c.id+'"'+(csel.has(c.id)?' checked':'')+(on?'':' disabled')+'><span><b>'+esc(c.name)+'</b><small>'+d+(on&&!ch?'<br>Каналу немає — дійде лише лідерам у бот':'')+'</small></span></label>'}).join('');
+const nm=id=>(CH.chats.find(c=>c.id===id)||{name:id}).name;
+const rs=r=>!r?'':r.sent?'✓ '+r.sent.join(', '):r.none?'— немає каналу':'✗ '+esc(r.error||'помилка');
+$('#ch').innerHTML=CH.hist.length?CH.hist.map(h=>'<div class="chi"><small>'+(h.at?fdt(h.at):'щойно')+'</small><div class="t">'+esc(h.text.length>300?h.text.slice(0,300)+'…':h.text)+'</div><small>'+h.places.map(id=>esc(nm(id))+' '+rs(h.res[id])).join(' · ')+(h.bot?' · бот: '+h.bot+' лідерам':'')+'</small></div>').join(''):'<div class="empty">Ще не було розсилок.</div>';
+csn()}
+function csn(){const n=csel.size;$('#csend').textContent='📢 Надіслати'+(n?' ('+n+')':'');$('#call').textContent=CH&&CH.chats.filter(chOn).every(c=>csel.has(c.id))?'Зняти всі':'Усі чати'}
+$('#cl').addEventListener('change',e=>{const k=e.target.dataset.cp;if(!k)return;e.target.checked?csel.add(k):csel.delete(k);csn()});
+$('#call').onclick=()=>{if(!CH)return;const L=CH.chats.filter(chOn);if(L.every(c=>csel.has(c.id)))csel.clear();else L.forEach(c=>csel.add(c.id));rc()};
+$('#csend').onclick=async()=>{const t=$('#ct').value.trim(),b=$('#csend');
+if(!t){LW.toast('Напиши текст повідомлення');$('#ct').focus();return}
+if(!csel.size){LW.toast('Обери, куди надіслати');return}
+const bot=$('#cbot').checked,names=CH.chats.filter(c=>csel.has(c.id)).map(c=>c.name).join(', ');
+if(!confirm('Надіслати повідомлення: '+names+(bot?' + лідерам у бот':'')+'?'))return;
+busy(b,true,'Надсилаю…');try{const j=await api({kind:'co_bcast',text:t,places:[...csel],bot});
+const ok=Object.values(j.res).filter(r=>r.sent).length,bad=Object.values(j.res).filter(r=>r.error).length;
+LW.toast('✓ Надіслано в '+ok+' чат(и)'+(j.bot?', лідерам у бот: '+j.bot:'')+(bad?' · помилок: '+bad:''),4500);$('#ct').value='';csel.clear()}catch(err){LW.toast(err.message,4500)}busy(b,false);await lc()};
 function render(){rv();rl()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(()=>{})});
 load().catch(e=>{$('#vlist').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'});
