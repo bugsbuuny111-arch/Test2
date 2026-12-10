@@ -1,4 +1,8 @@
 /* Lider Work у Telegram: вхід, завантаження даних акаунта, синхронізація з сервером. Сам застосунок — app.js */
+// Заставка при відкритті: назва й автор, ~2 с (далі зникає плавно)
+(()=>{const st=document.createElement('style');st.textContent='#lw-sp{position:fixed;inset:0;z-index:500;background:var(--bg,#111315);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .5s}#lw-sp.go{opacity:0;pointer-events:none}#lw-sp .t{font-size:40px;font-weight:800;letter-spacing:-.02em;color:var(--tx,#fff);animation:lwsp .7s ease-out}#lw-sp .t span{color:var(--ac,#ff7a1a)}#lw-sp .ic{font-size:54px;animation:lwsp .6s ease-out}#lw-sp .by{position:absolute;bottom:calc(34px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--mu,#9aa4aa);letter-spacing:.02em;animation:lwsp 1s ease-out}#lw-sp .by b{color:var(--tx,#fff);font-weight:700}#lw-sp .bar{width:120px;height:4px;border-radius:9px;background:var(--c2,#242a2e);overflow:hidden}#lw-sp .bar i{display:block;height:100%;width:0;background:var(--ac,#ff7a1a);border-radius:9px;animation:lwbar 1.9s ease-in-out forwards}@keyframes lwsp{from{opacity:0;transform:translateY(8px)}}@keyframes lwbar{to{width:100%}}.lw-by{text-align:center;font-size:12px;color:var(--mu,#9aa4aa);margin:14px 0 2px}';document.head.appendChild(st);
+const d=document.createElement('div');d.id='lw-sp';d.innerHTML='<div class="ic">⏱️</div><div class="t">Lider <span>Work</span></div><div class="bar"><i></i></div><div class="by">By <b>Shevchuk Ivan</b> · Lider</div>';document.body.appendChild(d);
+setTimeout(()=>{d.classList.add('go');setTimeout(()=>d.remove(),600)},2000)})();
 const LW=(()=>{
 const FN='https://qoqajsupdkyfmslxjvxy.supabase.co/functions/v1/lider';
 const KEY='sb_publishable_7j7mv4qvFtpkJShY8SDJwg_Z-hfZSu2';
@@ -24,7 +28,7 @@ b.textContent=t;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.c
 
 /* ───── Екран входу ───── */
 let ACC=null,ROLES=[];
-function lgShow(html){const b=el('#lw-login');b.hidden=false;el('#lw-load').hidden=true;b.querySelector('.lgb').innerHTML=html}
+function lgShow(html){const b=el('#lw-login');b.hidden=false;el('#lw-load').hidden=true;b.querySelector('.lgb').innerHTML=html+'<div class="lw-by">By Shevchuk Ivan · Lider</div>'}
 async function loginScreen(msg){
 if(!ACC){try{const j=await call({kind:'accounts',initData:TG?TG.initData:''});ACC=j.accounts;ROLES=j.roles}catch(e){return lgShow('<p class="lge">Немає зʼєднання з сервером.</p><button class="btn full" data-lg="retry">Спробувати ще раз</button>')}}
 lgShow((msg?'<p class="lge">'+esc(msg)+'</p>':'')+'<p class="lgp">Увійди в свій акаунт. Хто ти?</p>'+ROLES.map(r=>'<button class="opt" data-role="'+r[0]+'">'+esc(r[1])+'</button>').join('')+(TG?'':'<p class="lgn">Найзручніше — через Telegram-бота: там застосунок відкривається одразу з твоїми даними.</p>'));
@@ -150,7 +154,7 @@ m.hidden=false;
 m.innerHTML='<div class="sh"><h3>👤 '+esc(me.label)+'</h3><div class="pr">Дані цього акаунта зберігаються на сервері й однакові на всіх телефонах, де ти в нього увійшов.</div>'
 +'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
 +'<button class="opt" data-lw="out" style="text-align:left;color:var(--rd)">🚪 Вийти з акаунта</button>'
-+'<button class="btn sec full" data-lw="x">Закрити</button></div>';
++'<button class="btn sec full" data-lw="x">Закрити</button><div class="lw-by">Lider Work · By Shevchuk Ivan · Lider</div></div>';
 }
 document.addEventListener('click',async e=>{
 const m=el('#lwm');if(!m||m.hidden||!e.target.closest('#lwm'))return;
