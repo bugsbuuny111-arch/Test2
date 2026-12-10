@@ -89,7 +89,7 @@ if(C[r.key]){const hx=H[r.key]!=null?H[r.key]:r.hh;o.h+=hx;o.days.add(D);const z
 else if(A[r.key])o.ab.push({d:D,sl:r.sl})})});
 if(p.id==='dur')durAuto(p,m,M);return M}
 /* DUR: години рахуються самі — кожен робочий день (DURW), крім вихідних від координатора, з дати додавання до сьогодні */
-const DURH=8,DURW=[1,2,3,4,5];
+const DURH=10,DURW=[1,2,3,4,5];
 function durAuto(p,m,M){const T=td(),y=+m.slice(0,4),mm=+m.slice(5),n=new Date(y,mm,0).getDate();
 groups(wOf(p)).forEach(g=>g.p.forEach(x=>{const off=new Set(poffs(p,x,m)),st=(p.ad||{})[x.key]||((p.bhp||{})[x.key]||{}).nw||'';
 const o=M[x.key]||(M[x.key]={h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]});
