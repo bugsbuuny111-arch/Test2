@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=8')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=9')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}

@@ -602,20 +602,26 @@ const TPL=[
 ['no_m','☀️ Ранкова · на 12 год ніхто не залишається',()=>'На 12 год ніхто не залишається. З '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+' всі можуть йти додому. Список на роботу буде до 19:00'],
 ['q_n','🌙 Нічна · хто виходить на 12 год',()=>'Добрий ранок\nХто хотів би сьогодні вийти на 12-годинну робочу зміну попрошу вподобати це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 15:00‼️'],
 ['no_n','🌙 Нічна · на 12 год ніхто не виходить',()=>'На 12 год ніхто не виходить. На роботу як завжди з '+hmf(ms(TM.z.n[0]))+' і '+hmf(ms(TM.w.n[0]))+'.']];
-S.tpl=S.tpl||{};
-const tplT=k=>{const x=TPL.find(y=>y[0]===k);return S.tpl[k]!=null?S.tpl[k]:x?x[2]():''};
+S.tpl=S.tpl||{};S.ctpl=Array.isArray(S.ctpl)?S.ctpl:[];   // ctpl — власні тексти лідера: {k, t (заголовок), x (текст)}
+const ctOf=k=>S.ctpl.find(y=>y.k===k);
+const tplT=k=>{const c=ctOf(k);if(c)return c.x;const x=TPL.find(y=>y[0]===k);return S.tpl[k]!=null?S.tpl[k]:x?x[2]():''};
 /* Після списку ранкової чи нічної — одразу наступне повідомлення */
 const gnext=t=>t==='m'?['q_m','no_m']:t==='n'?['q_n','no_n']:[];
 let tpE='';   // який текст зараз редагується
-function rtpl(){const T=td(),fn=shOf(T,'z')==='n'||shOf(T,'w')==='n',L=fn?TPL.slice(2).concat(TPL.slice(0,2)):TPL;
-$('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення. «Скопіювати» — текст у буфер і одразу в Viber-канал зміни. «Редагувати» — змінити текст (збережеться).</div>'+L.map(x=>{const k=x[0],ed=tpE===k;
-return '<div class="card"><h2 style="margin-bottom:10px">'+esc(x[1])+(S.tpl[k]!=null?' <span class="hb">змінено</span>':'')+'</h2>'
-+(ed?'<textarea class="tpa" data-tk="'+k+'" rows="6">'+esc(tplT(k))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-te="">✓ Готово</button>'+'<button class="btn sec" data-tr="'+k+'">↺ Стандартний</button></div>'
-:'<div class="row"><button class="btn" style="flex:1" data-tc="'+k+'">📋 Скопіювати</button><button class="btn sec" style="flex:1" data-te="'+k+'">✏️ Редагувати</button></div>')+'</div>'}).join('')}
-$('#tl').addEventListener('input',e=>{const k=e.target.dataset.tk;if(!k)return;S.tpl[k]=e.target.value;save()});
+function rtpl(){const T=td(),fn=shOf(T,'z')==='n'||shOf(T,'w')==='n',L=(fn?TPL.slice(2).concat(TPL.slice(0,2)):TPL).map(x=>({k:x[0],t:x[1]})).concat(S.ctpl.map(c=>({k:c.k,t:c.t,own:1})));
+$('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення. «Скопіювати» — текст у буфер і одразу в Viber-канал зміни. «Редагувати» — змінити текст (збережеться). Свій текст — кнопка «➕ Додати текст» внизу.</div>'+L.map(x=>{const k=x.k,ed=tpE===k;
+return '<div class="card">'+(ed&&x.own?'<input class="tpt" data-tt="'+k+'" placeholder="Заголовок" value="'+esc(x.t)+'" style="width:100%;margin-bottom:8px;font-weight:700">':'<h2 style="margin-bottom:10px">'+esc(x.t||'Без заголовка')+(x.own?' <span class="hb">мій</span>':S.tpl[k]!=null?' <span class="hb">змінено</span>':'')+'</h2>')
++(ed?'<textarea class="tpa" data-tk="'+k+'" rows="6" placeholder="Текст повідомлення">'+esc(tplT(k))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-te="">✓ Готово</button>'+(x.own?'<button class="btn sec" data-td="'+k+'" style="color:var(--rd)">🗑 Видалити</button>':'<button class="btn sec" data-tr="'+k+'">↺ Стандартний</button>')+'</div>'
+:'<div class="row"><button class="btn" style="flex:1" data-tc="'+k+'">📋 Скопіювати</button><button class="btn sec" style="flex:1" data-te="'+k+'">✏️ Редагувати</button></div>')+'</div>'}).join('')
++'<button class="btn sec full" data-ta="1" style="margin:4px 0 12px">➕ Додати текст</button>'}
+$('#tl').addEventListener('input',e=>{const t=e.target,k=t.dataset.tk||t.dataset.tt;if(!k)return;const c=ctOf(k);
+if(t.dataset.tt){if(c)c.t=t.value.slice(0,80)}else if(c)c.x=t.value;else S.tpl[k]=t.value;save()});
 $('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.tc){const tx=tplT(b.dataset.tc);cpBtn(b,tx,'📋 Скопіювати');if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.tc);return}
-if(b.dataset.te!==undefined){tpE=b.dataset.te;rtpl();const t=$('#tl .tpa');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+if(b.dataset.tc){const tx=tplT(b.dataset.tc);if(!tx.trim())return;cpBtn(b,tx,'📋 Скопіювати');if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.tc);return}
+if(b.dataset.ta){const k='c'+Date.now().toString(36);S.ctpl.push({k,t:'',x:''});save();tpE=k;rtpl();const t=$('#tl .tpt');if(t)t.focus();return}
+if(b.dataset.te!==undefined){const c=tpE&&ctOf(tpE);if(c&&!c.t.trim()&&!c.x.trim()){S.ctpl=S.ctpl.filter(y=>y!==c);save()}
+tpE=b.dataset.te;rtpl();const t=$('#tl .tpa');if(t&&tpE){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+if(b.dataset.td){const c=ctOf(b.dataset.td);if(c&&(c.t.trim()||c.x.trim())&&!confirm('Видалити текст «'+(c.t||'без заголовка')+'»?'))return;S.ctpl=S.ctpl.filter(y=>y.k!==b.dataset.td);save();tpE='';rtpl();return}
 if(b.dataset.tr){delete S.tpl[b.dataset.tr];save();rtpl()}};
 function rgm(top){
 const b=$('#gm');b.hidden=!gd;if(!gd)return;
