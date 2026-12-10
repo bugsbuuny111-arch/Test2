@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=10')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=11')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -131,11 +131,12 @@ box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">'
 +sec('Робочі зміни',s.sh.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(z=>'<div class="it"><div>'+DL(z.d)+'<small>'+esc(z.sl||'—')+'</small></div><div class="r">'+f(z.h)+' год</div></div>'),'Змін за цей місяць немає')
 +sec('Не вийшов <span style="color:var(--rd)">★</span>',s.ab.map(z=>'<div class="it"><div>'+DL(z.d)+'<small>'+esc(z.sl||'')+'</small></div><span style="color:var(--rd)">★</span></div>'),'Прогулів немає')
 +'<div class="card"><h2>Вихідні<span class="hb">'+I.off.length+'</span></h2>'+(I.off.length?'<div class="chips">'+I.off.map(d=>'<span class="chip rd">'+DL(d)+'</span>').join('')+'</div>':'<div class="empty">Вихідних за цей місяць немає</div>')+'</div>'
-+'<button class="btn sec full" data-dm style="margin-bottom:8px">⇄ Перевести в інше місце</button><button class="btn sec full" data-dd style="color:var(--rd)">Видалити зі списку</button></div>';
++(WKP[p.id]?'<button class="btn sec full" data-dwk style="margin-bottom:8px;'+(wkx(p,x.key)?'color:#4da3ff;border-color:#0a84ff':'')+'">'+(wkx(p,x.key)?'🔵 На вікендовій зміні '+WKP[p.id]+' · прибрати':'➕ Додати на вікендову зміну '+WKP[p.id])+'</button>':'')+'<button class="btn sec full" data-dm style="margin-bottom:8px">⇄ Перевести в інше місце</button><button class="btn sec full" data-dd style="color:var(--rd)">Видалити зі списку</button></div>';
 box.onclick=async e=>{if(e.target===box||e.target.closest('[data-dx]')){box.hidden=true;return}
 const mb=e.target.closest('[data-dmo]');if(mb){mo=shiftM(mo,+mb.dataset.dmo);rl();detail(p,i);return}
 if(e.target.closest('[data-dm]')){moveSheet(p,i);return}
 if(e.target.closest('[data-de]')){editBhp(p,x,i);return}
+const wb=e.target.closest('[data-dwk]');if(wb){const on=!!wkx(p,x.key),cb=(p.bhp||{})[x.key]||{},bh={wk:on?'':WKP[p.id]};if(/^W[AB]$/.test(cb.zm||''))bh.zm='';busy(wb,true);try{await api({kind:'co_p',place:p.id,p:{key:x.key,bhp:bh}});LW.toast(on?'Прибрано з вікендової зміни':'✓ Додано на вікендову зміну '+WKP[p.id]);await load();detail(P.find(z=>z.id===p.id),i)}catch(err){LW.toast(err.message,4500);busy(wb,false)}return}
 const d=e.target.closest('[data-dd]');if(d){if(!d.dataset.s){d.dataset.s=1;d.textContent='Точно видалити? Тапни ще раз';return}
 d.disabled=true;try{const j=await saveW(p,delLine(wOf(p),i),'Видалено зі списку: '+x.name);LW.toast('Видалено'+sentT(j),3500);box.hidden=true;await load()}catch(err){LW.toast(err.message,4500);d.disabled=false}}}}
 async function saveW(p,w,note){return api({kind:'co_w',place:p.id,w:renum(w),base:p.w,note})}
@@ -156,15 +157,15 @@ box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">�
 +'<div id="ngw"><label>Група</label><select id="ng" style="margin-bottom:10px"></select></div><div id="nbf"></div><p class="hint" id="nh"></p><button class="btn full" data-ns style="margin-top:8px">Додати</button></div>';
 const upd=()=>{const v=vOf($('#nv').value),p=P.find(x=>x.id===v.pl),k=kindOf(p),G=groups(wOf(p));
 $('#ngw').hidden=k!=='mag';$('#ng').innerHTML=G.filter(g=>g.h).map(g=>'<option value="'+g.i+'">'+esc(g.h)+'</option>').join('')+'<option value="-1">(в кінець списку)</option>';
-$('#nbf').innerHTML=bhpForm(p,{},true);
+$('#nbf').innerHTML=bhpForm(p,{wkf:!!v.wk},false);
 $('#nh').textContent=k==='mag'?'Лідер магазину отримає повідомлення в боті й допише решту (камізелька, шафка…). Біля людини 3 дні буде позначка NEW.':k==='pr'?'Лідер зміни отримає повідомлення в боті: людина з’явиться в групі «Нові 🆕» з позначкою NEW (3 дні); сторону, час і печатку дає лідер.'+(v.wk?' Позначка вікендової зміни '+v.wk+'.':''):'DUR бачить лише координатор.'};
 $('#nv').onchange=upd;upd();setTimeout(()=>$('#nn').focus(),50);
 box.onclick=async e=>{if(e.target===box||e.target.closest('[data-nx]')){box.hidden=true;return}
 const b=e.target.closest('[data-ns]');if(!b)return;const nm=$('#nn').value.trim().replace(/\s+/g,' ');if(!nm)return LW.toast('Впиши прізвище та ім’я');
 const v=vOf($('#nv').value),p=P.find(x=>x.id===v.pl),k0=kindOf(p),w=wOf(p),k=pw(nm).key;if(groups(w).some(g=>g.p.some(x=>x.key===k)))return LW.toast('Ця людина вже є в '+p.name);
-const gi=+$('#ng').value,gh=k0==='pr'?NEWH:(groups(w).find(g=>g.i===gi)||{}).h,bp=readBhp('#nbf');bp.key=k;bp.bhp.nw=td();if(v.wk)bp.bhp.wk=v.wk;
+const gi=+$('#ng').value,gh=k0==='pr'?NEWH:(groups(w).find(g=>g.i===gi)||{}).h,bp=readBhp('#nbf');bp.key=k;bp.bhp.nw=td();
 const note=k0==='mag'?'🆕 Новий працівник (NEW): '+nm+(gh?' ('+gh+')':'')+'.\nВпиши номер камізельки, шафку, EJE й дати навчань (картка працівника → BHP → «Заповнити»).'
-:k0==='pr'?'🆕 Новий працівник (NEW): '+nm+(v.wk?' · вікендова зміна '+v.wk:'')+'.\nОбери сторону й час, видай печатку (за потреби ключ від шафки) — картка працівника → BHP → «Заповнити».':'';
+:k0==='pr'?'🆕 Новий працівник (NEW): '+nm+(bp.bhp.wk?' · вікендова зміна '+bp.bhp.wk:'')+'.\nОбери сторону й час, видай печатку (за потреби ключ від шафки) — картка працівника → BHP → «Заповнити».':'';
 busy(b,true,'Додаю…');try{const j=await api({kind:'co_w',place:p.id,w:renum(addTo(p,w,gi,nm)),base:p.w,note,p:bp});LW.toast('✓ Додано'+sentT(j),3500);box.hidden=true;cur=v.id;await load()}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 $('#lnew').onclick=newSheet;
 $('#ll').onclick=e=>{const r=e.target.closest('[data-li]');if(r)detail(P.find(x=>x.id===vOf(cur).pl),+r.dataset.li)};

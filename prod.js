@@ -264,7 +264,7 @@ const isNew=k=>{const n=((S.bhp||{})[k]||{}).nw;return !!n&&(Date.now()-new Date
 const bwk=k=>{const b=(S.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')};
 const bBadges=k=>(isNew(k)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+(bwk(k)?' <em class="lb" style="color:#fff;background:#0a84ff;border-color:#0a84ff">'+bwk(k)+'</em>':'');
 const bhpCard=key=>{const R=BHPE.map(([f,l])=>[l,f==='eje'?(bget(key,f)===1?'TAK':bget(key,f)===0?'NIE':''):bget(key,f)]);if(WKL)R.push(['📅 Вікенд '+WKL,bwk(key)?'так':'']);
-return '<div class="card"><h2>BHP'+(isNew(key)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+'</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1]||'—')+'</div></div>').join('')+'<button class="btn sec full" data-bhe style="margin-top:10px">✎ Заповнити</button>'+(isNew(key)?'<div class="pr">Новий працівник від координатора: '+esc(BHPHINT)+'</div>':'')+'</div>'};
+return '<div class="card"><h2>BHP'+(isNew(key)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+'</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1]||'—')+'</div></div>').join('')+''+(WKL?'<button class="btn sec full" data-wkt style="margin-top:10px;'+(bwk(key)?'color:#4da3ff;border-color:#0a84ff':'')+'">'+(bwk(key)?'🔵 На вікендовій зміні '+WKL+' · прибрати':'➕ Додати на вікендову зміну '+WKL)+'</button>':'')+'<button class="btn sec full" data-bhe style="margin-top:10px">✎ Заповнити</button>'+(isNew(key)?'<div class="pr">Новий працівник від координатора: '+esc(BHPHINT)+'</div>':'')+'</div>'};
 function bhpModal(k){const w=wfind(k);return '<div class="sh"><h3>BHP'+(w?' · '+esc(w.name):'')+'</h3>'+BHPE.map(([f,l,ph])=>'<label>'+l+'</label>'+(f==='eje'?'<select data-bf="eje" style="margin-bottom:10px"><option value="">—</option><option value="1"'+(bget(k,f)===1?' selected':'')+'>TAK</option><option value="0"'+(bget(k,f)===0?' selected':'')+'>NIE</option></select>':'<input type="text" data-bf="'+f+'" value="'+esc(bget(k,f)||'')+'" placeholder="'+esc(ph||'')+'" style="margin-bottom:10px">')).join('')
 +(WKL?'<label class="chk"><input type="checkbox" data-bwk'+(bwk(k)?' checked':'')+'> Вікендова зміна '+WKL+'</label>':'')+'<div class="row" style="margin-top:6px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="bhs" style="flex:1">Зберегти</button></div></div>'}
 function bhpSave(k){document.querySelectorAll('#mdl [data-bf]').forEach(el=>bset(k,el.dataset.bf,el.value.trim()));
@@ -437,6 +437,7 @@ wsy=window.scrollY;wk=r.dataset.w;wso=false;sel={a:null,b:null};cmo=wmo;rw();win
 $('#wdet').onclick=e=>{
 const t=e.target;
 if(t.closest('[data-bhe]')){md={t:'bhp',k:wk};rmd();return}
+if(t.closest('[data-wkt]')&&WKL){const b=(S.bhp||{})[wk]||{};if(/^W[AB]$/.test(b.zm||''))bset(wk,'zm','');bset(wk,'wk',bwk(wk)?'':WKL);save();rw();return}
 const dv=t.closest('[data-dvd]');if(dv){md={t:'dvd',k:wk,d:dv.dataset.dvd};rmd();return}
 if(t.closest('[data-cpi]')){md={t:'cpi',k:wk};rmd();return}
 if(t.closest('[data-wpg]')){md={t:'wsel',k:wk};rmd();return}
