@@ -27,7 +27,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
 document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
 if(b.dataset.t==='h')rhome();
-if(b.dataset.t==='t')rtpl();
+if(b.dataset.t==='t'){tpE='';rtpl()}
 window.scrollTo(0,0);
 });
 
@@ -606,11 +606,16 @@ S.tpl=S.tpl||{};
 const tplT=k=>{const x=TPL.find(y=>y[0]===k);return S.tpl[k]!=null?S.tpl[k]:x?x[2]():''};
 /* Після списку ранкової чи нічної — одразу наступне повідомлення */
 const gnext=t=>t==='m'?['q_m','no_m']:t==='n'?['q_n','no_n']:[];
+let tpE='';   // який текст зараз редагується
 function rtpl(){const T=td(),fn=shOf(T,'z')==='n'||shOf(T,'w')==='n',L=fn?TPL.slice(2).concat(TPL.slice(0,2)):TPL;
-$('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення для групи. Текст можна змінити — зміни збережуться. «12 год» у генераторі: «До 12 год» після ранкової, «12 год до нічної» перед нічною.</div>'+L.map(x=>'<div class="card"><h2>'+esc(x[1])+'</h2><textarea class="tpa" data-tk="'+x[0]+'" rows="6">'+esc(tplT(x[0]))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-tc="'+x[0]+'">Скопіювати</button>'+(S.tpl[x[0]]!=null?'<button class="btn sec" data-tr="'+x[0]+'">↺ Стандартний</button>':'')+'</div></div>').join('')}
+$('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення. «Скопіювати» — текст у буфер і одразу в Viber-канал зміни. «Редагувати» — змінити текст (збережеться).</div>'+L.map(x=>{const k=x[0],ed=tpE===k;
+return '<div class="card"><h2 style="margin-bottom:10px">'+esc(x[1])+(S.tpl[k]!=null?' <span class="hb">змінено</span>':'')+'</h2>'
++(ed?'<textarea class="tpa" data-tk="'+k+'" rows="6">'+esc(tplT(k))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-te="">✓ Готово</button>'+'<button class="btn sec" data-tr="'+k+'">↺ Стандартний</button></div>'
+:'<div class="row"><button class="btn" style="flex:1" data-tc="'+k+'">📋 Скопіювати</button><button class="btn sec" style="flex:1" data-te="'+k+'">✏️ Редагувати</button></div>')+'</div>'}).join('')}
 $('#tl').addEventListener('input',e=>{const k=e.target.dataset.tk;if(!k)return;S.tpl[k]=e.target.value;save()});
 $('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.tc){const tx=tplT(b.dataset.tc);cpBtn(b,tx,'Скопіювати');if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.tc);return}
+if(b.dataset.tc){const tx=tplT(b.dataset.tc);cpBtn(b,tx,'📋 Скопіювати');if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.tc);return}
+if(b.dataset.te!==undefined){tpE=b.dataset.te;rtpl();const t=$('#tl .tpa');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
 if(b.dataset.tr){delete S.tpl[b.dataset.tr];save();rtpl()}};
 function rgm(top){
 const b=$('#gm');b.hidden=!gd;if(!gd)return;
