@@ -84,7 +84,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=11':'app.js?v=5';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=12':'app.js?v=5';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */

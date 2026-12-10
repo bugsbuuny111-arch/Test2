@@ -496,7 +496,12 @@ const pin=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&!nom(p));
 const offp=ppl.filter(p=>par.pin.includes(p.key)&&p.off).map(p=>p.name);
 const mop=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&nom(p)).map(p=>p.name);
 const man=par.man.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
-return{side:par.side,t:par.t,s:par.s,e:par.e,par,keys:pin.map(p=>p.key),man,names:pin.map(p=>p.name+(p.lider?' -Lider':'')).concat(man),offp,mop};
+return{side:par.side,t:par.t,s:par.s,e:par.e,par,keys:pin.map(p=>p.key),man,names:pin.map(p=>p.name+(p.lider?' -Lider':'')).concat(man),wk:pin.map(p=>bwk(p.key)).concat(man.map(()=>'')),offp,mop};
+}
+/* Вікендові люди — завжди в кінці списку, під рядком «Вікенд WB/WA» (нумерація продовжується) */
+function nl(h,hd=true){const W=h.wk||[],o=[];let pw='';
+h.names.map((x,i)=>({x,i,w:W[i]||''})).sort((a,b)=>(a.w?1:0)-(b.w?1:0)||a.w.localeCompare(b.w)||a.i-b.i).forEach((z,j)=>{if(hd&&z.w&&z.w!==pw)o.push('','Вікенд '+z.w,'');pw=z.w;o.push((j+1)+'. '+z.x)});
+return o;
 }
 /* Чернетка зберігається окремо для кожної сторони, перемикання Z/W нічого не губить */
 function gdraft(side){
@@ -513,7 +518,7 @@ function gsaveDraft(){
 if(!gd||gd.ei!==undefined)return;
 S.gen.dr=S.gen.dr||{};S.gen.dr[gd.side]={side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.slice(),man:gd.man};S.gen.ds=gd.side;save();
 }
-const gtxt=h=>SIDE[h.side].s+' '+SIDE[h.side].e+' '+SHN[h.t].toLowerCase()+' '+tl(h.s)+'-'+tl(h.e)+'\n'+h.names.map((x,i)=>(i+1)+'. '+x).join('\n');
+const gtxt=h=>SIDE[h.side].s+' '+SIDE[h.side].e+' '+SHN[h.t].toLowerCase()+' '+tl(h.s)+'-'+tl(h.e)+'\n'+nl(h).join('\n');
 /* Впущання: одна нотатка на тип зміни. Заголовки чисті («Зелена сторона 🟩»), час зберігається в n.mt */
 function gnotes(){
 const D=S.gen.d,L=S.gen.sh,nid=S.gen.nid=S.gen.nid||{},gr={};
@@ -523,7 +528,7 @@ if(n&&!Object.keys(n.c||{}).length&&!Object.keys(n.a||{}).length)S.n.splice(S.n.
 Object.keys(gr).forEach(t=>{
 const hs=gr[t].slice().sort((a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)),mt={};
 hs.forEach(h=>{mt[h.side]={t:h.t,s:h.s,e:h.e}});
-const tx=hs.map(h=>SIDE[h.side].n+' '+SIDE[h.side].e+'\n'+h.names.map((x,i)=>(i+1)+'. '+x).join('\n')).join('\n\n');
+const tx=hs.map(h=>SIDE[h.side].n+' '+SIDE[h.side].e+'\n'+nl(h,false).join('\n')).join('\n\n');
 let n=nid[t]&&S.n.find(x=>x.id===nid[t]);
 if(n){n.t=tx;n.mt=mt;n.d=D}
 else{let id=Date.now();while(S.n.some(x=>x.id===id))id++;n={id,t:tx,c:{},a:{},d:D,mt};S.n.push(n);nid[t]=id}
@@ -559,10 +564,10 @@ const sideSort=(a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s);
 const SDL={z:['зеленій стороні','зелену сторону'],w:['червоній стороні','червону сторону']};
 function gmsg(L,t){t=t||gtype();
 if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
-hs.forEach(h=>{o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' залишається:','');h.names.forEach((x,j)=>o.push((j+1)+'. '+x));o.push('')});
+hs.forEach(h=>{o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' залишається:','');o.push(...nl(h));o.push('')});
 o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');return o.join('\n')}
 if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];
-hs.forEach((h,i)=>{o.push(i===0?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' виходять:':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');h.names.forEach((x,j)=>o.push((j+1)+'. '+x));o.push('')});
+hs.forEach((h,i)=>{o.push(i===0?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' виходять:':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');o.push(...nl(h));o.push('')});
 o.push('Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE)+'‼️');return o.join('\n')}
 const base=gmsg0(L.filter(h=>BASE.includes(h.t)));
 if(!base||t!=='n')return base;
@@ -579,7 +584,7 @@ const GR={m:'Добрий вечір!',d:'Доброго ранку!',n:'Доб�
 const o=[GR[hs[0].t]||'Добрий вечір!','',(dayWord(D)?dayWord(D)+' на роботу ':'На роботу ')+(same?rg(hs[0])+' ':'')+'виходять:',''];
 hs.forEach((h,i)=>{
 o.push(SIDE[h.side].n+' '+SIDE[h.side].e+(i===0&&same?'':' '+rg(h))+':','');
-h.names.forEach((x,j)=>o.push((j+1)+'. '+x));o.push('');
+o.push(...nl(h));o.push('');
 });
 if(same)o.push('📍Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE));
 else hs.forEach(h=>o.push('📍Видача айді ('+SIDE[h.side].e+') до '+hmf(ms(h.s)-GIVE)));
@@ -637,7 +642,7 @@ const cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!dis(p))).length;
 const ordv=(S.gen.ord||{})[gd.side]||0,tot=cnt+gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;
 const ordx=ordInfo(ordv,tot);
 const leg='<div class="pr"><span style="color:var(--ac)">●</span> Оранжеве — варто викликати: менше годин за місяць, ніж у середньому, або є відоволовування.'+(hid?' Приховано '+hid+': вже вибрані на іншу сторону чи зміну.':'')+'</div>';
-const cards=L.map((h,i)=>'<div class="card"><h2>'+SIDE[h.side].e+' '+SIDE[h.side].s+' · '+esc(SHN[h.t])+' '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+(((S.gen.ord||{})[h.side])?' з '+S.gen.ord[h.side]:'')+'</span></h2>'+h.names.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join('')+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+(h.mop&&h.mop.length?'<div class="empty rd">Тільки ранкові, не додано: '+h.mop.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">Скопіювати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
+const cards=L.map((h,i)=>'<div class="card"><h2>'+SIDE[h.side].e+' '+SIDE[h.side].s+' · '+esc(SHN[h.t])+' '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+(((S.gen.ord||{})[h.side])?' з '+S.gen.ord[h.side]:'')+'</span></h2>'+nl(h).filter(Boolean).map(x=>/^\d+\. /.test(x)?'<div class="it" style="padding:7px 0"><div>'+esc(x)+'</div></div>':'<div class="it" style="padding:7px 0"><div class="wkt">'+esc(x)+'</div></div>').join('')+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+(h.mop&&h.mop.length?'<div class="empty rd">Тільки ранкові, не додано: '+h.mop.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">Скопіювати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
 b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Зміна · '+fd(D)+'</b><button data-gx>×</button></div>'+cards
 +'<h3>'+(ed?'Редагувати зміну':L.length?'Ще одна зміна':'Нова зміна')+'</h3>'
 +'<div class="sg">'+['z','w'].map(s=>'<button data-gs="'+s+'"'+(gd.side===s?' class="on"':'')+'>'+SIDE[s].e+' '+SIDE[s].s+' · '+SIDE[s].k+'</button>').join('')+'</div>'
