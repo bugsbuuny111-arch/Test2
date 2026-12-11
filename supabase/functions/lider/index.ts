@@ -415,7 +415,7 @@ function coFix(d: Rec, sd: Rec | null | undefined, base: number, full: boolean) 
   }
   return ch;
 }
-const BHPF = ["k", "pc", "dm", "dw", "zm", "wk", "nw"];   // wk — вікендова зміна (WB/WA), nw — дата додавання (NEW 3 дні)
+const BHPF = ["k", "pc", "dm", "dw", "zm", "wk", "nw", "pa"];   // wk — вікендова зміна (WB/WA), nw — дата додавання (NEW 3 дні)
 const cleanS = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 // p = {key, vest?, ky?, eje? (1|0|null), bhp?: {k, pc, dm, dw, zm}} — порожнє значення видаляє поле
 function setPerson(d: Rec, co: Rec, next: number, p: Rec) {
@@ -432,6 +432,55 @@ function setPerson(d: Rec, co: Rec, next: number, p: Rec) {
     if (Object.keys(cur).length) obj("bhp")[key] = cur; else delete obj("bhp")[key];
     mark("bhp");
   }
+}
+// ───────── Спільний вікенд WA/WB для змін продукції A/B/C ─────────
+// Групи «Вікенд WA/WB» в кінці списку однакові в усіх трьох змінах: зміна в одній зміні (або від координатора)
+// копіюється в інші дві разом з даними цих людей (BHP, камізелька, шафка, EJE).
+const PRS = ["pr-a", "pr-b", "pr-c"];
+const NUMR = /^\s*(\d+)\s*[.)]\s*(.+)$/;
+const isWkHead = (h: string) => /вікенд|weekend/i.test(h) || /^W[AB]\b/.test(h);
+const pkey = (x: string) => x.replace(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g, " ").replace(/[-–—]\s*lider\b/i, " ").replace(/[-–—]\s*ранков\S*/i, " ")
+  .replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+function wkSplit(w: unknown) {
+  const rest: string[] = [], wk: { h: string; l: string[] }[] = [];
+  let cur: { h: string; l: string[] } | null = null;
+  for (const raw of (typeof w === "string" ? w : "").split("\n")) {
+    const l = raw.trim(), m = l.match(NUMR);
+    if (l && !m) { if (isWkHead(l)) { cur = { h: l, l: [] }; wk.push(cur); continue; } cur = null; }
+    if (cur) { if (m) cur.l.push(m[2].trim()); } else rest.push(raw);
+  }
+  return { rest, wk };
+}
+const wkNorm = (wk: { h: string; l: string[] }[]) => wk.filter((g) => g.l.length).map((g) => g.h + "\n" + g.l.join("\n")).join("\n\n");
+const wkKeys = (wk: { h: string; l: string[] }[]) => new Set(wk.flatMap((g) => g.l.map(pkey)));
+function wkPut(rest: string[], norm: string) {
+  const L = [...rest];
+  while (L.length && !L[L.length - 1].trim()) L.pop();
+  if (norm) { if (L.length) L.push(""); norm.split("\n").forEach((l) => L.push(!l.trim() || isWkHead(l) ? l : "0. " + l)); }
+  let c = 0;
+  return L.map((l) => { const m = l.match(NUMR); return m ? (++c) + ". " + m[2] : l; }).join("\n");
+}
+async function wkSync(src: string, oldD: Rec | null | undefined, newD: Rec | null | undefined) {
+  if (!PRS.includes(src) || !newD) return;
+  try {
+    const o = wkSplit(oldD?.w), n = wkSplit(newD.w), oN = wkNorm(o.wk), nN = wkNorm(n.wk);
+    const ok = wkKeys(o.wk), nk = wkKeys(n.wk);
+    const ch: { f: string; k: string; v: unknown }[] = [];
+    for (const k of nk) for (const f of PF) {
+      const a = oldD?.[f]?.[k], b = newD[f]?.[k];
+      if (ok.has(k) ? JSON.stringify(a) !== JSON.stringify(b) : b !== undefined) ch.push({ f, k, v: b });
+    }
+    if (oN === nN && !ch.length) return;
+    for (const id of PRS) if (id !== src) await placeMod(placeOf(id)!, (d, co, next) => {
+      if (oN !== nN) { const w = wkPut(wkSplit(d.w).rest, nN); if (w !== d.w) { d.w = w; co.wrev = next; } }
+      co.pv = co.pv && typeof co.pv === "object" ? co.pv : {};
+      for (const x of ch) {
+        d[x.f] = d[x.f] && typeof d[x.f] === "object" ? d[x.f] : {};
+        if (x.v === undefined) delete d[x.f][x.k]; else d[x.f][x.k] = structuredClone(x.v);
+        co.pv[x.f] = co.pv[x.f] || {}; co.pv[x.f][x.k] = next;
+      }
+    });
+  } catch (e) { console.error("wkSync", e); }
 }
 async function coApi(body: Rec) {
   const now = isoDay(new Date());
@@ -472,7 +521,9 @@ async function coApi(body: Rec) {
       // Дані людини (камізелька, шафка, EJE, BHP) в одному місці
       const p = placeOf(String(body.place || ""));
       if (!p || !body.p || typeof body.p !== "object") return json({ error: "bad data" }, 400);
-      await placeMod(p, (d, co, next) => { setPerson(d, co, next, body.p); });
+      const before = (await placeGet(p)).data;
+      const after = await placeMod(p, (d, co, next) => { setPerson(d, co, next, body.p); });
+      await wkSync(p.id, before, after);
       return json({ ok: true });
     }
     case "co_w": {
@@ -480,13 +531,15 @@ async function coApi(body: Rec) {
       if (!p || typeof body.w !== "string" || body.w.length > 40000) return json({ error: "bad data" }, 400);
       const base = body.base === null || body.base === undefined ? null : String(body.base);
       let stale = false;
-      await placeMod(p, (d, co, next) => {
+      const before = (await placeGet(p)).data;
+      const after = await placeMod(p, (d, co, next) => {
         const curW = typeof d.w === "string" ? d.w : null;
         if (curW !== base && !(curW === "" && base === null)) { stale = true; return false; }
         d.w = body.w; co.wrev = next;
         if (body.p) setPerson(d, co, next, body.p);
       });
       if (stale) return json({ error: "Список щойно змінив лідер — онови сторінку й повтори", stale: true }, 409);
+      await wkSync(p.id, before, after);
       const note = String(body.note || "").slice(0, 300);
       const sent = note ? await notifyPlaces([p.id], `👤 <b>Координатор</b> · ${esc(p.name)}\n${esc(note)}`) : 0;
       return json({ ok: true, sent });
@@ -863,6 +916,7 @@ Deno.serve(async (req) => {
         if (co) body.data.co = co;
         const up = await sb.from("lw_state").upsert({ acc: s.acc, data: body.data, rev, updated_at: new Date().toISOString() });
         if (up.error) throw up.error;
+        await wkSync(s.acc, cur?.data, body.data);
         return json({ rev, reload: fix || undefined });
       }
       case "logout": {
