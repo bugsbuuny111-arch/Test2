@@ -107,11 +107,11 @@ async function callP(b){const r=await fetch(FN+'-photo',{method:'POST',headers:{
 let P=[],D={},S={},rev=0,sTimer=null,sBusy=false,sAgain=false,dirty=false;
 /* працівники магазину — зі списку «Працівники» в Lider Work (усі EWL) */
 const NUM=/^\s*(\d+)\s*[.)]\s*(.+)$/,DRE=/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g;
-const clean=x=>x.replace(DRE,' ').replace(/\b(zwr|skaner|pal|fg)\b/ig,' ').replace(/[-–—]\s*lider\b/i,' ').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
+const clean=x=>x.replace(DRE,' ').replace(/\b(zwr|skaner|pal|fg)\b/ig,' ').replace(/[-–—]\s*lider\b/i,' ').replace(/[-–—]?\s*\beje\b/ig,' ').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
 function people(L){const out=[],seen=new Set();let g='';String(L.w||'').split('\n').forEach(raw=>{const l=raw.trim();if(!l)return;const m=l.match(NUM);if(!m){g=l.replace(/\p{Extended_Pictographic}/gu,'').trim();return}
-  const n=clean(m[2]),k=n.toLowerCase();if(!n||seen.has(k))return;seen.add(k);out.push({n,k,t:'EWL',g,eje:(L.eje||{})[k]===1})});return out}
+  const n=clean(m[2]),k=n.toLowerCase();if(!n||seen.has(k))return;seen.add(k);out.push({n,k,t:'EWL',g})});return out}
 const pOf=k=>P.find(p=>p.k===k)||{n:k.replace(/\b\p{L}/gu,c=>c.toUpperCase()),t:'EWL',k};
-const nm=p=>p.n+(p.eje?' - EJE':'');
+const nm=p=>p.n;
 async function flush(keep){clearTimeout(sTimer);if(!dirty)return;if(sBusy){sAgain=true;return}sBusy=true;dirty=false;
   try{const j=await call({kind:'save',slot:'mw',data:D,rev,force:true},keep);rev=j.rev}catch(e){dirty=true}finally{sBusy=false;if(sAgain||dirty){sAgain=false;sTimer=setTimeout(flush,2000)}}}
 addEventListener('pagehide',()=>flush(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(true)});

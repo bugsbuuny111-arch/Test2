@@ -183,7 +183,7 @@ if(!isShop())return;
 let o=el('#lwmwo');
 if(!o){o=document.createElement('div');o.id='lwmwo';o.innerHTML='<div class="bar"><button class="btn sec" type="button" id="lwmwx" style="padding:10px 14px">← Назад</button><b>Magazyn weekend</b></div><iframe title="Magazyn weekend"></iframe>';document.body.appendChild(o);
 el('#lwmwx').onclick=closeWeekend}
-o.querySelector('b').textContent=gen?'Генератор вікенду':'Magazyn weekend';o.hidden=false;o.querySelector('iframe').src=gen?'wkgen.html?v=2':'weekend.html?v=1';
+o.querySelector('b').textContent=gen?'Генератор вікенду':'Magazyn weekend';o.hidden=false;o.querySelector('iframe').src=gen?'wkgen.html?v=3':'weekend.html?v=1';
 if(TG&&TG.BackButton){TG.BackButton.show();TG.BackButton.onClick(closeWeekend)}
 }
 function closeWeekend(){const o=el('#lwmwo');if(!o)return;const f=o.querySelector('iframe');try{const w=f.contentWindow;w.MW&&w.MW.flush();w.WG&&w.WG.flush(true)}catch(e){}
