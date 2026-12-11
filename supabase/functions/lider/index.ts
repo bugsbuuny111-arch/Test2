@@ -254,8 +254,8 @@ type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | nu
 async function sendViber(grp: string, text: string, prev: Prev) {
   const { data: v } = await sb.from("lw_viber").select("token, from_id, name").eq("grp", grp).maybeSingle();
   if (!v) return null;
-  // Viber-канал не вміє редагувати чи цитувати — надсилаємо новий список з позначкою
-  const r = await vb(v.token, "post", { from: v.from_id, type: "text", text: ((prev ? CHG + "\n\n" : "") + text).slice(0, 7000) });
+  // Viber не дає боту каналу редагувати чи видаляти пости (API вміє лише публікувати) — новий список з позначкою в кінці
+  const r = await vb(v.token, "post", { from: v.from_id, type: "text", text: prev ? text.slice(0, 6980) + "\n\n" + CHG : text.slice(0, 7000) });
   return r.status === 0 ? { ok: true } : { error: "Viber: " + (r.status_message || r.status) };
 }
 // key — день і зміна генератора: повторне надсилання того самого списку зі змінами
