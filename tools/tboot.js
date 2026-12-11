@@ -33,16 +33,9 @@ b.onclick=()=>toast('Акаунт змінюється в панелі над т
 async function savePdf(name,blob){toast('PDF «'+name+'» готовий — у боті він прийде в чат',3500);return 'tg'}
 
 const isShop=()=>me.role==='m1'||me.role==='m2';
-function openWeekend(){
-if(!isShop())return;
-let o=el('#lwmwo');
-if(!o){o=document.createElement('div');o.id='lwmwo';o.innerHTML='<div class="bar"><button class="btn sec" type="button" id="lwmwx" style="padding:10px 14px">← Назад</button><b>Magazyn weekend</b></div><iframe title="Magazyn weekend"></iframe>';document.body.appendChild(o);
-el('#lwmwx').onclick=closeWeekend}
-o.hidden=false;o.querySelector('iframe').src='weekend.html';
-}
-function closeWeekend(){const o=el('#lwmwo');if(!o)return;o.hidden=true;o.querySelector('iframe').src='about:blank'}
-document.addEventListener('click',e=>{if(e.target.id==='lwmw')openWeekend()});
+/* Генератор вікенду потребує сервера — у тестовій версії лише повідомлення */
+const wkgen=()=>toast('Генератор вікенду працює лише в Telegram-версії');
 
 setTimeout(start,0);
-return{get key(){return KEY},get shop(){return isShop()},get acc(){return acc},push,savePdf,toast};
+return{get key(){return KEY},get shop(){return isShop()},get acc(){return acc},push,savePdf,toast,wkgen};
 })();

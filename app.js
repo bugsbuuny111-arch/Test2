@@ -679,53 +679,9 @@ else if(a('gd')){L.pop();save();gd=gdraft();top=true}
 else if(a('gz')){S.gen={d:S.gen.d,c:td(),sh:[]};save();gd=gdraft();top=true}
 rgm(top);
 };
-/* Вікенд: субота + неділя, чергування по тижнях, список діє до суботи 18:00 */
-const wdAdd=(D,n)=>{const d=dd(D);d.setDate(d.getDate()+n);return iso(d)};
-function activeSat(){const n=new Date(),w=n.getDay();const add=w===6?(n.getHours()>=18?7:0):w===0?6:6-w;return iso(new Date(n.getFullYear(),n.getMonth(),n.getDate()+add))}
-function wtimes(sat){const[y,m,d]=sat.split('-').map(Number);const n=Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2026,10,9))/864e5/7);return((n%2)+2)%2===0?{sat:['18:00','06:00'],sun:['06:00','18:00']}:{sat:['06:00','18:00'],sun:['18:00','06:00']}}
-const wnew=sat=>({sat,v:['sat','sun'],d:{sat:{pin:MAND.slice(),man:''},sat2:{pin:MAND.slice(),man:''},sun:{pin:MAND.slice(),man:''},sun2:{pin:MAND.slice(),man:''}}});
-let wsat=null;
-function wcur(){const sat=wsat||activeSat();S.wes=S.wes||{};if(!S.wes[sat]){S.wes[sat]=wnew(sat);save()}S.we=S.wes[sat];S.we.v=S.we.v||['sat','sun'];['sat2','sun2'].forEach(k=>{if(!S.we.d[k])S.we.d[k]={pin:MAND.slice(),man:''}});return S.we}
-const wdate=k=>/^sat/.test(k)?S.we.sat:wdAdd(S.we.sat,1);
-const WSL=['sat','sat2','sun','sun2'];
-const wslot=k=>{const B=wtimes(S.we.sat)[/^sat/.test(k)?'sat':'sun'];return /2$/.test(k)?[B[1],B[0]]:B};
-const wlab=k=>(/^sat/.test(k)?'Субота':'Неділя')+' '+(+wslot(k)[0].slice(0,2)<12?'ранок':'ніч');
-function wbuild(k){const T=wslot(k),p=S.we.d[k],g=gbuild({s:T[0],e:T[1],pin:p.pin,man:p.man},wdate(k));g.hd=/^sat/.test(k)?'Magazyn Sobota':'Magazyn Niedziela';return g}
-function wsyn(k){const p=S.we.d[k];p.nid=gsync(wbuild(k),p.nid,wdate(k))}
-function wafter(k){const p=S.we.d[k];save();if(p.nid&&S.n.some(x=>x.id===p.nid)){wsyn(k);save();rn()}}
-let wop=false,wcf=null;
-function rwe(top){
-const b=$('#wem');b.hidden=!wop;if(!wop)return;
-const W=wcur(),o=b.firstChild?b.firstChild.scrollTop:0;
-const cards=WSL.filter(k=>W.v.includes(k)).map(k=>{const T=wslot(k);
-const D=wdate(k),p=W.d[k],g=wbuild(k),ppl=gpeople(D);
-const ch=r=>ppl.filter(x=>x.res===r).map(x=>'<button class="gp'+(p.pin.includes(x.key)&&!x.off?' on':'')+(x.off?' x':'')+(x.s7&&!x.off?' r7':'')+'" data-wk="'+k+'" data-wp="'+esc(x.key)+'"'+(x.off?' disabled':'')+'>'+(wcf===k+'|'+x.key?'⚠ Точно? '+esc(x.name)+' — '+x.s7+'-й день '+S7W()+' · тапни ще раз':esc(x.name)+(x.lider?' · Lider':'')+(x.s7&&!x.off?' · '+x.s7+'-й день':''))+'</button>').join('');
-return '<div class="card"><h2>'+wlab(k)+' · '+fd(D)+' · '+tl(T[0])+'-'+tl(T[1])+'<span class="hb">'+g.names.length+'</span></h2>'
-+(g.names.length?g.names.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join(''):'<div class="empty">Нікого не додано</div>')
-+(g.offp.length?'<div class="empty rd">Вихідний, не додано: '+g.offp.map(esc).join(', ')+'</div>':'')
-+'<label style="margin-top:10px">Кого викликати / залишити</label><div class="chips">'+ch(false)+'</div>'
-+'<label>Запас — тільки ті, кого відмітиш сам</label><div class="chips">'+ch(true)+'</div>'
-+'<label>Ім’я та прізвище вручну (через кому)</label><div class="row"><input type="text" data-wman="'+k+'" value="'+esc(p.man)+'" placeholder="Напр. Ivanov Petro" style="flex:1"><button class="btn sec" data-wadd="'+k+'">Додати</button></div>'
-+'<div class="cb2"><button class="btn" style="flex:1" data-wc="'+k+'">Скопіювати</button>'+(/2$/.test(k)?'<button class="btn sec" data-wr="'+k+'">×</button>':'')+'</div></div>'}).join('');
-b.innerHTML='<div class="sh big"><div class="mon"><button data-wn="-1">‹</button><b>Вікенд · '+fd(W.sat)+'–'+fd(wdate('sun'))+'</b><button data-wn="1">›</button><button data-wx>×</button></div><div class="pr">Стрілками ‹ › обери вікенд. Список кожного вікенду зберігається й редагується; за замовчуванням показується найближчий (після суботи 18:00 — наступний).</div>'+cards+WSL.filter(k=>!W.v.includes(k)).map(k=>'<button class="btn sec full" style="margin-bottom:10px" data-wa="'+k+'">+ '+wlab(k)+' · '+tl(wslot(k)[0])+'-'+tl(wslot(k)[1])+'</button>').join('')+'<button class="btn sec full" data-wca>Весь вікенд</button></div>';
-b.firstChild.scrollTop=top?0:o;
-}
-$('#genw').onclick=()=>{if(LW.wkgen&&LW.shop)return LW.wkgen();wop=true;wcur();rwe(true)};
-$('#wem').addEventListener('input',e=>{const k=e.target.dataset.wman;if(!k)return;wcur().d[k].man=e.target.value;save()});
-$('#wem').onclick=e=>{
-const t=e.target,b=t.closest('button');
-if(!b){if(!t.closest('.sh')){wop=false;rwe()}return}
-const W=wcur(),pcw=wcf;wcf=null;
-if(b.hasAttribute('data-wx')){wop=false;rwe();return}
-if(b.hasAttribute('data-wn')){wsat=wdAdd(W.sat,7*+b.dataset.wn);wcur();rwe(true);return}
-if(b.hasAttribute('data-wa')){const k=b.dataset.wa;W.v=WSL.filter(x=>W.v.includes(x)||x===k);save();rwe();return}
-if(b.hasAttribute('data-wr')){W.v=W.v.filter(x=>x!==b.dataset.wr);save();rwe();return}
-if(b.hasAttribute('data-wp')){const k=b.dataset.wk,p=W.d[k],i=p.pin.indexOf(b.dataset.wp),ck=k+'|'+b.dataset.wp;if(i<0&&b.classList.contains('r7')&&pcw!==ck){wcf=ck;rwe();return}if(i<0)p.pin.push(b.dataset.wp);else p.pin.splice(i,1);wafter(k);rwe();return}
-if(b.hasAttribute('data-wadd')){wafter(b.dataset.wadd);rwe();return}
-if(b.hasAttribute('data-wc')){const k=b.dataset.wc;wsyn(k);save();rn();cpBtn(b,gtxt(wbuild(k)),'Скопіювати');return}
-if(b.hasAttribute('data-wca')){W.v.forEach(k=>wsyn(k));save();rn();cpBtn(b,W.v.map(k=>gtxt(wbuild(k))).join('\n\n'),'Весь вікенд')}
-};
-S.wes=S.wes||{};if(S.we&&S.we.sat&&!S.wes[S.we.sat])S.wes[S.we.sat]=S.we;Object.keys(S.wes).forEach(k=>{if(wdAdd(k,14)<td())delete S.wes[k]});delete S.we;save();
+/* Вікенд — окреме вікно «Генератор вікенду» (wkgen.html); старі дані старого генератора прибираємо */
+$('#genw').onclick=()=>LW.wkgen();
+if(S.wes||S.we){delete S.wes;delete S.we;save()}
 /* Wikend у впущанні: усі нотатки на сб/нд */
 const isWkD=D=>{const g=new Date(D+'T00:00').getDay();return g===0||g===6};
 const isWk=n=>isWkD(nd(n));

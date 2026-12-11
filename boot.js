@@ -84,7 +84,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=16':'app.js?v=8';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=16':'app.js?v=9';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -176,17 +176,17 @@ await call({kind:'pdf',token:tok,name,b64:btoa(s)});return 'tg'}
 const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return 'dl';
 }
 
-/* ───── Magazyn weekend: лише для лідерів магазину 1 і 2, з плаваючої кнопки ───── */
+/* ───── Генератор вікенду: лише для лідерів магазину 1 і 2 ───── */
 const isShop=()=>!!me&&(me.role==='m1'||me.role==='m2');
-function openWeekend(gen){
+function openWeekend(){
 if(!isShop())return;
 let o=el('#lwmwo');
-if(!o){o=document.createElement('div');o.id='lwmwo';o.innerHTML='<div class="bar"><button class="btn sec" type="button" id="lwmwx" style="padding:10px 14px">← Назад</button><b>Magazyn weekend</b></div><iframe title="Magazyn weekend"></iframe>';document.body.appendChild(o);
+if(!o){o=document.createElement('div');o.id='lwmwo';o.innerHTML='<div class="bar"><button class="btn sec" type="button" id="lwmwx" style="padding:10px 14px">← Назад</button><b>Генератор вікенду</b></div><iframe title="Генератор вікенду"></iframe>';document.body.appendChild(o);
 el('#lwmwx').onclick=closeWeekend}
-o.querySelector('b').textContent=gen?'Генератор вікенду':'Magazyn weekend';o.hidden=false;o.querySelector('iframe').src=gen?'wkgen.html?v=3':'weekend.html?v=1';
+o.hidden=false;o.querySelector('iframe').src='wkgen.html?v=4';
 if(TG&&TG.BackButton){TG.BackButton.show();TG.BackButton.onClick(closeWeekend)}
 }
-function closeWeekend(){const o=el('#lwmwo');if(!o)return;const f=o.querySelector('iframe');try{const w=f.contentWindow;w.MW&&w.MW.flush();w.WG&&w.WG.flush(true)}catch(e){}
+function closeWeekend(){const o=el('#lwmwo');if(!o)return;const f=o.querySelector('iframe');try{const w=f.contentWindow;w.WG&&w.WG.flush(true)}catch(e){}
 setTimeout(()=>{o.hidden=true;f.src='about:blank'},150);if(TG&&TG.BackButton){TG.BackButton.offClick(closeWeekend);TG.BackButton.hide()}}
 
 
@@ -202,5 +202,5 @@ else toast(j.error||'Не вдалося надіслати в групу',4000)
 
 setTimeout(boot,0);
 async function api(body){return call(Object.assign({token:tok},body))}
-return{api,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:()=>openWeekend(true),push,savePdf,toast,gsend};
+return{api,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
 })();
