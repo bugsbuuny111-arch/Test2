@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=15')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=16')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -186,7 +186,7 @@ if(hs<0){while(L.length&&!L[L.length-1].trim())L.pop();L.push('',SDN[side][2],li
 else{let j=hs+1,last=hs;while(j<L.length&&!isH(L[j])){if(NUM.test(L[j].trim()))last=j;j++}L.splice(last+1,0,line)}
 return L.join('\n')}
 function asgSheet(p,i,st){const w=wOf(p),m=w.split('\n')[i].match(NUM);if(!m)return;const nm=pw(m[2]).name;
-st=st||{s:sideOfLine(w,i),t:tagOf(m[2])};const ms=new Set(MCD);groups(w).forEach(g=>g.p.forEach(x=>{const t=tagOf(x.x);if(t)ms.add(t)}));
+st=st||{s:sideOfLine(w,i)||'w',t:tagOf(m[2])};const ms=new Set(MCD);groups(w).forEach(g=>g.p.forEach(x=>{const t=tagOf(x.x);if(t)ms.add(t)}));
 const box=$('#ntm');box.hidden=false;
 box.innerHTML='<div class="sh"><h3>📍 Приписка: '+esc(nm)+'</h3><label>Сторона</label><div class="row">'+['z','w'].map(s=>'<button class="btn '+(st.s===s?'':'sec')+'" data-as="'+s+'" style="flex:1">'+SDN[s][1]+' '+SDN[s][0]+'</button>').join('')+'</div><label style="margin-top:12px">Машина / приписка</label><input type="text" id="asi" value="'+esc(st.t)+'" placeholder="напр. BGR2"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+[...ms].sort().map(t=>'<span class="pl2" data-ac="'+esc(t)+'" style="cursor:pointer;font-size:14px;padding:6px 10px">'+esc(t)+'</span>').join('')+'</div><div class="row" style="margin-top:12px"><button class="btn sec" data-ax style="flex:1">Скасувати</button><button class="btn" data-av style="flex:1">Зберегти</button></div></div>';
 box.onclick=async e=>{if(e.target===box||e.target.closest('[data-ax]')){detail(p,i);return}

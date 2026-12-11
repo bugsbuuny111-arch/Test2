@@ -469,7 +469,7 @@ if(t.closest('[data-wpg]')){md={t:'wsel',k:wk};rmd();return}
 if(t.closest('[data-vk]')){md={t:'vest',k:wk};rmd(true);return}
 if(t.closest('[data-so]')){const y=window.scrollY;wso=!wso;rw();window.scrollTo(0,y);return}
 if(t.closest('[data-nm]')){md={t:'name',k:wk};rmd(true);return}
-if(t.closest('[data-asg]')){const w=wfind(wk);md={t:'asg',k:wk,s:sideOfKey(wk),tg:w?w.tag:''};rmd();return}
+if(t.closest('[data-asg]')){const w=wfind(wk);md={t:'asg',k:wk,s:sideOfKey(wk)||'w',tg:w?w.tag:''};rmd();return}
 if(t.closest('[data-lm]')){md={t:'last',k:wk};rmd(true);return}
 const dw=t.closest('[data-dw]');
 if(dw){if(!dw.dataset.s){dw.dataset.s=1;dw.textContent='Точно видалити?';setTimeout(()=>{if(dw.isConnected){delete dw.dataset.s;dw.textContent='Видалити працівника'}},3000);return}
