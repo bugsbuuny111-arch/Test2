@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Генератор вікенду</title>
+<style>
+/*
+VOICE: робочий інструмент лідера, коротко і по-діловому
+IDEA: дошка розстановки змін на складі, що перетворюється на аркуш MAGAZYN weekend
+PICTURE: сітка FG / SKANER / ZWROTY, куди тапом кладуться фішки людей
+COLOUR and TYPE: темний фон застосунку Lider Work, оранжевий акцент; таблиця — сірі шапки, салатова смуга, жовті EWL і зелені EWW, Tahoma
+LAYOUT: один стовпчик як у телефоні, кроки зверху, дві зміни одна під одною
+*/
+:root{color-scheme:dark;--bg:#111315;--card:#1b1f22;--c2:#242a2e;--tx:#f5f7f8;--mu:#9aa4aa;--ac:#ff7a1a;--ac2:#ff5a0f;--acs:rgba(255,122,26,.14);--bd:#2c3338;--rd:#ff5a5f;--bl:#0a84ff;--hd:#bfbfbf;--lime:#92d050;--eww:#00b050;--ewl:#ffff00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+.app[hidden]{display:none}
+#msg{padding:40px 20px;text-align:center;color:var(--mu)}
+.addx{display:flex;gap:8px;margin-top:10px}.addx input{flex:1;min-height:42px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);padding:0 12px;font:15px inherit;font-family:inherit}
+.gp.ew{border-color:#00b050}.gp.ew small{color:#3ddc84}.gp.on.ew small{color:#fff}
+.gp .rm{margin-left:6px;opacity:.7}
+.proto{font-size:13px;color:var(--mu);margin:0 0 10px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.top h1{font-size:22px;margin:0;line-height:1.1;flex:1}
+.ib{width:44px;height:44px;border-radius:14px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:600 20px inherit;cursor:pointer}
+.seg{display:flex;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:12px;background:none;color:var(--mu);font:600 15px inherit;font-family:inherit;cursor:pointer}
+.seg button.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.hb{margin-left:auto;font-size:13px;font-weight:600;color:var(--ac);background:var(--acs);border-radius:999px;padding:2px 10px}
+.sub{color:var(--mu);font-size:14px;margin:0 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.gp{padding:8px 12px;border-radius:999px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:500 15px inherit;font-family:inherit;cursor:pointer;min-height:40px}
+.gp.on{background:linear-gradient(135deg,var(--ac),var(--ac2));border-color:transparent;color:#fff}
+.gp.x{opacity:.45}
+.gp small{opacity:.75;font-size:12px;margin-left:4px}
+.gp.pk{outline:3px solid var(--bl);outline-offset:1px}
+.warn{color:var(--rd);font-size:13px;margin:8px 0 0}
+.btn{min-height:46px;border-radius:14px;border:0;padding:0 16px;font:600 15px inherit;font-family:inherit;cursor:pointer;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
+.btn.sec{background:var(--c2);border:1px solid var(--bd);color:var(--tx)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1}
+.pool{min-height:44px;padding:10px;border:1px dashed var(--bd);border-radius:14px;margin-bottom:10px}
+.pool .empty{color:var(--mu);font-size:14px;align-self:center}
+.grid{display:grid;grid-template-columns:30px repeat(3,minmax(0,1fr));gap:4px}
+.gh input{width:100%;min-height:36px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);text-align:center;font:700 14px inherit;font-family:inherit;padding:0 4px}
+.rn{color:var(--mu);font-size:12px;display:flex;align-items:center;justify-content:center}
+.cell{min-height:40px;border-radius:10px;border:1px dashed var(--bd);background:transparent;color:var(--tx);font:500 13px inherit;font-family:inherit;cursor:pointer;padding:2px 6px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell.f{border-style:solid;background:var(--c2)}
+.cell.f.ewl{box-shadow:inset 3px 0 0 var(--ewl)}.cell.f.eww{box-shadow:inset 3px 0 0 var(--eww)}
+.pick .cell:not(.f){border-color:var(--bl);background:rgba(10,132,255,.08)}
+.cell:focus-visible,.gp:focus-visible,.btn:focus-visible,.ib:focus-visible{outline:2px solid #4cf;outline-offset:2px}
+.mini{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+.mini .btn{min-height:36px;font-size:13px;padding:0 12px}
+.lg{font-size:13px;color:var(--mu);margin:10px 0 0}
+/* аркуш MAGAZYN weekend */
+.app.wide{max-width:1120px}
+.zw{position:relative;margin:0 -14px 12px;background:#3b3b3b;overflow:auto;touch-action:pan-x pan-y;max-height:calc(100dvh - 120px);overscroll-behavior:contain}
+.sheetw{display:grid;grid-template-columns:repeat(2,470px);gap:10px 24px;padding:12px 14px;width:1006px}
+.zbar{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.zbar button{min-width:44px;min-height:40px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:600 16px inherit;font-family:inherit;cursor:pointer;padding:0 12px}
+.zbar span{min-width:52px;text-align:center;color:var(--mu);font-size:14px;font-variant-numeric:tabular-nums}
+.zbar .fit{margin-left:auto}
+.blk{background:#000;font:400 13px/1.25 Roboto,Arial,"Helvetica Neue",sans-serif;color:#000}
+.bt{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--hd);font-size:15px;text-align:center;padding:2px 0}
+.bti{background:var(--lime);text-align:center;font-size:17px;padding:13px 4px;letter-spacing:.2px}
+.bti.d{color:#1f6d80}.bti.n{color:#b23a3a}
+.tb{display:grid;grid-template-columns:30px repeat(3,minmax(0,1fr))}
+.tb .ch{background:var(--hd);text-align:center;font-size:14px;padding:1px 2px;border-left:2px solid #000;white-space:nowrap;overflow:hidden}
+.tb .cr{background:var(--lime)}
+.tb .nb{background:#d8f0c8;font-size:10px;padding-left:4px;border-bottom:1px solid #9b9;line-height:16px;height:17px}
+.tb .c{position:relative;height:17px;line-height:15px;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:clip;margin:0 1px 0 2px}
+.tb .c.eww{background:var(--eww)}.tb .c.ewl{background:var(--ewl)}
+.tb .c.dup{outline:2px solid var(--dc);outline-offset:-2px;padding-right:26px}
+.tb .c .x2{position:absolute;right:2px;top:2px;height:11px;line-height:11px;min-width:18px;padding:0 3px;border-radius:6px;background:var(--dc);color:#fff;font-size:8px;text-align:center}
+.tbar{display:flex;justify-content:flex-end;gap:6px;padding:6px 0 0;background:#3b3b3b}
+.tbar button{background:#222;color:#ddd;border:1px solid #555;border-radius:6px;font:12px Roboto,Arial,sans-serif;padding:5px 9px;cursor:pointer}
+.ph{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;flex-direction:column;gap:12px;padding:16px;z-index:9;overflow:auto}
+.ph img{width:100%;height:auto;border-radius:6px;background:#3b3b3b}
+.ph p{color:var(--mu);font-size:14px;margin:0;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="msg">Завантаження…</div>
+<div class="app" hidden>
+  <div class="top">
+    <button class="ib" id="prev" aria-label="Попередній вікенд">‹</button>
+    <h1 id="ttl">Вікенд</h1>
+    <button class="ib" id="next" aria-label="Наступний вікенд">›</button>
+  </div>
+  <div class="seg" id="step"><button data-t="1">1 · Люди</button><button data-t="2">2 · Розстановка</button><button data-t="3">3 · Таблиця</button></div>
+  <div id="main"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const FN='https://qoqajsupdkyfmslxjvxy.supabase.co/functions/v1/lider',KEY0='sb_publishable_7j7mv4qvFtpkJShY8SDJwg_Z-hfZSu2',tok=localStorage.getItem('lw_token')||'';
+async function call(b,keep){const r=await fetch(FN,{method:'POST',keepalive:!!keep,headers:{'Content-Type':'application/json',apikey:KEY0},body:JSON.stringify(Object.assign({token:tok},b))});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||('HTTP '+r.status));e.status=r.status;throw e}return j}
+async function callP(b){const r=await fetch(FN+'-photo',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY0},body:JSON.stringify(Object.assign({token:tok},b))});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+let P=[],D={},S={},rev=0,sTimer=null,sBusy=false,sAgain=false,dirty=false;
+/* працівники магазину — зі списку «Працівники» в Lider Work (усі EWL); EWW додаються вручну */
+const NUM=/^\s*(\d+)\s*[.)]\s*(.+)$/,DRE=/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g;
+const clean=x=>x.replace(DRE,' ').replace(/\b(zwr|skaner|pal|fg)\b/ig,' ').replace(/[-–—]\s*lider\b/i,' ').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
+function people(L){const out=[],seen=new Set();let g='';String(L.w||'').split('\n').forEach(raw=>{const l=raw.trim();if(!l)return;const m=l.match(NUM);if(!m){g=l.replace(/\p{Extended_Pictographic}/gu,'').trim();return}
+  const n=clean(m[2]),k=n.toLowerCase();if(!n||seen.has(k))return;seen.add(k);out.push({n,k,t:'EWL',g,eje:(L.eje||{})[k]===1})});
+  (S.x||[]).forEach(n=>{const k=n.toLowerCase();if(!seen.has(k)){seen.add(k);out.push({n,k,t:'EWW',g:'EWW'})}});return out}
+const pOf=k=>P.find(p=>p.k===k)||{n:k.replace(/\b\p{L}/gu,c=>c.toUpperCase()),t:'EWL',k};
+const nm=p=>p.n+(p.eje?' - EJE':'');
+async function flush(keep){clearTimeout(sTimer);if(!dirty)return;if(sBusy){sAgain=true;return}sBusy=true;dirty=false;
+  try{const j=await call({kind:'save',slot:'mw',data:D,rev,force:true},keep);rev=j.rev}catch(e){dirty=true}finally{sBusy=false;if(sAgain||dirty){sAgain=false;sTimer=setTimeout(flush,2000)}}}
+addEventListener('pagehide',()=>flush(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)flush(true)});
+window.WG={flush};
+const BASE='2026-12-12',DEFC=['FG 3','SKANER 3','ZWROTY 1'];
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=d=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x)},p2=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()),add=(d,n)=>{const x=pd(d);x.setDate(x.getDate()+n);return iso(x)};
+const fdm=d=>p2(pd(d).getDate())+'.'+p2(pd(d).getMonth()+1);
+const nextSat=()=>{const d=new Date();d.setDate(d.getDate()+((6-d.getDay()+7)%7));return iso(d)};
+const save=()=>{D.wg=S;dirty=true;clearTimeout(sTimer);sTimer=setTimeout(flush,700)};
+/* Магазин 1 на 12–13.12: субота ніч + неділя ранок; Магазин 2 — навпаки; щотижня міняються */
+function blocks(){const odd=Math.round((pd(S.sat)-pd(BASE))/6048e5)%2!==0;let nightSat=S.shop==='m1';if(odd)nightSat=!nightSat;
+const sun=add(S.sat,1);
+return nightSat?[{id:'sat-n',d:S.sat,day:'Sobota',n:1},{id:'sun-d',d:sun,day:'Niedziela',n:0}]:[{id:'sat-d',d:S.sat,day:'Sobota',n:0},{id:'sun-n',d:sun,day:'Niedziela',n:1}]}
+const tm=b=>b.n?'18:00-06:00':'06:00-18:00',sh=b=>b.n?'WA':'WB',lab=b=>(b.day==='Sobota'?'Субота':'Неділя')+' '+fdm(b.d)+' · '+(b.n?'🌙 ніч':'☀️ ранок');
+function W(){const k=S.sat;if(!S.d[k])S.d[k]={};const w=S.d[k];['sat-d','sun-d','sat-n','sun-n'].forEach(id=>{if(!w[id])w[id]={sel:[],cols:DEFC.slice(),rows:/-n$/.test(id)?8:10,cell:{}}});return w}
+let pick=null;
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1600)};
+function placed(B){return new Set(Object.values(B.cell))}
+function render(){
+  const w=W(),bl=blocks();
+  $('#ttl').textContent='Вікенд '+fdm(S.sat)+'–'+fdm(add(S.sat,1));
+  document.querySelectorAll('#shop button').forEach(b=>b.classList.toggle('on',b.dataset.s===S.shop));
+  document.querySelectorAll('#step button').forEach(b=>b.classList.toggle('on',+b.dataset.t===S.step));
+  let h='';
+  if(S.step===1){
+    const both=new Set(w[bl[0].id].sel.filter(k=>w[bl[1].id].sel.includes(k)));
+    h=bl.map(b=>{const B=w[b.id],o=bl.find(x=>x!==b),O=w[o.id];
+      return '<div class="card"><h2>'+lab(b)+'<span class="hb">'+B.sel.length+'</span></h2><p class="sub">'+tm(b)+' · MAGAZYN ZMIANA '+sh(b)+'</p><div class="chips">'+P.map(p=>'<button class="gp'+(p.t==='EWW'?' ew':'')+(B.sel.includes(p.k)?' on':'')+(O.sel.includes(p.k)&&!B.sel.includes(p.k)?' x':'')+'" data-sel="'+b.id+'" data-k="'+esc(p.k)+'">'+esc(nm(p))+'<small>'+p.t+'</small></button>').join('')+'</div>'+
+      (bl[0].n&&b===bl[1]&&both.size?'<p class="warn">⚠ Після суботньої ночі (до 06:00) ці люди не можуть одразу на неділю зранку: '+[...both].map(k=>esc(nm(pOf(k)))).join(', ')+'</p>':'')+'</div>'}).join('')+
+      '<div class="card"><h2>EWW</h2><p class="sub">Людей не з Lider Work додай тут — вони з’являться в обох змінах. На фото EWW не потрапляють.</p><div class="chips">'+(S.x||[]).map(n=>'<button class="gp ew" data-rmx="'+esc(n)+'">'+esc(n)+'<span class="rm">✕</span></button>').join('')+'</div><form class="addx" id="fx"><input id="ix" placeholder="Прізвище Ім’я" autocomplete="off" aria-label="Нова людина EWW"><button class="btn sec">Додати</button></form></div>'+
+      '<div class="row"><button class="btn" data-go="2">Далі: розстановка →</button></div><p class="lg">Вибрані люди лишаються. Сірі вже стоять на іншій зміні цього вікенду.</p>';
+  }else if(S.step===2){
+    h=bl.map(b=>{const B=w[b.id],pl=placed(B),pool=B.sel.filter(k=>!pl.has(k));
+      let g='<div></div>'+B.cols.map((c,i)=>'<div class="gh"><input data-col="'+b.id+'" data-i="'+i+'" value="'+esc(c)+'" aria-label="Становисько '+(i+1)+'"></div>').join('');
+      for(let r=0;r<B.rows;r++){g+='<div class="rn">'+(r+1)+'.</div>';for(let c=0;c<3;c++){const k=B.cell[r+','+c],p=k&&pOf(k);g+='<button class="cell'+(p?' f '+p.t.toLowerCase():'')+'" data-cell="'+b.id+'" data-r="'+r+'" data-c="'+c+'"'+(p?'':' aria-label="Порожньо"')+'>'+(p?esc(nm(p)):'')+'</button>'}}
+      return '<div class="card'+(pick&&pick.b===b.id?' pick':'')+'"><h2>'+lab(b)+'<span class="hb">'+pl.size+' / '+B.sel.length+'</span></h2><p class="sub">'+tm(b)+' · ZMIANA '+sh(b)+'</p>'+
+      '<div class="pool chips">'+(pool.length?pool.map(k=>'<button class="gp'+(pick&&pick.b===b.id&&pick.k===k?' pk':'')+'" data-pool="'+b.id+'" data-k="'+esc(k)+'">'+esc(nm(pOf(k)))+'</button>').join(''):'<span class="empty">'+(B.sel.length?'Усіх розставлено ✓':'Спершу вибери людей у кроці 1')+'</span>')+'</div>'+
+      '<div class="grid">'+g+'</div><div class="mini"><button class="btn sec" data-auto="'+b.id+'">Розставити по черзі</button><button class="btn sec" data-rows="'+b.id+'" data-v="-1">− рядок</button><button class="btn sec" data-rows="'+b.id+'" data-v="1">+ рядок</button></div></div>'}).join('')+
+      '<p class="lg">Тапни людину, потім клітинку. Порожні клітинки можна лишати де завгодно: наприклад, у SKANER рядок 1 порожній, у рядку 2 — людина. Тап по зайнятій клітинці бере людину, щоб перенести; тап по ній ще раз повертає вниз у список.</p><div class="row" style="margin-top:12px"><button class="btn" data-go="3">Готово: таблиця →</button></div>';
+  }else{
+    const ALL=[0,1].flatMap(n=>[0,1].map(i=>({id:(i?'sun':'sat')+(n?'-n':'-d'),d:add(S.sat,i),day:i?'Niedziela':'Sobota',n}))),cnt={},DC=['#e8112d','#1e5ce6','#c21bc9','#ff7a00','#0a9d58','#7b3fe4','#00a3c4','#a0522d'],col={};
+    ALL.forEach(b=>Object.values(w[b.id].cell).forEach(k=>cnt[k]=(cnt[k]||0)+1));Object.keys(cnt).filter(k=>cnt[k]>1).forEach((k,i)=>col[k]=DC[i%DC.length]);
+    h='<div class="zbar"><button data-z="-1" aria-label="Віддалити">−</button><span id="zv"></span><button data-z="1" aria-label="Наблизити">+</button><button class="fit" data-z="0">⤢ На весь екран</button></div><div class="zw" id="zw"><div class="sheetw" id="sw">'+ALL.map(b=>{const B=w[b.id];let t='<div class="cr"></div>'+B.cols.map(c=>'<div class="ch">'+esc(c)+'</div>').join('');
+      for(let r=0;r<B.rows;r++){t+='<div class="nb">'+(r+1)+'.</div>';for(let c=0;c<3;c++){const k=B.cell[r+','+c],p=k&&pOf(k),d=k&&col[k];t+='<div class="c'+(p?' '+p.t.toLowerCase():'')+(d?' dup" style="--dc:'+d:'')+'">'+(p?p.t+' '+esc(nm(p))+(d?'<span class="x2">×'+cnt[k]+'</span>':''):'')+'</div>'}}
+      return '<div><div class="blk"><div class="bt"><span>'+fdm(b.d)+'.'+pd(b.d).getFullYear()+'</span><span>'+tm(b)+'</span><span>'+b.day+'</span></div><div class="bti '+(b.n?'n':'d')+'">MAGAZYN ZMIANA '+sh(b)+'</div><div class="tb">'+t+'</div></div><div class="tbar"><button data-rows="'+b.id+'" data-v="1">+ рядок</button><button data-rows="'+b.id+'" data-v="-1">− рядок</button></div></div>'}).join('')+'</div></div>'+
+      '<div class="row"><button class="btn" id="ph">💾 Зберегти</button><button class="btn sec" id="cp">Скопіювати текстом</button><button class="btn sec" data-go="2">← Змінити розстановку</button></div><p class="lg">Однаковий колір рамки і «×2» — людина стоїть на двох змінах. Порожні блоки — зміни іншого магазину. «Зберегти» кладе таблицю в Magazyn weekend, а бот надсилає її фото (без EWW) тобі в чат.</p>';
+  }
+  $('#main').innerHTML=h;document.querySelector('.app').classList.toggle('wide',S.step===3);if(S.step===3)applyZ();
+}
+function txt(){const w=W();return blocks().map(b=>{const B=w[b.id];const o=[b.day+' '+fdm(b.d)+' '+tm(b)+' · MAGAZYN ZMIANA '+sh(b)];
+  B.cols.forEach((c,i)=>{const L=[];for(let r=0;r<B.rows;r++){const k=B.cell[r+','+i];if(k)L.push(nm(pOf(k)))}if(L.length)o.push('',c+':',...L.map((n,j)=>(j+1)+'. '+n))});return o.join('\n')}).join('\n\n')}
+
+/* масштаб таблиці: за замовчуванням вміщається по ширині; кнопки, щипок двома пальцями, Ctrl+колесо */
+let Z=null;const ZW=1006;
+const fitZ=()=>{const z=$('#zw');return z?Math.min(1.5,z.clientWidth/ZW):1};
+function applyZ(keep){const sw=$('#sw');if(!sw)return;if(Z==null)Z=fitZ();Z=Math.max(.3,Math.min(3,Z));sw.style.zoom=Z;const v=$('#zv');if(v)v.textContent=Math.round(Z*100)+'%'}
+function zoomAt(nz,cx,cy){const zw=$('#zw');if(!zw){Z=nz;return applyZ()}const r=zw.getBoundingClientRect(),ox=cx-r.left,oy=cy-r.top,old=Z;
+  const px=(zw.scrollLeft+ox)/old,py=(zw.scrollTop+oy)/old;Z=Math.max(.3,Math.min(3,nz));applyZ();zw.scrollLeft=px*Z-ox;zw.scrollTop=py*Z-oy}
+addEventListener('resize',()=>{if(S.step===3&&Z!=null&&Math.abs(Z-fitZ())<.02){Z=null}applyZ()});
+let pin=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
+document.addEventListener('touchstart',e=>{if(e.touches.length===2&&e.target.closest('#zw'))pin={d:dist(e.touches),z:Z}},{passive:true});
+document.addEventListener('touchmove',e=>{if(pin&&e.touches.length===2){e.preventDefault();const[m,n]=mid(e.touches);zoomAt(pin.z*dist(e.touches)/pin.d,m,n)}},{passive:false});
+document.addEventListener('touchend',e=>{if(e.touches.length<2)pin=null});
+document.addEventListener('gesturestart',e=>{if(e.target.closest&&e.target.closest('#zw'))e.preventDefault()});
+document.addEventListener('wheel',e=>{if((e.ctrlKey||e.metaKey)&&e.target.closest('#zw')){e.preventDefault();zoomAt(Z*Math.exp(-e.deltaY/300),e.clientX,e.clientY)}},{passive:false});
+
+/* фото таблиці у вигляді аркуша Excel, без працівників EWW */
+function drawPNG(){
+  const w=W(),ALL=[0,1].flatMap(n=>[0,1].map(i=>({id:(i?'sun':'sat')+(n?'-n':'-d'),d:add(S.sat,i),day:i?'Niedziela':'Sobota',n})));
+  const BW=528,NW=22,HH=22,TH=46,CH=19,RH=16,G=18,PAD=6,F='Tahoma,Verdana,Arial,sans-serif';
+  const bh=b=>HH+TH+CH+w[b.id].rows*RH;
+  const r0=Math.max(bh(ALL[0]),bh(ALL[1])),r1=Math.max(bh(ALL[2]),bh(ALL[3]));
+  const W2=PAD*2+BW*2+G,H2=PAD*2+r0+r1+G,sc=2,cv=document.createElement('canvas');cv.width=W2*sc;cv.height=H2*sc;
+  const c=cv.getContext('2d');c.scale(sc,sc);c.fillStyle='#3b3b3b';c.fillRect(0,0,W2,H2);
+  const txt=(t,x,y,wd,al,font,col)=>{c.font=font;c.fillStyle=col;c.textBaseline='middle';c.textAlign=al;let s=t;while(s.length>1&&c.measureText(s).width>wd)s=s.slice(0,-1);c.fillText(s,al==='center'?x+wd/2:x,y)};
+  ALL.forEach((b,i)=>{const B=w[b.id],x=PAD+(i%2)*(BW+G),y=PAD+(i<2?0:r0+G),cw=(BW-NW)/3;
+    c.fillStyle='#000';c.fillRect(x,y,BW,bh(b));
+    c.fillStyle='#bfbfbf';c.fillRect(x,y,BW,HH);
+    [fdm(b.d)+'.'+pd(b.d).getFullYear(),tm(b),b.day].forEach((t,j)=>txt(t,x+j*BW/3,y+HH/2+1,BW/3,'center','bold 14px '+F,'#000'));
+    c.fillStyle='#92d050';c.fillRect(x,y+HH+1,BW,TH-1);txt('MAGAZYN ZMIANA '+sh(b),x,y+HH+TH/2+1,BW,'center','bold 17px '+F,b.n?'#9c3a2e':'#1f6d80');
+    const yc=y+HH+TH;c.fillStyle='#92d050';c.fillRect(x,yc,NW,CH);
+    B.cols.forEach((t,j)=>{const cx=x+NW+j*cw;c.fillStyle='#bfbfbf';c.fillRect(cx+1,yc,cw-1,CH);txt(t,cx,yc+CH/2+1,cw,'center','bold 13px '+F,'#000')});
+    for(let r=0;r<B.rows;r++){const ry=yc+CH+r*RH;c.fillStyle='#d8f0c8';c.fillRect(x,ry,NW,RH-1);txt((r+1)+'.',x+3,ry+RH/2,NW-4,'left','bold 8px '+F,'#000');
+      for(let j=0;j<3;j++){const k=B.cell[r+','+j],p=k&&pOf(k);if(!p||p.t==='EWW')continue;const cx=x+NW+j*cw;
+        c.fillStyle='#ffff00';c.fillRect(cx+1,ry,cw-1,RH-1);txt(p.t+' '+nm(p),cx+5,ry+RH/2,cw-8,'left','bold 11px '+F,'#000')}}
+  });
+  return cv;
+}
+/* «Зберегти»: таблиця → Magazyn weekend (написи там лишаються), фото без EWW → бот у чат */
+function toBlocks(){const w=W(),old=D.sat===S.sat&&Array.isArray(D.blocks)?D.blocks:[];
+  return ['sat-d','sun-d','sat-n','sun-n'].map((id,i)=>{const B=w[id],n=i>1,o=old[i],g=[];
+    for(let r=0;r<B.rows;r++){const row=[];for(let c=0;c<3;c++){const k=B.cell[r+','+c],p=k&&pOf(k),ot=o&&o.g&&o.g[r]&&o.g[r][c];row.push(p?{t:p.t,n:nm(p)}:ot&&ot.t==='TXT'?ot:null)}g.push(row)}
+    return{day:i%2,time:n?'18:00-06:00':'06:00-18:00',sh:n?'WA':'WB',cols:B.cols.slice(),g}})}
+async function photo(btn){if(btn.disabled)return;btn.disabled=true;const t0=btn.textContent;btn.textContent='Зберігаю…';
+  try{D.sat=S.sat;D.blocks=toBlocks();save();await flush();
+    const b64=drawPNG().toDataURL('image/png').split(',')[1];
+    await callP({b64,caption:'MAGAZYN weekend '+fdm(S.sat)+'–'+fdm(add(S.sat,1))});toast('✅ Збережено · фото в чаті з ботом')}
+  catch(e){toast(e.message==='no telegram'?'Збережено. Фото: увійди через Telegram-бота':'Не вдалося: '+e.message)}
+  finally{btn.disabled=false;btn.textContent=t0}}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const w=W();
+  if(t.dataset.z!==undefined){const zw=$('#zw'),r=zw.getBoundingClientRect(),v=+t.dataset.z;if(!v){Z=fitZ();applyZ();zw.scrollTo(0,0)}else zoomAt(Z*(v>0?1.25:.8),r.left+zw.clientWidth/2,r.top+zw.clientHeight/2);return}
+  if(t.dataset.t||t.dataset.go){S.step=+(t.dataset.t||t.dataset.go);pick=null;scrollTo(0,0)}
+  else if(t.id==='prev'||t.id==='next'){S.sat=add(S.sat,t.id==='next'?7:-7);pick=null}
+  else if(t.dataset.sel){const B=w[t.dataset.sel],k=t.dataset.k,i=B.sel.indexOf(k);if(i<0)B.sel.push(k);else{B.sel.splice(i,1);for(const c in B.cell)if(B.cell[c]===k)delete B.cell[c]}}
+  else if(t.dataset.pool){const b=t.dataset.pool,k=t.dataset.k;pick=pick&&pick.b===b&&pick.k===k?null:{b,k}}
+  else if(t.dataset.cell){const b=t.dataset.cell,B=w[b],pos=t.dataset.r+','+t.dataset.c,cur=B.cell[pos];
+    if(pick&&pick.b===b){for(const c in B.cell)if(B.cell[c]===pick.k)delete B.cell[c];if(cur&&cur!==pick.k){B.cell[pos]=pick.k;pick={b,k:cur}}else{B.cell[pos]=pick.k;pick=null}}
+    else if(cur){delete B.cell[pos];pick={b,k:cur}}
+    else{const pool=B.sel.filter(k=>!placed(B).has(k));if(pool.length){B.cell[pos]=pool[0]}else return toast('Немає вільних людей')}}
+  else if(t.dataset.rows){const B=w[t.dataset.rows],n=Math.max(1,Math.min(20,B.rows+ +t.dataset.v));for(const c in B.cell)if(+c.split(',')[0]>=n)delete B.cell[c];B.rows=n}
+  else if(t.dataset.auto){const B=w[t.dataset.auto],pool=B.sel.filter(k=>!placed(B).has(k));for(const k of pool){let done=false;for(let r=0;r<20&&!done;r++)for(let c=0;c<3&&!done;c++){if(r>=B.rows)B.rows=r+1;if(!B.cell[r+','+c]){B.cell[r+','+c]=k;done=true}}}}
+  else if(t.id==='ph'){photo(t);return}
+  else if(t.dataset.rmx!==undefined){const n=t.dataset.rmx,k=n.toLowerCase();S.x=(S.x||[]).filter(x=>x!==n);Object.values(S.d).forEach(w=>Object.values(w).forEach(B=>{B.sel=B.sel.filter(x=>x!==k);for(const c in B.cell)if(B.cell[c]===k)delete B.cell[c]}));P=people(LS)}
+  else if(t.id==='cp'){navigator.clipboard.writeText(txt()).then(()=>toast('Скопійовано'),()=>toast('Не вдалося скопіювати'));return}
+  else return;
+  save();render();
+});
+document.addEventListener('change',e=>{const i=e.target.closest('[data-col]');if(!i)return;W()[i.dataset.col].cols[+i.dataset.i]=i.value.trim()||DEFC[+i.dataset.i];save();render()});
+document.addEventListener('submit',e=>{if(e.target.id!=='fx')return;e.preventDefault();const n=clean($('#ix').value).replace(/^EW[WL]\s+/i,'');if(!n)return;S.x=S.x||[];if(!S.x.some(x=>x.toLowerCase()===n.toLowerCase()))S.x.push(n);P=people(LS);save();render();setTimeout(()=>{const i=$('#ix');i&&i.focus()},0)});
+let LS={};
+(async()=>{const m=$('#msg');
+  if(!tok){m.textContent='Спершу увійди в Lider Work.';return}
+  try{const me=await call({kind:'me'});if(me.role!=='m1'&&me.role!=='m2'){m.textContent='Генератор вікенду — лише для лідерів магазину 1 і 2.';return}
+    try{LS=JSON.parse(localStorage.getItem('liderwork_'+me.acc)||'{}')||{}}catch(e){}
+    const j=await call({kind:'load',slot:'mw'});rev=j.rev;D=j.data||{};S=D.wg||{};S.shop=me.role;S.step=S.step||1;S.sat=nextSat();S.d=S.d||{};
+    for(const k in S.d)if(add(k,21)<iso(new Date()))delete S.d[k];
+    P=people(LS)}
+  catch(e){m.textContent=e.status===401?'Сесія закінчилась — відкрий Lider Work ще раз.':'Немає зʼєднання з сервером.';return}
+  m.hidden=true;document.querySelector('.app').hidden=false;render()})();
+}
+</script>
+</body>
+</html>

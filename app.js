@@ -710,7 +710,7 @@ return '<div class="card"><h2>'+wlab(k)+' · '+fd(D)+' · '+tl(T[0])+'-'+tl(T[1]
 b.innerHTML='<div class="sh big"><div class="mon"><button data-wn="-1">‹</button><b>Вікенд · '+fd(W.sat)+'–'+fd(wdate('sun'))+'</b><button data-wn="1">›</button><button data-wx>×</button></div><div class="pr">Стрілками ‹ › обери вікенд. Список кожного вікенду зберігається й редагується; за замовчуванням показується найближчий (після суботи 18:00 — наступний).</div>'+cards+WSL.filter(k=>!W.v.includes(k)).map(k=>'<button class="btn sec full" style="margin-bottom:10px" data-wa="'+k+'">+ '+wlab(k)+' · '+tl(wslot(k)[0])+'-'+tl(wslot(k)[1])+'</button>').join('')+'<button class="btn sec full" data-wca>Весь вікенд</button></div>';
 b.firstChild.scrollTop=top?0:o;
 }
-$('#genw').onclick=()=>{wop=true;wcur();rwe(true)};
+$('#genw').onclick=()=>{if(LW.wkgen&&LW.shop)return LW.wkgen();wop=true;wcur();rwe(true)};
 $('#wem').addEventListener('input',e=>{const k=e.target.dataset.wman;if(!k)return;wcur().d[k].man=e.target.value;save()});
 $('#wem').onclick=e=>{
 const t=e.target,b=t.closest('button');
