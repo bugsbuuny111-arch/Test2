@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=16')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=17')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -140,7 +140,7 @@ const mb=e.target.closest('[data-dmo]');if(mb){mo=shiftM(mo,+mb.dataset.dmo);rl(
 if(e.target.closest('[data-dm]')){moveSheet(p,i);return}
 if(e.target.closest('[data-das]')){asgSheet(p,i);return}
 if(e.target.closest('[data-de]')){editBhp(p,x,i);return}
-const wb=e.target.closest('[data-dwk]');if(wb){const on=!!wkx(p,x.key),cb=(p.bhp||{})[x.key]||{},bh={wk:on?'':WKP[p.id]};if(/^W[AB]$/.test(cb.zm||''))bh.zm='';busy(wb,true);try{await api({kind:'co_p',place:p.id,p:{key:x.key,bhp:bh}});LW.toast(on?'Прибрано з вікендової зміни':'✓ Додано на вікендову зміну '+WKP[p.id]);await load();detail(P.find(z=>z.id===p.id),i)}catch(err){LW.toast(err.message,4500);busy(wb,false)}return}
+const wb=e.target.closest('[data-dwk]');if(wb){const on=!!wkx(p,x.key),cb=(p.bhp||{})[x.key]||{},bh={wk:on?'':WKP[p.id]};if(/^W[AB]$/.test(cb.zm||''))bh.zm='';busy(wb,true);try{const W0=wOf(p),ln=(W0.split('\n')[i]||'').match(NUM),gh=(groups(W0).find(g=>g.p.some(z=>z.line===i))||{}).h,inW=isWkH(gh);let nw=null;if(ln){const rest=delLine(W0,i);if(!on&&!inW)nw=wkAdd(rest,WKP[p.id],lineName(ln[2]));else if(on&&inW)nw=addTo(p,rest,-1,lineName(ln[2]))}if(nw!==null)await api({kind:'co_w',place:p.id,w:renum(nw),base:p.w,note:on?'Прибрано з вікенду: '+x.name:'📅 На вікенд '+WKP[p.id]+': '+x.name,p:{key:x.key,bhp:bh}});else await api({kind:'co_p',place:p.id,p:{key:x.key,bhp:bh}});LW.toast(on?'Прибрано з вікендової зміни':'✓ Додано на вікендову зміну '+WKP[p.id]);await load();detail(P.find(z=>z.id===p.id),i)}catch(err){LW.toast(err.message,4500);busy(wb,false)}return}
 const d=e.target.closest('[data-dd]');if(d){if(!d.dataset.s){d.dataset.s=1;d.textContent='Точно видалити? Тапни ще раз';return}
 d.disabled=true;try{const j=await saveW(p,delLine(wOf(p),i),'Видалено зі списку: '+x.name);LW.toast('Видалено'+sentT(j),3500);box.hidden=true;await load()}catch(err){LW.toast(err.message,4500);d.disabled=false}}}}
 async function saveW(p,w,note){return api({kind:'co_w',place:p.id,w:renum(w),base:p.w,note})}
@@ -151,6 +151,10 @@ let at=gi+1;while(at<L.length&&L[at].trim()&&NUM.test(L[at]))at++;L.splice(at,0,
 function addTo(p,w,gi,name){if(isPr(p)){const g=groups(w).find(z=>z.h===NEWH);if(g)return addLine(w,g.i,name);const t=w.replace(/\s+$/,'');return(t?t+'\n\n':'')+NEWH+'\n0. '+name}
 return addLine(w,gi,name)}
 const delLine=(w,i)=>{const L=w.split('\n');L.splice(i,1);return L.join('\n')};
+/* Вікенд WA/WB — окрема спільна група «Вікенд X» в кінці списку (сервер синхронізує її між змінами A/B/C) */
+const isWkH=h=>/вікенд|weekend/i.test(h||'')||/^W[AB]\b/.test(h||'');
+function wkAdd(w,lab,name){const g=groups(w).find(z=>z.h&&isWkH(z.h)&&new RegExp('\\b'+lab+'\\b').test(z.h));if(g)return addLine(w,g.i,name);const t=w.replace(/\s+$/,'');return(t?t+'\n\n':'')+'Вікенд '+lab+'\n0. '+name}
+const lineName=raw=>raw.replace(/\s+/g,' ').trim();
 $('#lp').onclick=e=>{const b=e.target.closest('[data-lp]');if(b){cur=b.dataset.lp;rl()}};
 $('#lmon').onclick=e=>{const b=e.target.closest('[data-lmo]');if(b){mo=shiftM(mo,+b.dataset.lmo);rl()}};
 /* Новий працівник: окреме вікно */
@@ -170,7 +174,7 @@ const v=vOf($('#nv').value),p=P.find(x=>x.id===v.pl),k0=kindOf(p),w=wOf(p),k=pw(
 const gi=+$('#ng').value,gh=k0==='pr'?NEWH:(groups(w).find(g=>g.i===gi)||{}).h,bp=readBhp('#nbf');bp.key=k;bp.bhp.nw=td();
 const note=k0==='mag'?'🆕 Новий працівник (NEW): '+nm+(gh?' ('+gh+')':'')+'.\nВпиши номер камізельки, шафку, EJE й дати навчань (картка працівника → BHP → «Заповнити»).'
 :k0==='pr'?'🆕 Новий працівник (NEW): '+nm+(bp.bhp.wk?' · вікендова зміна '+bp.bhp.wk:'')+'.\nОбери сторону й час, видай печатку (за потреби ключ від шафки) — картка працівника → BHP → «Заповнити».':'';
-busy(b,true,'Додаю…');try{const j=await api({kind:'co_w',place:p.id,w:renum(addTo(p,w,gi,nm)),base:p.w,note,p:bp});LW.toast('✓ Додано'+sentT(j),3500);box.hidden=true;cur=v.id;await load()}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
+busy(b,true,'Додаю…');try{const j=await api({kind:'co_w',place:p.id,w:renum(k0==='pr'&&bp.bhp.wk?wkAdd(w,bp.bhp.wk,nm):addTo(p,w,gi,nm)),base:p.w,note,p:bp});LW.toast('✓ Додано'+sentT(j),3500);box.hidden=true;cur=v.id;await load()}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 $('#lnew').onclick=newSheet;
 $('#ll').onclick=e=>{const r=e.target.closest('[data-li]');if(r)detail(P.find(x=>x.id===vOf(cur).pl),+r.dataset.li)};
 /* Приписка людини зміни: сторона (група списку) і машина (« - приписка BGR2» у рядку) */
