@@ -233,6 +233,22 @@ if(hs>=0){let j=hs+1,last=hs;while(j<P.length&&P[j].k!=='h'){if(P[j].k==='i')las
 L.splice(ins,0,'0. '+txt);S.ad[nw.key]=td();
 S.w=L.join('\n');renum();
 }
+/* Приписка: сторона (група списку) і машина (« - приписка BGR2» у рядку). Лідер і координатор */
+const MCD=['BGR2','BGR3','BGR6','BGR8','BG12','BG13','IG07','IG19','PAL1'];
+const mcList=()=>{const s=new Set(MCD);parse(S.w||'',1).forEach(r=>{if(r.k==='i'){const t=pw(r.x).tag;if(t)s.add(t)}});return[...s].sort()};
+function asgW(key,side,tag){
+tag=(tag||'').trim().replace(/\s+/g,'');
+let L=S.w.split('\n');const P=parse(S.w,1);let i=-1,cs='',cur='';
+P.forEach((r,j)=>{if(r.k==='h')cur=sideOfH(r.x);else if(r.k==='i'&&i<0&&pw(r.x).key===key){i=j;cs=cur}});
+if(i<0)return;
+const w=pw(P[i].x),ds=(P[i].x.match(/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g)||[]).join(' ');
+const line='0. '+w.name+(w.lider?' - Lider':'')+(w.mo?' - ранкові':'')+(tag?' - приписка '+tag:'')+(ds?' '+ds:'');
+if(!side||side===cs)L[i]=line;
+else{L.splice(i,1);const isH=l=>l.trim()&&!NUM.test(l.trim());let hs=L.findIndex(l=>isH(l)&&sideOfH(l)===side);
+if(hs<0){while(L.length&&!L[L.length-1].trim())L.pop();L.push('',SIDE[side].n+' '+SIDE[side].e,line)}
+else{let j=hs+1,last=hs;while(j<L.length&&!isH(L[j])){if(NUM.test(L[j].trim()))last=j;j++}L.splice(last+1,0,line)}}
+S.w=L.join('\n');renum();
+}
 function renW(key,nn){
 const nw=pw(nn.trim());if(!nw.name)return key;
 const L=S.w.split('\n'),P=parse(S.w,1);
@@ -294,6 +310,8 @@ b.innerHTML='<div class="sh"><h3>Картка працівника'+(w?' · '+es
 }else if(md.t==='wpg'){b.innerHTML='<div class="sh big">'+wpage(md.k,md.o)+'</div>';
 }else if(md.t==='cpi'){const w=wfind(md.k),sel=S.cpo||CPK.map(x=>x[0]);
 b.innerHTML='<div class="sh"><h3>Що скопіювати'+(w?' · '+esc(w.name):'')+'</h3><div class="pr">'+mlabel(wmo)+'</div>'+CPK.map(x=>'<label class="chk"><input type="checkbox" data-ck="'+x[0]+'"'+(sel.includes(x[0])?' checked':'')+'> '+x[1]+'</label>').join('')+'<div class="row" style="margin-top:12px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="cpy" style="flex:1">Скопіювати</button></div></div>';
+}else if(md.t==='asg'){const w=wfind(md.k);
+b.innerHTML='<div class="sh"><h3>📍 Приписка'+(w?' · '+esc(w.name):'')+'</h3><label>Сторона</label><div class="row">'+['z','w'].map(s=>'<button class="gp'+(md.s===s?' on':'')+'" data-m="as" data-s="'+s+'" style="flex:1">'+SIDE[s].e+' '+SIDE[s].k+'</button>').join('')+'</div><label style="margin-top:12px">Машина / приписка</label><input type="text" id="mi" value="'+esc(md.tg||'')+'" placeholder="напр. BGR2"><div class="chips" style="margin-top:8px">'+mcList().map(c=>'<button class="gp" data-m="ac" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div><div class="row" style="margin-top:12px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="asv" style="flex:1">Зберегти</button></div></div>';
 }else if(md.t==='name'){const w=wfind(md.k);
 b.innerHTML='<div class="sh"><h3>Редагувати ім’я</h3><input type="text" id="mi" value="'+esc(w?w.name:'')+'" placeholder="Ім’я та прізвище"><div class="row" style="margin-top:12px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="nm" style="flex:1">Зберегти</button></div></div>';
 }else if(md.t==='last'){const w=wfind(md.k);
@@ -312,6 +330,9 @@ if(m.dataset.m==='rot'){setRot(m.dataset.rs,m.dataset.rv,md.d);save();rmd();rhom
 if(m.dataset.m==='wpg'){const ks=[...document.querySelectorAll('#mdl [data-ck]:checked')].map(c=>c.dataset.ck);if(!ks.length)return;S.wpo=ks;save();md={t:'wpg',k:md.k,o:ks};rmd();return}
 if(m.dataset.m==='cpy'){const ks=[...document.querySelectorAll('#mdl [data-ck]:checked')].map(c=>c.dataset.ck);if(!ks.length)return;S.cpo=ks;save();cpBtn(m,wtxt(md.k,ks),'Скопіювати').then(()=>setTimeout(()=>{md=null;rmd()},700));return}
 if(m.dataset.m==='x'&&md.t==='bhp'){md=null;rmd();return}
+if(m.dataset.m==='as'){md.tg=$('#mi').value;md.s=m.dataset.s;rmd();return}
+if(m.dataset.m==='ac'){$('#mi').value=m.dataset.c;return}
+if(m.dataset.m==='asv'){asgW(md.k,md.s,v)}else
 if(m.dataset.m==='bhs')bhpSave(md.k);else if(m.dataset.m==='ok'){if(v)S.vest[md.k]=v;else delete S.vest[md.k]}
 else if(m.dataset.m==='clr')delete S.vest[md.k];
 else if(m.dataset.m==='nm'){if(v)wk=renW(md.k,v)}
@@ -428,7 +449,7 @@ R.sh.forEach(x=>{(days[x.d]=days[x.d]||[]).push(x)});
 const vv=S.vest[key],ini=vv||w.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 $('#wdet').innerHTML='<div class="mon"><button data-bk>‹</button><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'" data-vk>'+esc(ini)+'</span><b style="text-align:left" data-nm>'+(sk?SIDE[sk].e+' ':'')+esc(w.name)+(w.lider?' <em class="lb">Lider</em>':'')+(w.tag?' <em class="lb">'+esc(w.tag)+'</em>':'')+(w.mo?' <em class="lb" style="color:var(--yl);border-color:var(--yl)">ранкові</em>':'')+'</b><button data-nm>✎</button></div>'
 +'<div class="mon"><button data-dm="-1">‹</button><b>'+mlabel(wmo)+'</b><button data-dm="1">›</button></div>'
-+'<div class="row" style="margin-bottom:14px"><button class="btn" data-cpi style="flex:1">Скопіювати інформацію</button><button class="btn sec" data-wpg style="flex:1">Картка працівника</button></div>'+'<div class="card"><button class="btn sec full" data-dw style="color:var(--rd)">Видалити працівника</button></div>'
++'<div class="row" style="margin-bottom:14px"><button class="btn" data-cpi style="flex:1">Скопіювати інформацію</button><button class="btn sec" data-wpg style="flex:1">Картка працівника</button></div>'+'<button class="btn sec full" data-asg style="margin-bottom:14px">📍 Приписка: '+(sk?SIDE[sk].e+' '+SIDE[sk].k:'без сторони')+(w.tag?' · '+esc(w.tag):'')+' ✎</button>'+'<div class="card"><button class="btn sec full" data-dw style="color:var(--rd)">Видалити працівника</button></div>'
 +'<div class="grid g4"><div><b>'+f(R.h)+'</b>годин</div><div><b>'+R.days.size+'</b>змін</div><div><b>'+offs.size+'</b>вихідних</div><div><b class="rd">'+R.ab.length+'</b>не вийшов</div></div>'
 +'<div class="card"><h2>Відоволовування<span class="hb yl">'+DV.length+'</span></h2>'+(DV.length?'<div class="chips">'+DV.map(x=>'<span class="chip yl" data-dvd="'+x.d+'" style="cursor:pointer">'+DL(x.d)+(x.h?' · '+f(x.h)+' год':'')+' ›</span>').join('')+'</div>':'<div class="empty">Немає</div>')+'<div class="pr">'+(DV.length?'Всього '+f(DV.reduce((a,x)=>a+x.h,0))+' год. ':'')+'Рахується, коли людини немає в списку зміни її сторони. Якщо того дня її викликали на іншу сторону, не рахується. Вихідні працівника не рахуються. Тапни на день, щоб побачити списки.</div></div>'
 +bhpCard(key)+'<div class="card"><h2 data-so style="cursor:pointer;margin-bottom:'+(wso?'12':'0')+'px">Робочі зміни<span class="hb">'+Object.keys(days).length+'</span><span class="chv'+(wso?' o':'')+'">›</span></h2>'+(!wso?'':Object.keys(days).length?Object.keys(days).sort().reverse().map(d=>{const L=days[d];return '<div class="it"><div>'+DL(d)+'<small>'+L.map(x=>(x.sl||'—')).join(' + ')+'</small></div><div class="r">'+f(L.reduce((a,x)=>a+x.h,0))+' год</div></div>'}).join(''):'<div class="empty">Змін за цей місяць немає</div>')+'</div>'
@@ -448,6 +469,7 @@ if(t.closest('[data-wpg]')){md={t:'wsel',k:wk};rmd();return}
 if(t.closest('[data-vk]')){md={t:'vest',k:wk};rmd(true);return}
 if(t.closest('[data-so]')){const y=window.scrollY;wso=!wso;rw();window.scrollTo(0,y);return}
 if(t.closest('[data-nm]')){md={t:'name',k:wk};rmd(true);return}
+if(t.closest('[data-asg]')){const w=wfind(wk);md={t:'asg',k:wk,s:sideOfKey(wk),tg:w?w.tag:''};rmd();return}
 if(t.closest('[data-lm]')){md={t:'last',k:wk};rmd(true);return}
 const dw=t.closest('[data-dw]');
 if(dw){if(!dw.dataset.s){dw.dataset.s=1;dw.textContent='Точно видалити?';setTimeout(()=>{if(dw.isConnected){delete dw.dataset.s;dw.textContent='Видалити працівника'}},3000);return}

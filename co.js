@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=14')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=15')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -119,7 +119,7 @@ $('#lmon').innerHTML='<button data-lmo="-1">‹</button><b>'+mlabel(mo)+'</b><bu
 let G=groups(wOf(p));const ST=pstats(p,mo);
 if(v.wk)G=G.map(g=>({...g,p:g.p.filter(x=>wkx(p,x.key)===v.wk)})).filter(g=>g.p.length);
 $('#ll').innerHTML=G.length?G.map(g=>'<div class="card">'+(g.h?'<h2>'+esc(g.h)+'<span class="hb">'+g.p.length+'</span></h2>':'')+(g.p.length?g.p.map(x=>{const I=info(p,x,mo,ST);
-return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b'+(wkx(p,x.key)?' style="color:#4da3ff"':'')+'>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+badges(p,x.key)+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🗄 '+esc(I.ky):'')+(I.b.pc?' · 🔖 '+esc(I.b.pc):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join('')+(v.id==='dur'?'<div class="pr" style="margin:-4px 4px 14px">⏱ Години DUR рахуються самі: '+DURH+' год щодня пн–пт, крім вихідних. Познач вихідний у «📅 Вихідні» — ці дні не рахуються.</div>':''):'<div class="card"><div class="empty">'+(v.wk?'На вікендовій зміні '+v.wk+' ще нікого. Познач людину зі зміни '+(v.wk==='WB'?'A':'C')+' (BHP → «Вікендова зміна») або додай нового.':'Список порожній. Додай першу людину.')+'</div></div>';
+return '<div class="pp" data-li="'+x.line+'" style="cursor:pointer"><div><b'+(wkx(p,x.key)?' style="color:#4da3ff"':'')+'>'+esc(x.name)+'</b>'+(x.lider?' <span class="pl2">Lider</span>':'')+badges(p,x.key)+(tagOf(x.x)?' <span class="pl2">📍 '+esc(tagOf(x.x))+'</span>':'')+'<small>'+f(I.s.h)+' год · '+I.s.days.size+' зм · вих. '+I.off.length+(I.s.ab.length?' · <span style="color:var(--rd)">★'+I.s.ab.length+'</span>':'')+(I.vest?' · 🦺 '+esc(I.vest):'')+(I.ky?' · 🗄 '+esc(I.ky):'')+(I.b.pc?' · 🔖 '+esc(I.b.pc):'')+(I.eje!==undefined?' · EJE '+ejeT(I.eje):'')+'</small></div><span class="chv">›</span></div>'}).join(''):'<div class="empty">Порожньо</div>')+'</div>').join('')+(v.id==='dur'?'<div class="pr" style="margin:-4px 4px 14px">⏱ Години DUR рахуються самі: '+DURH+' год щодня пн–пт, крім вихідних. Познач вихідний у «📅 Вихідні» — ці дні не рахуються.</div>':''):'<div class="card"><div class="empty">'+(v.wk?'На вікендовій зміні '+v.wk+' ще нікого. Познач людину зі зміни '+(v.wk==='WB'?'A':'C')+' (BHP → «Вікендова зміна») або додай нового.':'Список порожній. Додай першу людину.')+'</div></div>';
 }
 function detail(p,i){const x=groups(wOf(p)).flatMap(g=>g.p.map(z=>({...z,g:g.h}))).find(z=>z.line===i);if(!x)return;
 const ST=pstats(p,mo),I=info(p,x,mo,ST),s=I.s,box=$('#ntm');box.hidden=false;
@@ -134,10 +134,11 @@ box.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">'
 +sec('Робочі зміни',s.sh.slice().sort((a,b)=>a.d.localeCompare(b.d)).map(z=>'<div class="it"><div>'+DL(z.d)+'<small>'+esc(z.sl||'—')+'</small></div><div class="r">'+f(z.h)+' год</div></div>'),'Змін за цей місяць немає')
 +sec('Не вийшов <span style="color:var(--rd)">★</span>',s.ab.map(z=>'<div class="it"><div>'+DL(z.d)+'<small>'+esc(z.sl||'')+'</small></div><span style="color:var(--rd)">★</span></div>'),'Прогулів немає')
 +'<div class="card"><h2>Вихідні<span class="hb">'+I.off.length+'</span></h2>'+(I.off.length?'<div class="chips">'+I.off.map(d=>'<span class="chip rd">'+DL(d)+'</span>').join('')+'</div>':'<div class="empty">Вихідних за цей місяць немає</div>')+'</div>'
-+(WKP[p.id]?'<button class="btn sec full" data-dwk style="margin-bottom:8px;'+(wkx(p,x.key)?'color:#4da3ff;border-color:#0a84ff':'')+'">'+(wkx(p,x.key)?'🔵 На вікендовій зміні '+WKP[p.id]+' · прибрати':'➕ Додати на вікендову зміну '+WKP[p.id])+'</button>':'')+'<button class="btn sec full" data-dm style="margin-bottom:8px">⇄ Перевести в інше місце</button><button class="btn sec full" data-dd style="color:var(--rd)">Видалити зі списку</button></div>';
++(isPr(p)?(()=>{const ln=wOf(p).split('\n')[i]||'',m=ln.match(NUM),sd=sideOfLine(wOf(p),i),t=m?tagOf(m[2]):'';return '<button class="btn sec full" data-das style="margin-bottom:8px">📍 Приписка: '+(sd?SDN[sd][1]+' '+SDN[sd][0]:'без сторони')+(t?' · '+esc(t):'')+' ✎</button>'})():'')+(WKP[p.id]?'<button class="btn sec full" data-dwk style="margin-bottom:8px;'+(wkx(p,x.key)?'color:#4da3ff;border-color:#0a84ff':'')+'">'+(wkx(p,x.key)?'🔵 На вікендовій зміні '+WKP[p.id]+' · прибрати':'➕ Додати на вікендову зміну '+WKP[p.id])+'</button>':'')+'<button class="btn sec full" data-dm style="margin-bottom:8px">⇄ Перевести в інше місце</button><button class="btn sec full" data-dd style="color:var(--rd)">Видалити зі списку</button></div>';
 box.onclick=async e=>{if(e.target===box||e.target.closest('[data-dx]')){box.hidden=true;return}
 const mb=e.target.closest('[data-dmo]');if(mb){mo=shiftM(mo,+mb.dataset.dmo);rl();detail(p,i);return}
 if(e.target.closest('[data-dm]')){moveSheet(p,i);return}
+if(e.target.closest('[data-das]')){asgSheet(p,i);return}
 if(e.target.closest('[data-de]')){editBhp(p,x,i);return}
 const wb=e.target.closest('[data-dwk]');if(wb){const on=!!wkx(p,x.key),cb=(p.bhp||{})[x.key]||{},bh={wk:on?'':WKP[p.id]};if(/^W[AB]$/.test(cb.zm||''))bh.zm='';busy(wb,true);try{await api({kind:'co_p',place:p.id,p:{key:x.key,bhp:bh}});LW.toast(on?'Прибрано з вікендової зміни':'✓ Додано на вікендову зміну '+WKP[p.id]);await load();detail(P.find(z=>z.id===p.id),i)}catch(err){LW.toast(err.message,4500);busy(wb,false)}return}
 const d=e.target.closest('[data-dd]');if(d){if(!d.dataset.s){d.dataset.s=1;d.textContent='Точно видалити? Тапни ще раз';return}
@@ -172,6 +173,27 @@ const note=k0==='mag'?'🆕 Новий працівник (NEW): '+nm+(gh?' ('+g
 busy(b,true,'Додаю…');try{const j=await api({kind:'co_w',place:p.id,w:renum(addTo(p,w,gi,nm)),base:p.w,note,p:bp});LW.toast('✓ Додано'+sentT(j),3500);box.hidden=true;cur=v.id;await load()}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 $('#lnew').onclick=newSheet;
 $('#ll').onclick=e=>{const r=e.target.closest('[data-li]');if(r)detail(P.find(x=>x.id===vOf(cur).pl),+r.dataset.li)};
+/* Приписка людини зміни: сторона (група списку) і машина (« - приписка BGR2» у рядку) */
+const TGR=/\s*[-–—]\s*(?:приписан|приписк)\S*\s+(\S+)/i,SDN={z:['Зелена','🟩','Зелена сторона 🟩'],w:['Червона','🟥','Червона сторона 🟥']};
+const MCD=['BGR2','BGR3','BGR6','BGR8','BG12','BG13','IG07','IG19','PAL1'];
+const tagOf=raw=>((raw||'').match(TGR)||[])[1]||'';
+function sideOfLine(w,i){let s='';w.split('\n').slice(0,i).forEach(l=>{const t=l.trim();if(t&&!NUM.test(t))s=sideOfH(t)});return s}
+function asgText(w,i,side,tag){tag=(tag||'').trim().replace(/\s+/g,'');let L=w.split('\n');const m=L[i].match(NUM);if(!m)return w;
+const line='0. '+m[2].replace(TGR,'').trim()+(tag?' - приписка '+tag:''),cs=sideOfLine(w,i);
+if(!side||side===cs){L[i]=line;return L.join('\n')}
+L.splice(i,1);const isH=l=>l.trim()&&!NUM.test(l.trim());const hs=L.findIndex(l=>isH(l)&&sideOfH(l)===side);
+if(hs<0){while(L.length&&!L[L.length-1].trim())L.pop();L.push('',SDN[side][2],line)}
+else{let j=hs+1,last=hs;while(j<L.length&&!isH(L[j])){if(NUM.test(L[j].trim()))last=j;j++}L.splice(last+1,0,line)}
+return L.join('\n')}
+function asgSheet(p,i,st){const w=wOf(p),m=w.split('\n')[i].match(NUM);if(!m)return;const nm=pw(m[2]).name;
+st=st||{s:sideOfLine(w,i),t:tagOf(m[2])};const ms=new Set(MCD);groups(w).forEach(g=>g.p.forEach(x=>{const t=tagOf(x.x);if(t)ms.add(t)}));
+const box=$('#ntm');box.hidden=false;
+box.innerHTML='<div class="sh"><h3>📍 Приписка: '+esc(nm)+'</h3><label>Сторона</label><div class="row">'+['z','w'].map(s=>'<button class="btn '+(st.s===s?'':'sec')+'" data-as="'+s+'" style="flex:1">'+SDN[s][1]+' '+SDN[s][0]+'</button>').join('')+'</div><label style="margin-top:12px">Машина / приписка</label><input type="text" id="asi" value="'+esc(st.t)+'" placeholder="напр. BGR2"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+[...ms].sort().map(t=>'<span class="pl2" data-ac="'+esc(t)+'" style="cursor:pointer;font-size:14px;padding:6px 10px">'+esc(t)+'</span>').join('')+'</div><div class="row" style="margin-top:12px"><button class="btn sec" data-ax style="flex:1">Скасувати</button><button class="btn" data-av style="flex:1">Зберегти</button></div></div>';
+box.onclick=async e=>{if(e.target===box||e.target.closest('[data-ax]')){detail(p,i);return}
+const a=e.target.closest('[data-as]');if(a){asgSheet(p,i,{s:a.dataset.as,t:$('#asi').value});return}
+const c=e.target.closest('[data-ac]');if(c){$('#asi').value=c.dataset.ac;return}
+const b=e.target.closest('[data-av]');if(!b)return;const t=$('#asi').value.trim().replace(/\s+/g,'');busy(b,true);
+try{const j=await saveW(p,asgText(w,i,st.s,t),'📍 Приписка: '+nm+' — '+(st.s?SDN[st.s][2]:'')+(t?', '+t:''));LW.toast('✓ Збережено'+sentT(j),3500);box.hidden=true;await load()}catch(err){LW.toast(err.message,4500);busy(b,false)}}}
 function moveSheet(p,i){const x=wOf(p).split('\n')[i].match(NUM);if(!x)return;const nm=pw(x[2]).name,raw=x[2];
 const box=$('#ntm');box.hidden=false;
 box.innerHTML='<div class="sh"><h3>Перевести: '+esc(nm)+'</h3><div class="pr" style="color:var(--mu);margin-bottom:10px">Зараз: '+esc(p.name)+'. Обери, куди перевести:</div>'+P.filter(q=>q.id!==p.id).map(q=>'<button class="opt" data-mt="'+q.id+'" style="text-align:left">'+esc(q.name)+'</button>').join('')+'<button class="btn sec full" data-mx>Скасувати</button></div>';
