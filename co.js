@@ -17,7 +17,7 @@ let P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=17')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=18')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -112,7 +112,7 @@ const wkGrp=p=>{const w=wOf(p),c=wkG.get(p.id);if(c&&c.w===w)return c.m;const m=
 const wkx=(p,k)=>{const b=(p.bhp||{})[k]||{};return b.wk||(/^W[AB]$/.test(b.zm||'')?b.zm:'')||wkGrp(p)[k]||''};
 const isNewx=(p,k)=>{const n=((p.bhp||{})[k]||{}).nw;return !!n&&(Date.now()-new Date(n+'T00:00').getTime())/864e5<3};
 const kindOf=p=>p.id==='dur'?'dur':isPr(p)?'pr':'mag';
-const badges=(p,k)=>(isNewx(p,k)?' <span class="pl2" style="background:#34c759;color:#fff">NEW</span>':'')+(wkx(p,k)?' <span class="pl2" style="color:#fff;background:#0a84ff">'+wkx(p,k)+'</span>':'');
+const badges=(p,k)=>(isNewx(p,k)?' <span class="pl2" style="background:#34c759;color:#fff">NEW</span>':'')+(wkx(p,k)?' <span class="pl2" style="color:#fff;background:#ff9500;font-weight:800">'+wkx(p,k)+'</span>':'');
 function rl(){const v=vOf(cur),p=P.find(x=>x.id===v.pl);if(!p)return;cur=v.id;
 $('#lp').innerHTML=VIEWS.map(x=>'<button data-lp="'+x[0]+'"'+(x[0]===cur?' class="on"':'')+'>'+esc(x[1])+'</button>').join('');
 $('#lmon').innerHTML='<button data-lmo="-1">‹</button><b>'+mlabel(mo)+'</b><button data-lmo="1">›</button>';
