@@ -33,9 +33,11 @@ window.scrollTo(0,0);
 
 /* Сторони, зміни і ротація */
 const SIDE={z:{n:'Зелена сторона',k:'Зелена',e:'🟩',s:'Z'},w:{n:'Червона сторона',k:'Червона',e:'🟥',s:'W'}};
-const SHN={m:'Ранкова',d:'Полуднева',n:'Нічна',e:'До 12 год',p:'12 год до нічної',wd:'Вікенд · день',wn:'Вікенд · ніч'};
-const WKT=['wd','wn'],isWkT=t=>WKT.includes(t);
-const TM={z:{m:['05:30','13:30'],d:['13:30','21:30'],n:['21:30','05:30'],e:['13:30','17:30'],p:['17:30','21:30'],wd:['06:00','18:00'],wn:['18:00','06:00']},w:{m:['06:00','14:00'],d:['14:00','22:00'],n:['22:00','06:00'],e:['14:00','18:00'],p:['18:00','22:00'],wd:['06:00','18:00'],wn:['18:00','06:00']}};
+const SHN={m:'Ранкова',d:'Полуднева',n:'Нічна',e:'До 12 год',p:'12 год до нічної',wd:'Субота · ранок',wn:'Субота · ніч',ud:'Неділя · ранок',un:'Неділя · ніч'};
+/* Вікенд: wd/wn — субота ранок/ніч, ud/un — неділя ранок/ніч */
+const WKT=['wd','wn','ud','un'],isWkT=t=>WKT.includes(t),wkDay=t=>t==='wd'||t==='wn'?'s':t==='ud'||t==='un'?'u':'';
+const wkSat=D=>{const d=dd(D),g=d.getDay();d.setDate(d.getDate()+(g===0?-1:6-g));return iso(d)},wkDate=(D,t)=>wkDay(t)==='u'?wdAdd(wkSat(D),1):wkDay(t)==='s'?wkSat(D):D;
+const TM={z:{m:['05:30','13:30'],d:['13:30','21:30'],n:['21:30','05:30'],e:['13:30','17:30'],p:['17:30','21:30'],wd:['06:00','18:00'],wn:['18:00','06:00'],ud:['06:00','18:00'],un:['18:00','06:00']},w:{m:['06:00','14:00'],d:['14:00','22:00'],n:['22:00','06:00'],e:['14:00','18:00'],p:['18:00','22:00'],wd:['06:00','18:00'],wn:['18:00','06:00'],ud:['06:00','18:00'],un:['18:00','06:00']}};
 /* 12-годинна зміна: e — ранкова лишається до 17:30/18:00, p — нічна виходить раніше з 17:30/18:00 */
 const CHAIN={m:'e',e:'m',p:'n',n:'p'};
 /* Коло по тижнях: ранкова → нічна → полуднева → ранкова. Тиждень з пн 16.11.2026 = ранкова */
@@ -527,7 +529,7 @@ return out.sort((a,b)=>hv(b.key)-hv(a.key));
 /* Люди, яких уже вибрано на іншу сторону / іншу зміну цього дня */
 function gtaken(){
 const t=new Set();if(!gd)return t;
-S.gen.sh.forEach((h,i)=>{if(i!==gd.ei&&CHAIN[h.t]!==gd.t)h.keys.forEach(k=>t.add(k))});
+S.gen.sh.forEach((h,i)=>{if(i!==gd.ei&&CHAIN[h.t]!==gd.t&&wkDay(h.t)===wkDay(gd.t))h.keys.forEach(k=>t.add(k))});
 const dr=S.gen.dr||{};
 Object.keys(dr).forEach(s=>{if(s!==gd.side)(dr[s].pin||[]).forEach(k=>t.add(k))});
 return t;
@@ -579,8 +581,8 @@ const hs=gr[t].slice().sort((a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)),mt={};
 hs.forEach(h=>{mt[h.side]={t:h.t,s:h.s,e:h.e}});
 const tx=hs.map(h=>(isWkT(h.t)?'🔵 Вікенд '+SIDE[h.side].e:SIDE[h.side].n+' '+SIDE[h.side].e)+'\n'+nl(h,false).join('\n')).join('\n\n');
 let n=nid[t]&&S.n.find(x=>x.id===nid[t]);
-if(n){n.t=tx;n.mt=mt;n.d=D}
-else{let id=Date.now();while(S.n.some(x=>x.id===id))id++;n={id,t:tx,c:{},a:{},d:D,mt};S.n.push(n);nid[t]=id}
+if(n){n.t=tx;n.mt=mt;n.d=wkDate(D,t)}
+else{let id=Date.now();while(S.n.some(x=>x.id===id))id++;n={id,t:tx,c:{},a:{},d:wkDate(D,t),mt};S.n.push(n);nid[t]=id}
 });
 save();
 }
@@ -603,8 +605,8 @@ const dOf=(M,k,x)=>{const a=k&&M.get(cano(k));if(a!==undefined)return a;const b=
 function dsplit(h){const M=duty(ms(h.s),h.t),st=[],nw=[],tr={};h.names.forEach((x,j)=>{const k=h.keys[j],sd=dOf(M,k,x);
 if(sd===undefined)nw.push(x);else if(sd&&sd!==h.side){(tr[sd]=tr[sd]||{n:[],k:[]}).n.push(x);if(k)tr[sd].k.push(k)}else st.push(x)});return{st,nw,tr}}
 const mornK=()=>{const a=duty(ms(TM.z.e[0]),'e'),b=duty(ms(TM.w.e[0]),'e');return new Set([...a.keys(),...b.keys()])};
-const noMo=(p,t)=>!!p.mo&&t!=='m'&&t!=='wd'&&!(t==='e'&&mornK().has(p.key));
-const ubusy=(U,k,t)=>U.some(u=>u[0]===k&&CHAIN[u[1]]!==t);
+const noMo=(p,t)=>!!p.mo&&t!=='m'&&t!=='wd'&&t!=='ud'&&!(t==='e'&&mornK().has(p.key));
+const ubusy=(U,k,t)=>U.some(u=>u[0]===k&&CHAIN[u[1]]!==t&&wkDay(u[1])===wkDay(t));
 function gpl(){
 const D=S.gen.d,L=S.gen.sh.slice(),U=[];L.forEach(h=>h.keys.forEach(k=>U.push([k,h.t])));
 const dr=Object.assign({},S.gen.dr||{});
@@ -640,7 +642,7 @@ const numL=a=>a.map((x,j)=>(j+1)+'. '+x);
 const plV=(a,one,many)=>a.length>1?many:one;
 const DOWN=['Неділя','Понеділок','Вівторок','Середа','Четвер','Пʼятниця','Субота'];
 /* Вікенд — як пишуть лідери: «Субота 06:00-18:00 … Видача айді до 05:35‼️» */
-function wkMsg(L,t){const hs=L.filter(h=>h.t===t&&h.names.length);if(!hs.length)return '';const D=S.gen.d,dn=DOWN[dd(D).getDay()];
+function wkMsg(L,t){const hs=L.filter(h=>h.t===t&&h.names.length);if(!hs.length)return '';const dn=wkDay(t)==='u'?'Неділя':'Субота';
 return hs.map(h=>dn+' '+h.s+'-'+h.e+'\n\n'+numL(h.names).join('\n')+'\n\nВидача айді до '+hmf((ms(h.s)-25+1440)%1440).padStart(5,'0')+'‼️').join('\n\n')}
 function gmsg(L,t){t=t||gtype();if(isWkT(t))return wkMsg(L,t);
 if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
@@ -720,7 +722,7 @@ tpE=b.dataset.te;rtpl();const t=$('#tl .tpa');if(t&&tpE){t.focus();t.setSelectio
 if(b.dataset.td){const c=ctOf(b.dataset.td);if(c&&(c.t.trim()||c.x.trim())&&!confirm('Видалити текст «'+(c.t||'без заголовка')+'»?'))return;S.ctpl=S.ctpl.filter(y=>y.k!==b.dataset.td);save();tpE='';rtpl();return}
 if(b.dataset.tr){delete S.tpl[b.dataset.tr];save();rtpl()}};
 /* Блоки повідомлень: Ранок / Полуднівка / Нічна / До 12 / 12 до нічної / Вікенд — кожен зі своїм текстом */
-const MTO=['m','d','n','e','p','wd','wn'],MTL={m:'Ранок',d:'Полуднівка',n:'Нічна',e:'До 12',p:'12 до нічної',wd:'Вікенд день',wn:'Вікенд ніч'};
+const MTO=['m','d','n','e','p','wd','wn','ud','un'],MTL={m:'Ранок',d:'Полуднівка',n:'Нічна',e:'До 12',p:'12 до нічної',wd:'Сб ранок',wn:'Сб ніч',ud:'Нд ранок',un:'Нд ніч'};
 let gmtSel='';
 function gmts(){const T=new Set(gpl().filter(h=>h.names.length).map(h=>h.t));if(gd)T.add(gd.t);return MTO.filter(t=>T.has(t))}
 function gmtCur(){const a=gmts();return a.includes(gmtSel)?gmtSel:gd&&a.includes(gd.t)?gd.t:a[0]||'m'}
@@ -741,7 +743,7 @@ const leg='<div class="pr"><span style="color:var(--ac)">●</span> Оранже
 const cards=L.map((h,i)=>'<div class="card"><h2>'+(isWkT(h.t)?'🔵 ':SIDE[h.side].e+' '+SIDE[h.side].s+' · ')+esc(SHN[h.t])+' '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+(((S.gen.ord||{})[h.side])?' з '+S.gen.ord[h.side]:'')+'</span></h2>'+(()=>{let iw=false;return nl(h).filter(Boolean).map(x=>{const hd=!/^\d+\. /.test(x);if(hd)iw=true;return '<div class="it" style="padding:7px 0"><div'+(hd?' class="wkt"':iw?' class="wkn"':'')+'>'+esc(x)+'</div></div>'}).join('')})()+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+(h.mop&&h.mop.length?'<div class="empty rd">Тільки ранкові, не додано: '+h.mop.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">📤 Опублікувати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
 b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Зміна · '+fd(D)+'</b><button data-gx>×</button></div>'+cards
 +'<h3>'+(ed?'Редагувати зміну':L.length?'Ще одна зміна':'Нова зміна')+'</h3>'
-+(wkm?'<div class="sg">'+WKT.map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+(t==='wd'?'☀️ День 06–18':'🌙 Ніч 18–06')+'</button>').join('')+'</div><div class="pr">🔵 Вікенд · '+DOWN[dd(D).getDay()]+' '+fd(D)+'. Сторона не потрібна — один список.</div>'
++(wkm?'<div class="sg">'+WKT.map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+(wkDay(t)==='s'?'Сб':'Нд')+' '+(t[1]==='d'?'☀️ ранок':'🌙 ніч')+'</button>').join('')+'</div><div class="pr">🔵 Вікенд '+fd(wkSat(D))+'–'+fd(wdAdd(wkSat(D),1))+' · '+esc(SHN[gd.t])+' '+gd.s+'–'+gd.e+'. Сторона не потрібна — один список.</div>'
 :'<div class="sg">'+['z','w'].map(s=>'<button data-gs="'+s+'"'+(gd.side===s?' class="on"':'')+'>'+SIDE[s].e+' '+SIDE[s].s+' · '+SIDE[s].k+'</button>').join('')+'</div>'
 +'<div class="sg">'+[...new Set([ROT.includes(gd.t)?gd.t:bt,'e','p'])].map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+(ROT.includes(t)?SHN[t]+' · '+tl(TM[gd.side][t][0])+'–'+tl(TM[gd.side][t][1]):SHN[t])+'</button>').join('')+'</div>')
 +'<div class="row"><div style="flex:1"><label>Початок</label><input type="time" id="gs" value="'+gd.s+'"></div><div style="flex:1"><label>Кінець</label><input type="time" id="ge" value="'+gd.e+'"></div></div>'
