@@ -339,15 +339,13 @@ const hKT=k=>{const t=k.split('|')[1]||'';return t==='tr'?'Перехід':hTN[t
 /* Документи: з BHP (каска, EJE, навчання) + свої від координатора */
 const hPD=v=>{const m=String(v||'').match(/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/);return m?m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]):(/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'')};
 const DOCT=['Badania lekarskie','Karta pobytu','Wiza','Paszport','Umowa','Szkolenie BHP','Kask','Książeczka sanepid','PESEL','Zaświadczenie o niekaralności'];
-function hDocs(key){const L=[];P.forEach(p=>{const b=(p.bhp||{})[key];const e=(p.eje||{})[key];if(b&&b.k){const d=hPD(b.k);L.push({t:'⛑ Kask',d,src:pname(p.id),auto:1})}
-if(e===0)L.push({t:'EJE (szkolenie)',st:'немає',src:pname(p.id),auto:1});else if(e===1&&!L.some(x=>x.t==='EJE (szkolenie)'))L.push({t:'EJE (szkolenie)',st:'є',src:pname(p.id),auto:1});
-if(b&&b.dm&&!L.some(x=>x.t==='Szkolenie na magazynie'))L.push({t:'Szkolenie na magazynie',st:'є',note:'від '+b.dm,auto:1});
-if(b&&b.dw&&!L.some(x=>x.t==='Szkolenie wózki'))L.push({t:'Szkolenie wózki',st:'є',note:'від '+b.dw,auto:1})});
-(CX.docs[key]||[]).forEach(x=>L.push({...x}));return L}
-function hDocSt(x){if(x.st==='немає')return{c:'rd',t:'немає'};if(x.st==='подано')return{c:'yl',t:'подано, чекаємо'};
+function hDocs(key){const L=[];P.forEach(p=>{const b=(p.bhp||{})[key],e=(p.eje||{})[key];if(b&&b.k&&!L.some(x=>x.t==='⛑ Kask'))L.push({t:'⛑ Kask',d:hPD(b.k),src:pname(p.id)});
+if(e===0&&!L.some(x=>x.eje))L.push({t:'⚡ EJE (szkolenie)',st:'немає',eje:1,src:pname(p.id)});else if(e===1&&!L.some(x=>x.eje))L.push({t:'⚡ EJE (szkolenie)',st:'є',eje:1,src:pname(p.id)})});
+return L.filter((x,i)=>!x.eje||L.findIndex(y=>y.eje)===i)}
+function hDocSt(x){if(x.st==='немає')return{c:'yl',t:'немає навчання'};
 if(x.d){const n=hDays(x.d);if(n<0)return{c:'rd',t:'прострочено '+fd(x.d)+'.'+x.d.slice(0,4)};if(n<=14)return{c:'yl',t:'до '+fd(x.d)+' · ще '+n+' дн.'};return{c:'ok',t:'до '+fd(x.d)+'.'+x.d.slice(0,4)}}
 return x.st==='є'?{c:'ok',t:'є'}:{c:'mu',t:'—'}}
-function hDocProb(){const M=hPeople(),out=[];M.forEach(o=>{const bad=hDocs(o.key).filter(x=>{const s=hDocSt(x);return s.c==='rd'||s.c==='yl'});if(bad.length)out.push({...o,bad})});return out}
+function hDocProb(){const M=hPeople(),out=[];M.forEach(o=>{const bad=hDocs(o.key).filter(x=>{const s=hDocSt(x);return s.c==='rd'||s.c==='yl'});if(bad.length)out.push({...o,bad,red:bad.some(x=>hDocSt(x).c==='rd')})});return out.sort((a,b)=>(b.red-a.red)||a.name.localeCompare(b.name))}
 /* Місяць: години всіх людей */
 function hMonth(m){return hC('m'+m,()=>{const T={};P.forEach(p=>{if(!HPL.some(x=>x[0]===p.id))return;const S=pstats(p,m);Object.entries(S).forEach(([k,o])=>{const t=T[k]||(T[k]={h:0,s:0});t.h+=o.h;t.s+=o.days.size})});return T})}
 /* ── головний екран ── */
@@ -371,18 +369,18 @@ const hStL=r=>r.st==='ab'?'<span class="rd">★ не вийшов</span>':r.st==
 const hBd=k=>{const o=hPeople().get(k)||{};return(o.sd?' <i class="hb2 '+o.sd+'">'+(o.sd==='z'?'Z':'W')+'</i>':'')+(o.wk?' <i class="hb2 wk">'+o.wk+'</i>':'')+(o.lid?' <i class="hb2 l">Lider</i>':'')};
 const hTm=r=>r.s?r.s+'–'+r.e:'';
 const hPR=(r,sub)=>hR('person|'+r.k,esc(r.name)+hBd(r.k),sub!=null?sub:(hTN[r.t]||'')+' '+hTm(r)+' · '+hStL(r));
-const hKV=L=>'<div class="hkv">'+L.map(([v,l,c])=>'<div><b class="'+(c||'')+'">'+v+'</b><small>'+l+'</small></div>').join('')+'</div>';
+const hKV=L=>'<div class="hkv">'+L.map(([v,l,c,g])=>(g?'<button data-hg="'+g+'">':'<div>')+'<b class="'+(c||'')+'">'+v+'</b><small>'+l+(g?' ›':'')+'</small>'+(g?'</button>':'</div>')).join('')+'</div>';
 const hSec=t=>'<div class="hh2">'+t+'</div>';
 function hNm(k){const o=hPeople().get(k);return o?o.name:k}
 const HV={
 tot(){const R=hDay(hD).filter(r=>r.st!=='ab');return['На роботі · '+R.length,hSec('По місцях')+HPL.map(([id])=>{const L=R.filter(r=>r.pl===id);return L.length?hR('place|'+id,esc(pname(id)),['m','d','n'].filter(c=>L.some(r=>r.col===c)).map(c=>hCL[c]+' '+L.filter(r=>r.col===c).length).join(' · '),L.length):''}).join('')+hSec('По змінах — усі місця')+['m','d','n'].map(c=>{const n=R.filter(r=>r.col===c).length;return n?hR('allc|'+c,hCL[c],'',n):''}).join('')]},
 allc(c){const R=hDay(hD).filter(r=>r.col===c);return[hCL[c]+' · усі місця',HPL.map(([id])=>{const L=R.filter(r=>r.pl===id);return L.length?hR('col|'+id+'|'+c,esc(pname(id)),[...new Set(L.map(r=>(hSD[r.sd]||'')+' '+hTm(r)))].join(' · '),L.filter(r=>r.st!=='ab').length):''}).join('')]},
 place(id){const R=hDay(hD).filter(r=>r.pl===id),home=hHome(hD).filter(o=>o.pl===id),ps=hPosts(id,hD);
-return[pname(id)+' · '+fd(hD),hKV([[R.filter(r=>r.st!=='ab').length,'на роботі'],[R.filter(r=>r.st==='in').length,'впущено','ok'],[R.filter(r=>r.st==='ab').length,'не вийшли','rd'],[home.length,'вдома']])
+return[pname(id)+' · '+fd(hD),hKV([[R.filter(r=>r.st!=='ab').length,'на роботі','','pl|'+id+'||on'],[R.filter(r=>r.st==='in').length,'впущено','ok','pl|'+id+'||in'],[R.filter(r=>r.st==='ab').length,'не вийшли','rd','pl|'+id+'||ab'],[home.length,'вдома','','homep|'+id]])
 +['m','d','n'].map(c=>{const L=R.filter(r=>r.col===c);return L.length?hR('col|'+id+'|'+c,hCL[c],[...new Set(L.map(r=>(hTN[r.t]||'')+' '+(hSD[r.sd]||'')+' '+hTm(r)))].join(' · '),L.filter(r=>r.st!=='ab').length):''}).join('')
 +(home.length?hR('homep|'+id,'🏠 Вдома','вихідні, відоволовані, вільні',home.length):'')+(id==='dur'?'':hR('pub|'+id,'📤 Опубліковані списки',ps.length?ps.length+' за день · останній о '+hTime(ps[0].updated_at):'ще нічого')) ]},
 col(id,c){const L=hDay(hD).filter(r=>r.pl===id&&r.col===c),grp={};L.forEach(r=>{const g=r.t+'|'+r.sd;(grp[g]=grp[g]||[]).push(r)});
-return[hShort(id)+' · '+hCL[c],hKV([[L.filter(r=>r.st!=='ab').length+' / '+L.length,'вийшли / у списку'],[L.filter(r=>r.st==='in').length,'впущено','ok'],[L.filter(r=>r.st==='ab').length,'не вийшли','rd'],[L.filter(r=>r.t==='e'||r.t==='p').length,'на 12 год','yl']])
+return[hShort(id)+' · '+hCL[c],hKV([[L.filter(r=>r.st!=='ab').length+' / '+L.length,'вийшли / у списку','','pl|'+id+'|'+c+'|on'],[L.filter(r=>r.st==='in').length,'впущено','ok','pl|'+id+'|'+c+'|in'],[L.filter(r=>r.st==='ab').length,'не вийшли','rd','pl|'+id+'|'+c+'|ab'],[L.filter(r=>r.t==='e'||r.t==='p').length,'на 12 год','yl','pl|'+id+'|'+c+'|e12']])
 +Object.entries(grp).map(([g,A])=>hSec((hSD[A[0].sd]||'')+' '+(hTN[A[0].t]||'')+' '+hTm(A[0])+' · '+A.length)+A.map(r=>hPR(r,'до '+(r.e||'—')+' · '+hStL(r)+' · '+f((hMonth(hD.slice(0,7))[r.k]||{h:0}).h)+' год/міс')).join('')).join('')]},
 pub(id){const ps=hPosts(id,hD);return[pname(id)+' · списки',ps.length?ps.map(x=>hSec('📤 '+hKT(x.key)+' · на '+fd(x.key.slice(0,10))+' · надіслано '+hTime(x.updated_at)+(x.tg_msg?' · Telegram':''))+'<div class="hmsg">'+esc(x.text)+'</div>').join(''):'<div class="hmsg">⏳ За цей день лідер ще нічого не опублікував.</div>']},
 pubs(){return['Опубліковані списки · '+fd(hD),HCH.map(id=>{const ps=hPostFor(id,hD);return hR('pub|'+id,(ps?'✅ ':'⏳ ')+esc(pname(id)),ps?hKT(ps.key)+' · '+hTime(ps.updated_at):'ще не надіслано')}).join('')]},
@@ -398,9 +396,11 @@ leave(){const L=hLeave();return['Остання зміна скоро',L.map(o=>
 cf(){const sat=hSat(hD),L=hCF(hDay(sat),hDay(dAdd(sat,1)));return['Сб ніч → Нд ранок',L.map(r=>hR('person|'+r.k,esc(r.name)+hBd(r.k),'<span class="rd">Субота вночі, потім неділя зранку — так не можна</span>')).join('')||'<div class="empty">Конфліктів немає 👍</div>']},
 wk(d,c){const L=hDay(d).filter(r=>c==='m'?r.col!=='n':r.col==='n'),cf=new Set(hCF(hDay(hSat(d)),hDay(dAdd(hSat(d),1))).map(r=>r.k));
 return[(hDow(d)===6?'Субота':'Неділя')+' '+fd(d)+' · '+(c==='m'?'☀️ ранок':'🌙 ніч'),L.length?HPL.map(([id])=>{const A=L.filter(r=>r.pl===id);return A.length?hSec(esc(pname(id))+' · '+A.length)+A.map(r=>hPR(r,(cf.has(r.k)?'<span class="rd">⚠ Сб ніч і Нд ранок</span> · ':'')+hTm(r)+' · '+hStL(r))).join(''):''}).join(''):'<div class="empty">Ще немає списків на цей вікенд</div>']},
-docs(){const L=hDocProb();return['Документи · '+L.length+' потребують уваги',(L.map(o=>hR('pdoc|'+o.key,esc(o.name)+hBd(o.key),o.bad.map(x=>{const s=hDocSt(x);return '<span class="'+s.c+'">'+esc(x.t)+': '+s.t+'</span>'}).join(' · '))).join('')||'<div class="empty">Усе гаразд 👍</div>')+(Object.keys(CX.docs).length?hSec('Документи, додані координатором')+Object.keys(CX.docs).map(k=>hR('pdoc|'+k,esc(hNm(k)),(CX.docs[k]||[]).map(x=>esc(x.t)).join(', '))).join(''):'')+'<p class="hint">Щоб додати документ людині — знайди її в пошуку на головній → Документи → ✏️.</p>']},
-pdoc(k){const L=hDocs(k);return['Документи · '+hNm(k),(L.length?L.map((x,i)=>{const s=hDocSt(x);return '<div class="hrw"><span class="t">'+esc(x.t)+(x.auto?' <i class="hb2 l">BHP</i>':'')+'<small><span class="'+s.c+'">'+s.t+'</span>'+(x.note?' · '+esc(x.note):'')+(x.src?' · '+esc(x.src):'')+'</small></span></div>'}).join(''):'<div class="empty">Документів ще немає</div>')+'<button class="btn full" data-hg="dedit|'+esc(k)+'" style="margin-top:10px">✏️ Додати або змінити документи</button><p class="hint">BHP — дані з таблиці BHP лідера (каска, EJE, навчання). Свої документи координатора можна додавати будь-які.</p>']},
-dedit(k){const L=(CX.docs[k]||[]).map(x=>({...x}));hDE={k,L:L.length?L:[{t:'',d:'',st:'',note:''}]};return['✏️ Документи · '+hNm(k),hDEform()]},
+docs(){const L=hDocProb();return['Документи · '+L.length,(L.map(o=>hR('pdoc|'+o.key,(o.red?'🔴 ':'🟡 ')+esc(o.name)+hBd(o.key),o.bad.map(x=>{const s=hDocSt(x);return '<span class="'+s.c+'">'+esc(x.t)+': '+s.t+'</span>'}).join(' · '))).join('')||'<div class="empty">Усе гаразд 👍</div>')+'<p class="hint">🔴 Прострочена каска — критично. 🟡 Каска спливає за 14 днів або немає навчання EJE. Дані з таблиці BHP лідера.</p>']},
+pdoc(k){const L=hDocs(k);return['Документи · '+hNm(k),(L.length?L.map(x=>{const s=hDocSt(x);return '<div class="hrw"><span class="t">'+esc(x.t)+'<small><span class="'+s.c+'">'+s.t+'</span>'+(x.src?' · '+esc(x.src):'')+'</small></span></div>'}).join(''):'<div class="empty">У таблиці BHP немає даних про каску чи EJE</div>')+'<p class="hint">Дані з таблиці BHP лідера. Змінити — у вкладці «Люди» → людина → BHP.</p>']},
+pl(id,c,k){const N={on:'На роботі',in:'Впущено',ab:'Не вийшли',e12:'На 12 год'},F={on:r=>r.st!=='ab',in:r=>r.st==='in',ab:r=>r.st==='ab',e12:r=>r.t==='e'||r.t==='p'};
+const L=hDay(hD).filter(r=>r.pl===id&&(!c||r.col===c)&&F[k](r)),T=hMonth(hD.slice(0,7));
+return[N[k]+' · '+hShort(id)+(c?' · '+hCL[c]:'')+' · '+L.length,L.length?['m','d','n'].map(cc=>{const A=L.filter(r=>r.col===cc);return A.length?hSec(hCL[cc]+' · '+A.length)+A.map(r=>hPR(r,(hSD[r.sd]||'')+' '+(hTN[r.t]||'')+' '+hTm(r)+' · '+hStL(r)+' · '+f((T[r.k]||{h:0}).h)+' год/міс')).join(''):''}).join(''):'<div class="empty">Нікого</div>']},
 person(k){const o=hPeople().get(k)||{key:k,name:k,pl:[]},R=hDay(hD).filter(r=>r.k===k),H=hHome(hD).find(x=>x.k===k),T=hMonth(hD.slice(0,7))[k]||{h:0,s:0},D=hDocs(k),bad=D.filter(x=>['rd','yl'].includes(hDocSt(x).c));
 const mon=dAdd(hD,-((hDow(hD)+6)%7)),wk=[0,1,2,3,4,5,6].map(i=>dAdd(mon,i));
 const offs=new Set();P.forEach(p=>{if(!o.pl.includes(p.id))return;groups(wOf(p)).forEach(g=>g.p.forEach(x=>{if(x.key===k)poffs(p,x,hD.slice(0,7)).forEach(d=>offs.add(d))}))});
