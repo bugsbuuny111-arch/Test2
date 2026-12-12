@@ -792,8 +792,10 @@ if(a('trc')){const T=trSt(),tx=trMsg(T);if(!tx){b.textContent='Спочатку 
 if(a('gq')){const tx=tplT(b.dataset.gq);cpBtn(b,tx,b.textContent);if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.gq);return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0){gd.pin.push(k);const q=paOf(k),pp=q&&gall(D,gd.side).find(p=>p.key===q);if(pp&&!gd.pin.includes(q)&&!tk.has(q)&&!pp.off&&!noMo(pp,gd.t)){gd.pin.push(q);LW.toast('👥 Разом з парою: '+pp.name)}}else gd.pin.splice(i,1)}
 else if(a('gs')){
-if(gd.ei!==undefined){gd.side=b.dataset.gs;gd.t=shOf(D,gd.side);const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];gd.pin=[]}
-else{gsaveDraft();S.gen.ds=b.dataset.gs;gd=gdraft(b.dataset.gs)}}
+/* Тип зміни (напр. «До 12 год») зберігається при перемиканні 🟩/🟥 */
+const t0=gd.t,sd=b.dataset.gs;
+if(gd.ei!==undefined){gd.side=sd;const T=TM[sd][t0];gd.s=T[0];gd.e=T[1];gd.pin=[]}
+else{gsaveDraft();S.gen.ds=sd;let g=gdraft(sd);if(g.t!==t0){const T=TM[sd][t0];g={side:sd,t:t0,s:T[0],e:T[1],pin:gpre(sd,t0),man:''}}gd=g}}
 else if(a('gt')){gd.t=b.dataset.gt;const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];if(gd.ei===undefined){const pre=gpre(gd.side,gd.t);if(pre.length)gd.pin=pre}}
 else if(a('gall')){gd.pin=[...new Set(gpeople(D).filter(p=>p.side===gd.side&&!p.off&&!noMo(p,gd.t)&&!tk.has(p.key)).map(p=>p.key))]}
 else if(a('gnone')){gd.pin=[]}
