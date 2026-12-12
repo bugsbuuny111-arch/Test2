@@ -33,14 +33,15 @@ $('#off').onchange=e=>{$('#hr').disabled=e.target.checked};
 $('#add').onclick=()=>{
 const d=$('#dt').value,off=$('#off').checked,h=parseFloat($('#hr').value);
 if(!d||(!off&&!(h>0)))return;
-S.e.push({id:Date.now(),d,h:off?0:h,off});save();open[d.slice(0,7)]=1;
+S.e.push({id:Date.now(),d,h:off?0:h,off,me:S.me||''});save();open[d.slice(0,7)]=1;
 $('#hr').value='12';$('#off').checked=false;$('#hr').disabled=false;rh();
 };
 $('#qb').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b.dataset.q;$('#off').checked=q==='off';$('#hr').disabled=false;if(q!=='off')$('#hr').value=q;$('#add').click();const t=b.textContent;b.textContent='✓';setTimeout(()=>{b.textContent=t},900)};
+const mine=e=>!S.me||(e.me||'')===S.me;
 function rh(){
 const ms=[...new Set([cm,...S.e.map(e=>e.d.slice(0,7)),...(S.me?S.n.map(n=>nd(n).slice(0,7)):[])])].sort().reverse();
 $('#ml').innerHTML=ms.map(m=>{
-const man=S.e.filter(e=>e.d.slice(0,7)===m),mds=new Set(man.map(e=>e.d)),AE=autoE(m),AM={};AE.forEach(a=>AM[a.d]=a);const L=man.concat(AE.filter(a=>!mds.has(a.d))).sort((a,b)=>b.d.localeCompare(a.d)||(typeof a.id==='number'&&typeof b.id==='number'?b.id-a.id:0));
+const oth=S.me?S.e.filter(e=>e.d.slice(0,7)===m&&!mine(e)):[],man=S.e.filter(e=>e.d.slice(0,7)===m&&mine(e)),mds=new Set(man.map(e=>e.d)),AE=autoE(m),AM={};AE.forEach(a=>AM[a.d]=a);const L=man.concat(AE.filter(a=>!mds.has(a.d))).sort((a,b)=>b.d.localeCompare(a.d)||(typeof a.id==='number'&&typeof b.id==='number'?b.id-a.id:0));
 /* ручні записи, які розходяться з впущанням (ручний запис має пріоритет) */
 const MH={};man.forEach(e=>{MH[e.d]=MH[e.d]||{h:0,off:true};MH[e.d].h+=e.h;if(!e.off)MH[e.d].off=false});
 const CF=Object.keys(MH).filter(d=>AM[d]&&(AM[d].off!==MH[d].off||Math.abs(AM[d].h-MH[d].h)>.01)),cfM=CF.reduce((x,d)=>x+MH[d].h,0),cfA=CF.reduce((x,d)=>x+AM[d].h,0);
@@ -49,6 +50,7 @@ const dw=new Set(L.filter(e=>!e.off).map(e=>e.d)).size,dof=new Set(L.filter(e=>e
 let b='';
 if(o){
 b='<div class="grid"><div><b>'+f(hrs)+'</b>годин</div><div><b>'+dw+'</b>робочих днів</div><div><b>'+dof+'</b>вихідних</div></div>'
++(oth.length?'<div class="empty rd" style="text-align:left;margin-top:10px">⚠ '+oth.length+' ручн. '+(oth.length===1?'запис':'записів')+' ('+f(oth.reduce((x,e)=>x+e.h,0))+' год) '+(oth.some(e=>e.me)?'іншої людини або ':'')+'без прив’язки до людини — <b>не враховані</b> в «Мої години» для '+esc((wfind(S.me)||{name:S.me}).name)+'.<div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1" data-ubd="'+m+'">Це мої — врахувати</button><button class="btn sec" style="flex:1;color:var(--rd)" data-udl="'+m+'">Видалити</button></div></div>':'')
 +(CF.length?'<div class="empty rd" style="text-align:left;margin-top:10px">⚠ '+CF.length+' '+(CF.length===1?'день вписано':'дн. вписано')+' вручну інакше, ніж у впущанні'+(S.me&&wfind(S.me)?' ('+esc(wfind(S.me).name)+')':'')+':<br>вручну <b>'+f(cfM)+' год</b>, у впущанні <b>'+f(cfA)+' год</b>. Ручний запис має пріоритет.<button class="btn sec full" data-uam="'+m+'" style="margin-top:8px">Взяти ці дні з впущання</button></div>':'')
 +(L.length?L.map(e=>{
 const dt=new Date(e.d+'T00:00').toLocaleDateString('uk-UA',{weekday:'short',day:'numeric',month:'short'});
@@ -60,8 +62,9 @@ return '<div class="card"><div class="mt" data-m="'+m+'"><span class="mi">'+CALI
 }).join('');
 }
 $('#ml').onclick=e=>{
-const ua=e.target.dataset.ua;if(ua){S.e=S.e.filter(x=>x.d!==ua);save();rh();return}
-const um=e.target.dataset.uam;if(um){const A=new Set(autoE(um).map(a=>a.d));S.e=S.e.filter(x=>!(x.d.slice(0,7)===um&&A.has(x.d)));save();rh();LW.toast&&LW.toast('✓ Години взято з впущання');return}
+const ub=e.target.dataset.ubd,ul=e.target.dataset.udl;if(ub||ul){const m=ub||ul;if(ub)S.e.forEach(x=>{if(x.d.slice(0,7)===m&&!mine(x))x.me=S.me});else S.e=S.e.filter(x=>!(x.d.slice(0,7)===m&&!mine(x)));save();rh();return}
+const ua=e.target.dataset.ua;if(ua){S.e=S.e.filter(x=>!(x.d===ua&&mine(x)));save();rh();return}
+const um=e.target.dataset.uam;if(um){const A=new Set(autoE(um).map(a=>a.d));S.e=S.e.filter(x=>!(x.d.slice(0,7)===um&&A.has(x.d)&&mine(x)));save();rh();LW.toast&&LW.toast('✓ Години взято з впущання');return}
 const d=e.target.dataset.d;
 if(d){S.e=S.e.filter(x=>x.id!=d);save();rh();return}
 const t=e.target.closest('.mt');if(!t)return;
