@@ -537,7 +537,7 @@ return out;
 }
 function gbuild(par,D){
 const ppl=gall(D,par.side);
-const nom=p=>p.mo&&par.t!=='m';
+const nom=p=>noMo(p,par.t);
 const pin0=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&!nom(p)),pin=[];
 pin0.forEach(p=>{if(pin.includes(p))return;pin.push(p);const q=pin0.find(x=>x.key===paOf(p.key));if(q&&!pin.includes(q))pin.push(q)});
 const offp=ppl.filter(p=>par.pin.includes(p.key)&&p.off).map(p=>p.name);
@@ -584,6 +584,9 @@ save();
 }
 /* Чернетки + створені зміни без запису: для передперегляду повідомлення */
 /* Людина вже зайнята цього дня — крім звʼязаної 12-годинної зміни (ранкова ↔ до 12 год, 12 год до нічної ↔ нічна) */
+/* «Ранкові» — лише ранкова зміна; але якщо людина сьогодні вже була на ранковій, її можна залишити на 12 год («До 12 год») */
+const mornK=()=>new Set(((S.gen&&S.gen.sh)||[]).filter(h=>h.t==='m').flatMap(h=>h.keys));
+const noMo=(p,t)=>!!p.mo&&t!=='m'&&!(t==='e'&&mornK().has(p.key));
 const ubusy=(U,k,t)=>U.some(u=>u[0]===k&&CHAIN[u[1]]!==t);
 function gpl(){
 const D=S.gen.d,L=S.gen.sh.slice(),U=[];L.forEach(h=>h.keys.forEach(k=>U.push([k,h.t])));
@@ -603,7 +606,7 @@ function dayWord(D){
 const n=Math.round((dd(D)-dd(td()))/DAY);
 return n===0?'Сьогодні':n===1?'Завтра':'';
 }
-function gcnt(){const D=S.gen.d,tk=gtaken(),ppl=gall(D,gd.side).filter(p=>!tk.has(p.key));return gd.pin.filter(k=>ppl.some(p=>p.key===k&&!(p.off||(p.mo&&gd.t!=='m')))).length}
+function gcnt(){const D=S.gen.d,tk=gtaken(),ppl=gall(D,gd.side).filter(p=>!tk.has(p.key));return gd.pin.filter(k=>ppl.some(p=>p.key===k&&!(p.off||noMo(p,gd.t)))).length}
 function ordInfo(o,t){if(!o)return '';return t===o?'✓ Вистачає: '+t+' з '+o:t>o?'Більше за замовлення: '+t+' з '+o+' (+'+(t-o)+')':'Вибрано '+t+' з '+o+' · бракує '+(o-t)}
 const BASE=['m','d','n'];
 const gtype=()=>gd?gd.t:(S.gen.sh.length?S.gen.sh[S.gen.sh.length-1].t:'m');
@@ -619,7 +622,11 @@ h.keys.forEach((k,j)=>{const fr=P[k];if(!fr||fr===h.side)return;const o=out[fr+h
 return Object.values(out)}
 function gmsg(L,t){t=t||gtype();
 if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
-hs.forEach(h=>{o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' залишається:','');o.push(...nl(h));o.push('')});
+const MK=mornK(),MN=new Set(S.gen.sh.filter(h=>h.t==='m').flatMap(h=>h.names)),hasM=MK.size+MN.size>0;
+hs.forEach(h=>{const st=[],nw=[];h.names.forEach((x,j)=>{const k=h.keys[j];(hasM&&!((k&&MK.has(k))||MN.has(x))?nw:st).push(x)});
+const num=a=>a.map((x,j)=>(j+1)+'. '+x);
+if(st.length){o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+(st.length>1?'залишаються':'залишається')+':','');o.push(...num(st));o.push('')}
+if(nw.length){o.push('З '+hmf(ms(h.s))+' до '+hmf(ms(h.e))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' на роботу '+(nw.length>1?'виходять':'виходить')+':','');o.push(...num(nw));o.push('')}});
 o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));return o.join('\n')+(tx.length?'\n\n'+tx.join('\n\n'):'')}
 if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];
 hs.forEach((h,i)=>{o.push(i===0?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' виходять:':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');o.push(...nl(h));o.push('')});
@@ -684,7 +691,7 @@ if(b.dataset.tr){delete S.tpl[b.dataset.tr];save();rtpl()}};
 function rgm(top){
 const b=$('#gm');b.hidden=!gd;if(!gd)return;
 const o=b.firstChild?b.firstChild.scrollTop:0,D=S.gen.d,L=S.gen.sh,last=L.length-1,ed=gd.ei!==undefined,all0=gall(D,gd.side),tk=gtaken(),ppl=all0.filter(p=>!tk.has(p.key)),hid=all0.length-ppl.length,own=ppl.filter(p=>p.side===gd.side),oth=ppl.filter(p=>p.side!==gd.side&&p.side),wkp=ppl.filter(p=>!p.side),os=gd.side==='z'?'w':'z';
-const dis=p=>p.off||(p.mo&&gd.t!=='m');
+const dis=p=>p.off||noMo(p,gd.t);
 const mk=D.slice(0,7),SM=wstats(mk),DVm=dvAll(mk),cand=ppl.filter(p=>!dis(p)),avg=cand.length?cand.reduce((a,p)=>a+((SM[p.key]||{h:0}).h),0)/cand.length:0;
 const hl=p=>!dis(p)&&((DVm[p.key]||[]).length>0||((SM[p.key]||{h:0}).h<avg-0.01));
 const chp=p=>{const on=gd.pin.includes(p.key)&&!dis(p);return '<button class="gp'+(on?' on':'')+(bwk(p.key)?' wk':'')+(!on&&!bwk(p.key)&&hl(p)?' hl':'')+(dis(p)?' x':'')+'" data-gk="'+esc(p.key)+'"'+(dis(p)?' disabled':'')+'>'+esc(p.name)+wkB(p.key)+(paOf(p.key)?' 👥':'')+(p.lider?' · Lider':'')+(p.mo?' · ранкові':'')+' · '+f((SM[p.key]||{h:0}).h)+' год</button>'};
@@ -752,12 +759,12 @@ if(a('trf')){const T=trSt();if(T.f!==b.dataset.trf){T.f=b.dataset.trf;T.t='';T.k
 if(a('trk')){const T=trSt(),k=b.dataset.trk,i=T.k.indexOf(k);if(i<0){T.k.push(k);const q=paOf(k);if(q&&!T.k.includes(q)&&trCand(T).some(c=>c.key===q)){T.k.push(q);LW.toast('👥 Разом з парою')}}else T.k.splice(i,1);save();rgm();return}
 if(a('trc')){const T=trSt(),tx=trText(T.f,trTime(T),trNames(T));if(!tx){b.textContent='Спочатку вибери людей';setTimeout(()=>{b.textContent='Скопіювати й надіслати'},1800);return}cpBtn(b,tx,'Скопіювати й надіслати');if(LW.gsend)LW.gsend(tx,(S.gen.d||td())+'|tr|'+T.f);return}
 if(a('gq')){const tx=tplT(b.dataset.gq);cpBtn(b,tx,b.textContent);if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.gq);return}
-if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0){gd.pin.push(k);const q=paOf(k),pp=q&&gall(D,gd.side).find(p=>p.key===q);if(pp&&!gd.pin.includes(q)&&!tk.has(q)&&!pp.off&&!(pp.mo&&gd.t!=='m')){gd.pin.push(q);LW.toast('👥 Разом з парою: '+pp.name)}}else gd.pin.splice(i,1)}
+if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0){gd.pin.push(k);const q=paOf(k),pp=q&&gall(D,gd.side).find(p=>p.key===q);if(pp&&!gd.pin.includes(q)&&!tk.has(q)&&!pp.off&&!noMo(pp,gd.t)){gd.pin.push(q);LW.toast('👥 Разом з парою: '+pp.name)}}else gd.pin.splice(i,1)}
 else if(a('gs')){
 if(gd.ei!==undefined){gd.side=b.dataset.gs;gd.t=shOf(D,gd.side);const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];gd.pin=[]}
 else{gsaveDraft();S.gen.ds=b.dataset.gs;gd=gdraft(b.dataset.gs)}}
 else if(a('gt')){gd.t=b.dataset.gt;const T=TM[gd.side][gd.t];gd.s=T[0];gd.e=T[1];if(gd.ei===undefined){const pre=gpre(gd.side,gd.t);if(pre.length)gd.pin=pre}}
-else if(a('gall')){gd.pin=[...new Set(gpeople(D).filter(p=>p.side===gd.side&&!p.off&&(!p.mo||gd.t==='m')&&!tk.has(p.key)).map(p=>p.key))]}
+else if(a('gall')){gd.pin=[...new Set(gpeople(D).filter(p=>p.side===gd.side&&!p.off&&!noMo(p,gd.t)&&!tk.has(p.key)).map(p=>p.key))]}
 else if(a('gnone')){gd.pin=[]}
 else if(a('ge')){const h=L[+b.dataset.ge];gd={side:h.side,t:h.t,s:h.s,e:h.e,pin:h.par.pin.slice(),man:h.par.man,ei:+b.dataset.ge};top=true}
 else if(a('go')&&gd.ei!==undefined){if(!gd.s||!gd.e)return;const o=L[gd.ei],g=gbuild({side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.filter(k=>!tk.has(k)),man:gd.man},D);if(!g.names.length)return;L[gd.ei]=g;gnotes();rn();gd=gdraft();top=true}
