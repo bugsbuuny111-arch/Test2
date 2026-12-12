@@ -667,8 +667,11 @@ hs.forEach((h,i)=>{
 o.push(SIDE[h.side].n+' '+SIDE[h.side].e+(i===0&&same?'':' '+rg(h))+':','');
 o.push(...nl(h));o.push('');
 });
-if(same)o.push('📍Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE));
-else hs.forEach(h=>o.push('📍Видача айді ('+SIDE[h.side].e+') до '+hmf(ms(h.s)-GIVE)));
+/* Видача айді — фіксовано за типом зміни, незалежно від сторони */
+const IDT={m:'05:10',d:'13:10',n:'21:10'},idt=h=>IDT[h.t]?ms(IDT[h.t]):Math.min(...hs.filter(x=>x.t===h.t).map(x=>ms(x.s)))-GIVE;
+const tys=[...new Set(hs.map(h=>h.t))];
+if(tys.length===1)o.push('📍Видача айді до '+hmf(idt(hs[0])));
+else tys.forEach(t=>{const h=hs.find(x=>x.t===t);o.push('📍Видача айді ('+SHN[t].toLowerCase()+') до '+hmf(idt(h)))});
 return o.join('\n');
 }
 /* Збирає чернетки обох сторін у зміни, якщо їх ще не згенеровано */
