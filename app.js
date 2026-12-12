@@ -712,7 +712,7 @@ return out}
 const wkc=M=>{const s=new Set(),u=new Set();Object.values(M).forEach(L=>L.forEach(x=>(new Date(x.d+'T00:00').getDay()===6?s:u).add(x.d)));return{s:s.size,u:u.size}};
 function wkCard(key){
 const M=wkOf(key,wmo),K=Object.keys(M).sort().reverse(),C=wkc(M),CA=wkc(wkOf(key,null));
-return '<div class="card"><h2>Вікенди<span class="hb yl">сб '+C.s+' · нд '+C.u+'</span></h2><div class="pr">Всього за весь час: <b>сб '+CA.s+' · нд '+CA.u+'</b></div>'+(K.length?K.map(s=>'<div class="it"><div>'+fd(s)+'–'+fd(wdAdd(s,1))+'<small>'+M[s].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>(new Date(x.d+'T00:00').getDay()===6?'сб':'нд')+' '+(x.sl||'—')).join(' + ')+'</small></div></div>').join(''):'<div class="empty">Вікендів за цей місяць немає</div>')+'</div>'}
+return '<div class="card"><h2>Вікенди<span class="hb yl">сб '+C.s+' · нд '+C.u+'</span></h2><div class="pr">Всього за весь час: <b>сб '+CA.s+' · нд '+CA.u+'</b></div>'+(K.length?K.map(s=>'<div class="it"><div>'+fd(s)+'–'+fd(dAdd(s,1))+'<small>'+M[s].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>(new Date(x.d+'T00:00').getDay()===6?'сб':'нд')+' '+(x.sl||'—')).join(' + ')+'</small></div></div>').join(''):'<div class="empty">Вікендів за цей місяць немає</div>')+'</div>'}
 /* Остання зміна */
 function nfShow(gone,soon,s7,hol){s7=s7||[];hol=hol||[];window.nfA=[gone,soon,s7];
 const b=$('#nf');
