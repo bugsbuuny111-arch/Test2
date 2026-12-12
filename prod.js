@@ -585,7 +585,22 @@ save();
 /* Чернетки + створені зміни без запису: для передперегляду повідомлення */
 /* Людина вже зайнята цього дня — крім звʼязаної 12-годинної зміни (ранкова ↔ до 12 год, 12 год до нічної ↔ нічна) */
 /* «Ранкові» — лише ранкова зміна; але якщо людина сьогодні вже була на ранковій, її можна залишити на 12 год («До 12 год») */
-const mornK=()=>new Set(((S.gen&&S.gen.sh)||[]).filter(h=>h.t==='m').flatMap(h=>h.keys));
+/* Хто вже на роботі цього дня в момент T (хв): з усього впущання за дату + зміни генератора. exT — тип зміни, яку зараз складаємо (її не рахуємо) */
+/* до 60 хв між кінцем попередньої зміни і початком нової — людина ще на роботі (напр. 🟩 до 13:30 → 🟥 з 14:00) */
+const covers=(s,e,T)=>{const a=s,b=e<=a?e+1440:e,t=T<=a?T+1440:T;return t<=b+60};
+const slRe=/(\d{1,2})[:.](\d{2})\D+(\d{1,2})[:.](\d{2})/;
+let dutyC={};
+function duty(T,exT){const D=S.gen.d,ck=[D,T,exT,S.n.length,JSON.stringify(S.gen.sh.map(h=>[h.t,h.side,h.s,h.e,h.keys.length,h.names.length]))].join('|');
+if(dutyC.k===ck)return dutyC.v;const M=new Map(),put=(k,sd)=>{if(k&&!M.has(k))M.set(k,sd)};
+S.gen.sh.forEach(h=>{if(h.t===exT||!covers(ms(h.s),ms(h.e),T))return;h.keys.forEach(k=>put(cano(k),h.side));h.names.forEach(x=>put(cano(pw(x.replace(/ -Lider$/,'')).key),h.side))});
+S.n.forEach(n=>{if(nd(n)!==D)return;let sd='',ty='';pn(n).forEach(r=>{if(r.k==='h'){sd=sideOfH(r.x)||noteSide(n)||'';ty=n.mt&&n.mt[sd]?n.mt[sd].t:'';return}
+if(r.k!=='i'||ty===exT||!r.sl)return;const m=r.sl.match(slRe);if(!m)return;if(covers(+m[1]*60+ +m[2],+m[3]*60+ +m[4],T))put(cano(pw(r.x).key),sd||noteSide(n)||'')})});
+dutyC={k:ck,v:M};return M}
+const dOf=(M,k,x)=>{const a=k&&M.get(cano(k));if(a!==undefined)return a;const b=x&&M.get(cano(pw(String(x).replace(/ -Lider$/,'')).key));return b};
+/* Ділить людей зміни: st — вже на роботі на цій стороні (залишаються), tr — на іншій стороні (переходять), nw — не працювали (виходять) */
+function dsplit(h){const M=duty(ms(h.s),h.t),st=[],nw=[],tr={};h.names.forEach((x,j)=>{const k=h.keys[j],sd=dOf(M,k,x);
+if(sd===undefined)nw.push(x);else if(sd&&sd!==h.side){(tr[sd]=tr[sd]||{n:[],k:[]}).n.push(x);if(k)tr[sd].k.push(k)}else st.push(x)});return{st,nw,tr}}
+const mornK=()=>{const a=duty(ms(TM.z.e[0]),'e'),b=duty(ms(TM.w.e[0]),'e');return new Set([...a.keys(),...b.keys()])};
 const noMo=(p,t)=>!!p.mo&&t!=='m'&&!(t==='e'&&mornK().has(p.key));
 const ubusy=(U,k,t)=>U.some(u=>u[0]===k&&CHAIN[u[1]]!==t);
 function gpl(){
@@ -616,20 +631,22 @@ const SDL={z:['зеленій стороні','зелену сторону'],w:[
 const SDG={z:'зеленої сторони',w:'червоної сторони'},oSd=s=>s==='z'?'w':'z';
 const trText=(fr,tm,N)=>N.length?'З '+SDG[fr]+' '+SIDE[fr].e+' на '+SDL[oSd(fr)][1]+' '+SIDE[oSd(fr)].e+' о '+hmf(ms(tm))+' '+(N.length>1?'переходять':'переходить')+':\n\n'+N.map((n,j)=>(j+1)+'. '+n).join('\n'):'';
 /* Автоматично: ранкова на одній стороні → «До 12 год» на іншій; «12 год до нічної» на одній → нічна на іншій */
-function trAuto(L){const SRC={e:'m',n:'p'},out={};
-(L||[]).forEach(h=>{const st=SRC[h.t];if(!st)return;const P={};S.gen.sh.filter(x=>x.t===st).forEach(x=>x.keys.forEach(k=>P[k]=x.side));
-h.keys.forEach((k,j)=>{const fr=P[k];if(!fr||fr===h.side)return;const o=out[fr+h.t]||(out[fr+h.t]={fr,tm:h.s,t:h.t,n:[],k:[]});o.n.push(h.names[j]);o.k.push(k)})});
+function trAuto(L){const out={};
+(L||[]).forEach(h=>{if(!['e','n','p'].includes(h.t))return;const R=dsplit(h);Object.keys(R.tr).forEach(fr=>{const o=out[fr+h.t]||(out[fr+h.t]={fr,tm:h.s,t:h.t,n:[],k:[]});o.n.push(...R.tr[fr].n);o.k.push(...R.tr[fr].k)})});
 return Object.values(out)}
+const numL=a=>a.map((x,j)=>(j+1)+'. '+x);
+const plV=(a,one,many)=>a.length>1?many:one;
 function gmsg(L,t){t=t||gtype();
 if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
-const MK=mornK(),MN=new Set(S.gen.sh.filter(h=>h.t==='m').flatMap(h=>h.names)),hasM=MK.size+MN.size>0;
-hs.forEach(h=>{const st=[],nw=[];h.names.forEach((x,j)=>{const k=h.keys[j];(hasM&&!((k&&MK.has(k))||MN.has(x))?nw:st).push(x)});
-const num=a=>a.map((x,j)=>(j+1)+'. '+x);
-if(st.length){o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+(st.length>1?'залишаються':'залишається')+':','');o.push(...num(st));o.push('')}
-if(nw.length){o.push('З '+hmf(ms(h.s))+' до '+hmf(ms(h.e))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' на роботу '+(nw.length>1?'виходять':'виходить')+':','');o.push(...num(nw));o.push('')}});
+hs.forEach(h=>{const R=dsplit(h);
+if(R.st.length){o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+plV(R.st,'залишається','залишаються')+':','');o.push(...numL(R.st));o.push('')}
+if(R.nw.length){o.push('З '+hmf(ms(h.s))+' до '+hmf(ms(h.e))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' на роботу '+plV(R.nw,'виходить','виходять')+':','');o.push(...numL(R.nw));o.push('')}});
 o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));return o.join('\n')+(tx.length?'\n\n'+tx.join('\n\n'):'')}
-if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];
-hs.forEach((h,i)=>{o.push(i===0?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' виходять:':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');o.push(...nl(h));o.push('')});
+if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];let first=true;
+hs.forEach(h=>{const R=dsplit(h);
+if(R.nw.length){o.push(first?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' '+plV(R.nw,'виходить','виходять')+':':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');first=false;o.push(...numL(R.nw));o.push('')}
+if(R.st.length){o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+plV(R.st,'залишається','залишаються')+':','');o.push(...numL(R.st));o.push('')}});
+const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));if(tx.length)o.push(...tx.join('\n\n').split('\n'),'');
 o.push('Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE)+'‼️');return o.join('\n')}
 const base=gmsg0(L.filter(h=>BASE.includes(h.t)));
 if(!base||t!=='n')return base;
@@ -725,6 +742,12 @@ const trTime=T=>T.t||TM[oSd(T.f)][trTy()][0];
 function trCand(T){const D=S.gen.d,seen=new Set(),out=[];
 S.gen.sh.filter(h=>h.side===T.f).forEach(h=>h.keys.forEach((k,j)=>{if(!seen.has(k)){seen.add(k);out.push({key:k,name:h.names[j].replace(/ -Lider$/,''),today:1})}}));
 gpeople(D).filter(p=>p.side===T.f&&!p.off&&!seen.has(p.key)).forEach(p=>{seen.add(p.key);out.push({key:p.key,name:p.name})});return out}
+/* Перехід вручну: хто вже працює — «переходять», хто не працював — «на роботу виходять» */
+function trMsg(T){const tm=trTime(T),M=duty(ms(tm),''),C=trCand(T),go=[],nw=[];
+T.k.forEach(k=>{const c=C.find(c=>c.key===k);if(!c)return;(dOf(M,k,c.name)!==undefined?go:nw).push(c.name)});
+T.m.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>(dOf(M,'',x)!==undefined?go:nw).push(x));
+const to=oSd(T.f),o=[];if(go.length)o.push(trText(T.f,tm,go));
+if(nw.length)o.push('О '+hmf(ms(tm))+' на '+SDL[to][1]+' '+SIDE[to].e+' на роботу '+plV(nw,'виходить','виходять')+':\n\n'+numL(nw).join('\n'));return o.join('\n\n')}
 function trNames(T){const C=trCand(T),N=T.k.map(k=>(C.find(c=>c.key===k)||{}).name).filter(Boolean);return N.concat(T.m.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))}
 function trUI(){if(!trOn)return '<button class="btn sec full" style="margin-top:12px" data-tro>↔ Перехід на іншу сторону</button>';
 const T=trSt(),C=trCand(T),tdy=C.filter(c=>c.today),rest=C.filter(c=>!c.today),ch=c=>'<button class="gp'+(T.k.includes(c.key)?' on':'')+'" data-trk="'+esc(c.key)+'">'+esc(c.name)+(paOf(c.key)?' 👥':'')+wkB(c.key)+'</button>';
@@ -734,11 +757,11 @@ return '<h3 style="margin-top:16px">↔ Перехід на іншу сторо�
 +(tdy.length?'<label>Сьогодні на '+SDL[T.f][0]+' '+SIDE[T.f].e+'</label><div class="chips">'+tdy.map(ch).join('')+'</div>':'')
 +(rest.length?'<label>'+(tdy.length?'Інші з ':'Працівники: ')+SDG[T.f]+'</label><div class="chips">'+rest.map(ch).join('')+'</div>':'')
 +'<label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="trm" value="'+esc(T.m)+'" placeholder="Напр. Ivanov Petro">'
-+'<div class="msg" id="trp" style="margin-top:10px">'+esc(trText(T.f,trTime(T),trNames(T))||'Вибери, хто переходить')+'</div>'
++'<div class="msg" id="trp" style="margin-top:10px">'+esc(trMsg(T)||'Вибери, хто переходить')+'</div>'
 +'<div class="row"><button class="btn" style="flex:1" data-trc>Скопіювати й надіслати</button><button class="btn sec" data-trx>Сховати</button></div>'}
 let trOn=false;
 $('#gen').onclick=()=>{const D=$('#wd').value||td();if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true)};
-['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='trt'||i==='trm'){const T=trSt();if(i==='trt')T.t=v;else T.m=v;save();const q=$('#trp');if(q)q.textContent=trText(T.f,trTime(T),trNames(T))||'Вибери, хто переходить';return}else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();{const q=$('#gordt');if(q){const o=(S.gen.ord||{})[gd.side]||0,c=gcnt(),m=gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;q.textContent=ordInfo(o,c+m)}}const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl())||'Вибери людей — тут з’явиться повідомлення'}));
+['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='trt'||i==='trm'){const T=trSt();if(i==='trt')T.t=v;else T.m=v;save();const q=$('#trp');if(q)q.textContent=trMsg(T)||'Вибери, хто переходить';return}else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();{const q=$('#gordt');if(q){const o=(S.gen.ord||{})[gd.side]||0,c=gcnt(),m=gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;q.textContent=ordInfo(o,c+m)}}const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl())||'Вибери людей — тут з’явиться повідомлення'}));
 $('#gm').onclick=e=>{
 const t=e.target,b=t.closest('button');
 if(!b){if(!t.closest('.sh')){gd=null;rgm();rhome()}return}
@@ -757,7 +780,7 @@ if(a('tro')){trOn=true;trSt();rgm();setTimeout(()=>{const x=$('#trp');if(x)x.scr
 if(a('trx')){trOn=false;rgm();return}
 if(a('trf')){const T=trSt();if(T.f!==b.dataset.trf){T.f=b.dataset.trf;T.t='';T.k=null;trSt()}save();rgm();return}
 if(a('trk')){const T=trSt(),k=b.dataset.trk,i=T.k.indexOf(k);if(i<0){T.k.push(k);const q=paOf(k);if(q&&!T.k.includes(q)&&trCand(T).some(c=>c.key===q)){T.k.push(q);LW.toast('👥 Разом з парою')}}else T.k.splice(i,1);save();rgm();return}
-if(a('trc')){const T=trSt(),tx=trText(T.f,trTime(T),trNames(T));if(!tx){b.textContent='Спочатку вибери людей';setTimeout(()=>{b.textContent='Скопіювати й надіслати'},1800);return}cpBtn(b,tx,'Скопіювати й надіслати');if(LW.gsend)LW.gsend(tx,(S.gen.d||td())+'|tr|'+T.f);return}
+if(a('trc')){const T=trSt(),tx=trMsg(T);if(!tx){b.textContent='Спочатку вибери людей';setTimeout(()=>{b.textContent='Скопіювати й надіслати'},1800);return}cpBtn(b,tx,'Скопіювати й надіслати');if(LW.gsend)LW.gsend(tx,(S.gen.d||td())+'|tr|'+T.f);return}
 if(a('gq')){const tx=tplT(b.dataset.gq);cpBtn(b,tx,b.textContent);if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.gq);return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0){gd.pin.push(k);const q=paOf(k),pp=q&&gall(D,gd.side).find(p=>p.key===q);if(pp&&!gd.pin.includes(q)&&!tk.has(q)&&!pp.off&&!noMo(pp,gd.t)){gd.pin.push(q);LW.toast('👥 Разом з парою: '+pp.name)}}else gd.pin.splice(i,1)}
 else if(a('gs')){
