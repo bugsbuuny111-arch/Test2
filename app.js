@@ -40,20 +40,28 @@ $('#qb').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const q=b
 function rh(){
 const ms=[...new Set([cm,...S.e.map(e=>e.d.slice(0,7)),...(S.me?S.n.map(n=>nd(n).slice(0,7)):[])])].sort().reverse();
 $('#ml').innerHTML=ms.map(m=>{
-const man=S.e.filter(e=>e.d.slice(0,7)===m),mds=new Set(man.map(e=>e.d)),L=man.concat(autoE(m).filter(a=>!mds.has(a.d))).sort((a,b)=>b.d.localeCompare(a.d)||(typeof a.id==='number'&&typeof b.id==='number'?b.id-a.id:0));
+const man=S.e.filter(e=>e.d.slice(0,7)===m),mds=new Set(man.map(e=>e.d)),AE=autoE(m),AM={};AE.forEach(a=>AM[a.d]=a);const L=man.concat(AE.filter(a=>!mds.has(a.d))).sort((a,b)=>b.d.localeCompare(a.d)||(typeof a.id==='number'&&typeof b.id==='number'?b.id-a.id:0));
+/* ручні записи, які розходяться з впущанням (ручний запис має пріоритет) */
+const MH={};man.forEach(e=>{MH[e.d]=MH[e.d]||{h:0,off:true};MH[e.d].h+=e.h;if(!e.off)MH[e.d].off=false});
+const CF=Object.keys(MH).filter(d=>AM[d]&&(AM[d].off!==MH[d].off||Math.abs(AM[d].h-MH[d].h)>.01)),cfM=CF.reduce((x,d)=>x+MH[d].h,0),cfA=CF.reduce((x,d)=>x+AM[d].h,0);
 const hrs=L.reduce((s,e)=>s+e.h,0),o=open[m];
 const dw=new Set(L.filter(e=>!e.off).map(e=>e.d)).size,dof=new Set(L.filter(e=>e.off).map(e=>e.d)).size;
 let b='';
 if(o){
-b='<div class="grid"><div><b>'+f(hrs)+'</b>годин</div><div><b>'+dw+'</b>робочих днів</div><div><b>'+dof+'</b>вихідних</div></div>'+(L.length?L.map(e=>{
+b='<div class="grid"><div><b>'+f(hrs)+'</b>годин</div><div><b>'+dw+'</b>робочих днів</div><div><b>'+dof+'</b>вихідних</div></div>'
++(CF.length?'<div class="empty rd" style="text-align:left;margin-top:10px">⚠ '+CF.length+' '+(CF.length===1?'день вписано':'дн. вписано')+' вручну інакше, ніж у впущанні'+(S.me&&wfind(S.me)?' ('+esc(wfind(S.me).name)+')':'')+':<br>вручну <b>'+f(cfM)+' год</b>, у впущанні <b>'+f(cfA)+' год</b>. Ручний запис має пріоритет.<button class="btn sec full" data-uam="'+m+'" style="margin-top:8px">Взяти ці дні з впущання</button></div>':'')
++(L.length?L.map(e=>{
 const dt=new Date(e.d+'T00:00').toLocaleDateString('uk-UA',{weekday:'short',day:'numeric',month:'short'});
-return '<div class="it"><div>'+dt+(e.off?'<small class="off">Вихідний'+(e.auto?' · з впущання':'')+'</small>':'<small>'+f(e.h)+' год'+(e.auto?' · з впущання':'')+'</small>')+'</div><div class="r">'+(e.off?'':f(e.h*S.rate)+' zł')+(e.auto?'':'<button class="x" data-d="'+e.id+'">×</button>')+'</div></div>';
+const cf=!e.auto&&CF.includes(e.d)?AM[e.d]:null;
+return '<div class="it"><div>'+dt+(e.off?'<small class="off">Вихідний'+(e.auto?' · з впущання':'')+'</small>':'<small>'+f(e.h)+' год'+(e.auto?' · з впущання':'')+'</small>')+(cf?'<small style="color:var(--rd)">⚠ у впущанні: '+(cf.off?'вихідний':f(cf.h)+' год')+' · <u data-ua="'+e.d+'" style="cursor:pointer">взяти</u></small>':'')+'</div><div class="r">'+(e.off?'':f(e.h*S.rate)+' zł')+(e.auto?'':'<button class="x" data-d="'+e.id+'">×</button>')+'</div></div>';
 }).join(''):'<div class="empty">Записів поки немає</div>');
 }
 return '<div class="card"><div class="mt" data-m="'+m+'"><span class="mi">'+CALI+'</span><div><b>'+mlabel(m)+'</b><small>'+f(hrs)+' год</small></div><span class="e">'+f(hrs*S.rate)+' zł</span><span class="chv'+(o?' o':'')+'">›</span></div>'+b+'</div>';
 }).join('');
 }
 $('#ml').onclick=e=>{
+const ua=e.target.dataset.ua;if(ua){S.e=S.e.filter(x=>x.d!==ua);save();rh();return}
+const um=e.target.dataset.uam;if(um){const A=new Set(autoE(um).map(a=>a.d));S.e=S.e.filter(x=>!(x.d.slice(0,7)===um&&A.has(x.d)));save();rh();LW.toast&&LW.toast('✓ Години взято з впущання');return}
 const d=e.target.dataset.d;
 if(d){S.e=S.e.filter(x=>x.id!=d);save();rh();return}
 const t=e.target.closest('.mt');if(!t)return;
