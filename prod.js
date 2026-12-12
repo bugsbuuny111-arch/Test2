@@ -609,19 +609,24 @@ const BASE=['m','d','n'];
 const gtype=()=>gd?gd.t:(S.gen.sh.length?S.gen.sh[S.gen.sh.length-1].t:'m');
 const sideSort=(a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s);
 const SDL={z:['зеленій стороні','зелену сторону'],w:['червоній стороні','червону сторону']};
+/* Перехід зі сторони на сторону: «З зеленої сторони 🟩 на червону сторону 🟥 о 22:00 переходять:» */
+const SDG={z:'зеленої сторони',w:'червоної сторони'},oSd=s=>s==='z'?'w':'z';
+const trText=(fr,tm,N)=>N.length?'З '+SDG[fr]+' '+SIDE[fr].e+' на '+SDL[oSd(fr)][1]+' '+SIDE[oSd(fr)].e+' о '+hmf(ms(tm))+' '+(N.length>1?'переходять':'переходить')+':\n\n'+N.map((n,j)=>(j+1)+'. '+n).join('\n'):'';
+/* Автоматично: ранкова на одній стороні → «До 12 год» на іншій; «12 год до нічної» на одній → нічна на іншій */
+function trAuto(L){const SRC={e:'m',n:'p'},out={};
+(L||[]).forEach(h=>{const st=SRC[h.t];if(!st)return;const P={};S.gen.sh.filter(x=>x.t===st).forEach(x=>x.keys.forEach(k=>P[k]=x.side));
+h.keys.forEach((k,j)=>{const fr=P[k];if(!fr||fr===h.side)return;const o=out[fr+h.t]||(out[fr+h.t]={fr,tm:h.s,t:h.t,n:[],k:[]});o.n.push(h.names[j]);o.k.push(k)})});
+return Object.values(out)}
 function gmsg(L,t){t=t||gtype();
 if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
 hs.forEach(h=>{o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' залишається:','');o.push(...nl(h));o.push('')});
-o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');return o.join('\n')}
+o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));return o.join('\n')+(tx.length?'\n\n'+tx.join('\n\n'):'')}
 if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];
 hs.forEach((h,i)=>{o.push(i===0?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' виходять:':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');o.push(...nl(h));o.push('')});
 o.push('Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE)+'‼️');return o.join('\n')}
 const base=gmsg0(L.filter(h=>BASE.includes(h.t)));
 if(!base||t!=='n')return base;
-/* Перехід зі сторони на сторону: хто вийшов раніше (12 год) на одну сторону, а в нічній — на іншій */
-const P0={};S.gen.sh.filter(h=>h.t==='p').forEach(h=>h.keys.forEach(k=>P0[k]=h.side));
-const tr={};L.filter(h=>h.t==='n').forEach(h=>h.keys.forEach((k,j)=>{if(P0[k]&&P0[k]!==h.side)(tr[h.side]=tr[h.side]||{h,n:[]}).n.push(h.names[j])}));
-const add=Object.keys(tr).sort().map(sd=>{const x=tr[sd];return '‼️На '+SDL[sd][1]+' '+SIDE[sd].e+' '+hmf(ms(x.h.s))+' '+(x.n.length>1?'переходять':'переходить')+'\n\n'+x.n.map((n,j)=>(j+1)+'. '+n).join('\n')+'‼️'});
+const add=trAuto(L.filter(h=>h.t==='n')).map(x=>trText(x.fr,x.tm,x.n));
 return add.length?base+'\n\n'+add.join('\n\n'):base}
 function gmsg0(L){
 const D=S.gen.d,hs=L.filter(h=>h.names.length).sort((a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s));
@@ -702,11 +707,31 @@ b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">З�
 +'<button class="btn full" data-go style="margin-top:12px">'+(ed?'Зберегти':'Згенерувати')+'</button>'
 +'<h3 style="margin-top:16px">Повідомлення</h3><div class="msg" id="gpv">'+esc(gmsg(gpl())||'Вибери людей — тут з’явиться повідомлення')+'</div>'
 +'<div class="row"><button class="btn" style="flex:1" data-gca>Скопіювати повідомлення</button>'+(L.length?'<button class="btn sec" style="flex:1;color:var(--rd)" data-gz>Почати заново</button>':'')+'</div>'
-+(gnext(gd.t).length?'<h3 style="margin-top:16px">Далі в групу · 12 год</h3><div class="pr">Після списку скинь питання, хто хоче на 12-годинну зміну.</div>'+gnext(gd.t).map(k=>'<button class="btn sec full" style="margin-top:8px" data-gq="'+k+'">'+esc(TPL.find(x=>x[0]===k)[1])+'</button>').join(''):'')+'</div>';
++(gnext(gd.t).length?'<h3 style="margin-top:16px">Далі в групу · 12 год</h3><div class="pr">Після списку скинь питання, хто хоче на 12-годинну зміну.</div>'+gnext(gd.t).map(k=>'<button class="btn sec full" style="margin-top:8px" data-gq="'+k+'">'+esc(TPL.find(x=>x[0]===k)[1])+'</button>').join(''):'')+trUI()+'</div>';
 b.firstChild.scrollTop=top?0:o;
 }
+/* Блок «Перехід на іншу сторону» у генераторі */
+function trSt(){const T=S.gen.tr=S.gen.tr||{f:'z',t:'',k:null,m:''};
+if(T.k===null){const A=trAuto(gpl()).filter(x=>x.fr===T.f);T.k=[...new Set(A.flatMap(x=>x.k))]}return T}
+const trTy=()=>{const t=gtype();return t==='e'||t==='m'?'e':'n'};
+const trTime=T=>T.t||TM[oSd(T.f)][trTy()][0];
+function trCand(T){const D=S.gen.d,seen=new Set(),out=[];
+S.gen.sh.filter(h=>h.side===T.f).forEach(h=>h.keys.forEach((k,j)=>{if(!seen.has(k)){seen.add(k);out.push({key:k,name:h.names[j].replace(/ -Lider$/,''),today:1})}}));
+gpeople(D).filter(p=>p.side===T.f&&!p.off&&!seen.has(p.key)).forEach(p=>{seen.add(p.key);out.push({key:p.key,name:p.name})});return out}
+function trNames(T){const C=trCand(T),N=T.k.map(k=>(C.find(c=>c.key===k)||{}).name).filter(Boolean);return N.concat(T.m.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))}
+function trUI(){if(!trOn)return '<button class="btn sec full" style="margin-top:12px" data-tro>↔ Перехід на іншу сторону</button>';
+const T=trSt(),C=trCand(T),tdy=C.filter(c=>c.today),rest=C.filter(c=>!c.today),ch=c=>'<button class="gp'+(T.k.includes(c.key)?' on':'')+'" data-trk="'+esc(c.key)+'">'+esc(c.name)+(paOf(c.key)?' 👥':'')+wkB(c.key)+'</button>';
+return '<h3 style="margin-top:16px">↔ Перехід на іншу сторону</h3><div class="pr">Хто залишається або виходить на 12 год і переходить на іншу сторону.</div>'
++'<div class="sg">'+['z','w'].map(f=>'<button data-trf="'+f+'"'+(T.f===f?' class="on"':'')+'>З '+SIDE[f].e+' на '+SIDE[oSd(f)].e+'</button>').join('')+'</div>'
++'<label>О котрій переходять</label><input type="time" id="trt" value="'+trTime(T)+'">'
++(tdy.length?'<label>Сьогодні на '+SDL[T.f][0]+' '+SIDE[T.f].e+'</label><div class="chips">'+tdy.map(ch).join('')+'</div>':'')
++(rest.length?'<label>'+(tdy.length?'Інші з ':'Працівники: ')+SDG[T.f]+'</label><div class="chips">'+rest.map(ch).join('')+'</div>':'')
++'<label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="trm" value="'+esc(T.m)+'" placeholder="Напр. Ivanov Petro">'
++'<div class="msg" id="trp" style="margin-top:10px">'+esc(trText(T.f,trTime(T),trNames(T))||'Вибери, хто переходить')+'</div>'
++'<div class="row"><button class="btn" style="flex:1" data-trc>Скопіювати й надіслати</button><button class="btn sec" data-trx>Сховати</button></div>'}
+let trOn=false;
 $('#gen').onclick=()=>{const D=$('#wd').value||td();if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true)};
-['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();{const q=$('#gordt');if(q){const o=(S.gen.ord||{})[gd.side]||0,c=gcnt(),m=gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;q.textContent=ordInfo(o,c+m)}}const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl())||'Вибери людей — тут з’явиться повідомлення'}));
+['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='trt'||i==='trm'){const T=trSt();if(i==='trt')T.t=v;else T.m=v;save();const q=$('#trp');if(q)q.textContent=trText(T.f,trTime(T),trNames(T))||'Вибери, хто переходить';return}else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();{const q=$('#gordt');if(q){const o=(S.gen.ord||{})[gd.side]||0,c=gcnt(),m=gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;q.textContent=ordInfo(o,c+m)}}const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl())||'Вибери людей — тут з’явиться повідомлення'}));
 $('#gm').onclick=e=>{
 const t=e.target,b=t.closest('button');
 if(!b){if(!t.closest('.sh')){gd=null;rgm();rhome()}return}
@@ -721,6 +746,11 @@ rgm();
 const nb=$('#gm [data-gca]')||b;
 if(!txt){nb.textContent='Спочатку вибери людей';setTimeout(()=>{nb.textContent=lab},1800);return}
 cpBtn(nb,txt,lab);if(LW.gsend)LW.gsend(txt,(D||td())+'|'+ty);return}
+if(a('tro')){trOn=true;trSt();rgm();setTimeout(()=>{const x=$('#trp');if(x)x.scrollIntoView({block:'center',behavior:'smooth'})},50);return}
+if(a('trx')){trOn=false;rgm();return}
+if(a('trf')){const T=trSt();if(T.f!==b.dataset.trf){T.f=b.dataset.trf;T.t='';T.k=null;trSt()}save();rgm();return}
+if(a('trk')){const T=trSt(),k=b.dataset.trk,i=T.k.indexOf(k);if(i<0){T.k.push(k);const q=paOf(k);if(q&&!T.k.includes(q)&&trCand(T).some(c=>c.key===q)){T.k.push(q);LW.toast('👥 Разом з парою')}}else T.k.splice(i,1);save();rgm();return}
+if(a('trc')){const T=trSt(),tx=trText(T.f,trTime(T),trNames(T));if(!tx){b.textContent='Спочатку вибери людей';setTimeout(()=>{b.textContent='Скопіювати й надіслати'},1800);return}cpBtn(b,tx,'Скопіювати й надіслати');if(LW.gsend)LW.gsend(tx,(S.gen.d||td())+'|tr|'+T.f);return}
 if(a('gq')){const tx=tplT(b.dataset.gq);cpBtn(b,tx,b.textContent);if(LW.gsend)LW.gsend(tx,td()+'|tpl|'+b.dataset.gq);return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0){gd.pin.push(k);const q=paOf(k),pp=q&&gall(D,gd.side).find(p=>p.key===q);if(pp&&!gd.pin.includes(q)&&!tk.has(q)&&!pp.off&&!(pp.mo&&gd.t!=='m')){gd.pin.push(q);LW.toast('👥 Разом з парою: '+pp.name)}}else gd.pin.splice(i,1)}
 else if(a('gs')){
