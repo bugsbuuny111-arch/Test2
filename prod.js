@@ -99,7 +99,9 @@ let cur=null,ed=false,nsy=0;
 const isoId=id=>iso(new Date(id));
 const nd=n=>n.d||isoId(n.id);
 const title=n=>{const l=n.t.split('\n').find(x=>x.trim());return l?l.trim():'Без назви'};
-const stats=n=>{const it=pn(n).filter(r=>r.k==='i'),A=n.a||{};let c=0,a=0,h=0;it.forEach(r=>{if(n.c[r.key]){c++;h+=r.hh}else if(A[r.key])a++});return{c,a,h,t:it.length}};
+const stats=n=>{const it=pn(n).filter(r=>r.k==='i'),A=n.a||{},X=n.x||{};let c=0,a=0,h=0,x=0;it.forEach(r=>{if(n.c[r.key]){c++;h+=r.hh}else if(A[r.key])a++;else if(X[r.key])x++});return{c,a,h,x,t:it.length}};
+/* Рядок зі зміни «До 12 год» — можна відмітити «не залишився» */
+const isE=(n,r)=>{const m=n.mt&&n.mt[sideOfH(r.key.split('|')[0])];return !!m&&m.t==='e'};
 const note=()=>S.n.find(n=>n.id===cur);
 const startOf=n=>{if(n.mt){const v=Object.values(n.mt).map(x=>ms(x.s)/60);if(v.length)return Math.min(...v)}const m=title(n).match(RGX);return m?+m[1]+(+m[2]||0)/60:99};
 const secStart=(n,hx)=>{const m0=n.mt&&n.mt[sideOfH(hx)];if(m0)return ms(m0.s)/60;const m=hx.match(RGX);return m?+m[1]+(+m[2]||0)/60:99};
@@ -125,13 +127,13 @@ $('#ed').textContent=ed?'Готово':'Редагувати';
 $('#ta').hidden=!ed;$('#nb').hidden=ed;$('#pg').hidden=ed;$('#bt').hidden=ed;
 if(ed)return;
 const s=stats(n),A=n.a||{};
-$('#pg').innerHTML=s.t?'Впущено '+s.c+' з '+s.t+(s.a?' · не вийшли <span class="rd">★'+s.a+'</span>':'')+' · '+f(s.h)+' год':'';
+$('#pg').innerHTML=s.t?'Впущено '+s.c+' з '+s.t+(s.a?' · не вийшли <span class="rd">★'+s.a+'</span>':'')+(s.x?' · не залишились <span style="color:#ffd60a">🚶'+s.x+'</span>':'')+' · '+f(s.h)+' год':'';
 const WM=wstats(nd(n).slice(0,7));
 $('#nb').innerHTML=n.t.trim()?pn(n).map(r=>{
 if(r.k==='g')return '<div style="height:8px"></div>';
 if(r.k==='h')return '<div class="hd">'+esc(r.x)+(r.hh?'<span class="hb">'+f(r.hh)+' год</span>':'')+'</div>';
-const d=n.c[r.key],a=A[r.key],wh=(WM[cano(pw(r.x).key)]||{h:0}).h;
-return '<div class="ni'+(d?' dn':'')+(a?' ab':'')+'" data-k="'+esc(r.key)+'"><span class="cb">'+(d?'✓':'')+'</span><span class="tx">'+(r.n?'<i>'+r.n+'.</i> ':'')+(bwk(cano(pw(r.x).key))?'<span class="wkn">'+esc(r.x)+'</span>'+wkB(cano(pw(r.x).key)):esc(r.x))+' <span style="color:var(--mu);font-size:13px">· '+f(wh)+' год</span></span><button class="st'+(a?' on':'')+'">'+(a?'★':'☆')+'</button></div>';
+const d=n.c[r.key],a=A[r.key],xx=(n.x||{})[r.key],ie=isE(n,r),wh=(WM[cano(pw(r.x).key)]||{h:0}).h;
+return '<div class="ni'+(d?' dn':'')+(a?' ab':'')+(xx?' xn':'')+'" data-k="'+esc(r.key)+'"><span class="cb">'+(d?'✓':'')+'</span><span class="tx">'+(r.n?'<i>'+r.n+'.</i> ':'')+(bwk(cano(pw(r.x).key))?'<span class="wkn">'+esc(r.x)+'</span>'+wkB(cano(pw(r.x).key)):esc(r.x))+' <span style="color:var(--mu);font-size:13px">· '+f(wh)+' год</span></span>'+(ie?'<button class="nx'+(xx?' on':'')+'" aria-label="Не залишився на 12 год">'+(xx?'🚶 не залишився':'🚶 пішов?')+'</button>':'')+'<button class="st'+(a?' on':'')+'">'+(a?'★':'☆')+'</button></div>';
 }).join(''):'<div class="empty">Нотатка порожня. Натисни «Редагувати» і встав список.</div>';
 }
 $('#nn').onclick=()=>{const n={id:Date.now(),t:'',c:{},a:{},d:td()};S.n.push(n);save();cur=n.id;ed=true;$('#ta').value='';rn();$('#ta').focus()};
@@ -146,9 +148,11 @@ $('#ta').oninput=e=>{note().t=e.target.value;save()};
 $('#nd').onchange=e=>{if(e.target.value){note().d=e.target.value;save();rn()}};
 $('#nb').onclick=e=>{
 const o=e.target.closest('.ni');if(!o)return;
-const n=note(),k=o.dataset.k;n.a=n.a||{};
-if(e.target.closest('.st')){if(n.a[k])delete n.a[k];else{n.a[k]=1;delete n.c[k]}}
-else{if(n.c[k])delete n.c[k];else{n.c[k]=1;delete n.a[k]}}
+const n=note(),k=o.dataset.k;n.a=n.a||{};n.x=n.x||{};
+if(e.target.closest('.nx')){if(n.x[k])delete n.x[k];else{n.x[k]=1;delete n.c[k];delete n.a[k]}}
+else if(e.target.closest('.st')){if(n.a[k])delete n.a[k];else{n.a[k]=1;delete n.c[k];delete n.x[k]}}
+else{if(n.c[k])delete n.c[k];else{n.c[k]=1;delete n.a[k];delete n.x[k]}}
+if(!Object.keys(n.x).length)delete n.x;
 save();rn();
 };
 function ntext(n){
@@ -170,7 +174,7 @@ async function pubBtn(b,t,l){const ok=await cpy(t);b.textContent=ok?'📤 Опу
 async function cpBtn(b,t,l){const ok=await cpy(t);b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';setTimeout(()=>{b.textContent=l},1800)}
 $('#cp').onclick=e=>cpBtn(e.target,ntext(note()),'Скопіювати');
 $('#cd').onclick=e=>cpBtn(e.target,sib(nd(note())).map(ntext).join('\n\n'),'Весь день');
-$('#rm').onclick=()=>{const n=note();n.a=n.a||{};pn(n).forEach(r=>{if(r.k==='i'&&!n.c[r.key])n.a[r.key]=1});save();rn()};
+$('#rm').onclick=()=>{const n=note();n.a=n.a||{};pn(n).forEach(r=>{if(r.k==='i'&&!n.c[r.key]&&!(n.x||{})[r.key])n.a[r.key]=1});save();rn()};
 $('#rs').onclick=()=>{const n=note();n.c={};n.a={};save();rn()};
 $('#dl').onclick=e=>{
 const b=e.target;
@@ -539,6 +543,12 @@ const a=gpeople(D),seen=new Set(),out=[];
 a.filter(p=>p.side===side).concat(a.filter(p=>p.side!==side)).forEach(p=>{if(!seen.has(p.key)){seen.add(p.key);out.push(p)}});
 return out;
 }
+/* Буфор з магазину: люди, яких магазин відправив на червону сторону 🟥 — автоматично в ранкову зміну червоної сторони, забрати не можна */
+let BUF={};
+const bufOf=(side,t,D)=>side==='w'&&t==='m'?(BUF[D]||[]).map(x=>x.n):[];
+function bufLoad(){LW.api({kind:'buf'}).then(j=>{const o=JSON.stringify(BUF);BUF=j.buf||{};if(JSON.stringify(BUF)!==o&&gd){if(S.gen.sh.some(h=>h.side==='w'&&h.t==='m')){S.gen.sh=S.gen.sh.map(h=>h.side==='w'&&h.t==='m'?Object.assign(gbuild(h.par,S.gen.d),{nid:h.nid}):h);gnotes();rn()}rgm()}}).catch(()=>{})}
+/* Є буфор, а червону ранкову ще не складали — додаємо її сама (лише буфор) */
+function bufDr(dr,D,L){if(dr.w||!(BUF[D]||[]).length||shOf(D,'w')!=='m'||L.some(h=>h.side==='w'))return;const T=TM.w.m;dr.w={side:'w',t:'m',s:T[0],e:T[1],pin:[],man:''}}
 function gbuild(par,D){
 const ppl=gall(D,par.side);
 const nom=p=>noMo(p,par.t);
@@ -547,7 +557,9 @@ pin0.forEach(p=>{if(pin.includes(p))return;pin.push(p);const q=pin0.find(x=>x.ke
 const offp=ppl.filter(p=>par.pin.includes(p.key)&&p.off).map(p=>p.name);
 const mop=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&nom(p)).map(p=>p.name);
 const man=par.man.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
-return{side:par.side,t:par.t,s:par.s,e:par.e,par,keys:pin.map(p=>p.key),man,names:pin.map(p=>p.name+(p.lider?' -Lider':'')).concat(man),wk:pin.map(p=>bwk(p.key)).concat(man.map(()=>'')),offp,mop};
+const nm0=pin.map(p=>p.name+(p.lider?' -Lider':'')).concat(man),seen=new Set(nm0.map(x=>pw(x.replace(/\s*-Lider$/,'')).key));
+const buf=bufOf(par.side,par.t,D).filter(x=>{const k=pw(x).key;if(seen.has(k))return false;seen.add(k);return true});
+return{side:par.side,t:par.t,s:par.s,e:par.e,par,keys:pin.map(p=>p.key),man,buf,names:nm0.concat(buf),wk:pin.map(p=>bwk(p.key)).concat(man.map(()=>''),buf.map(()=>'')),offp,mop};
 }
 /* Вікендові люди — завжди в кінці списку, під рядком «Вікенд WB/WA» (нумерація продовжується) */
 function nl(h,hd=true){const W=h.wk||[],o=[];let pw='';
@@ -612,6 +624,7 @@ const D=S.gen.d,L=S.gen.sh.slice(),U=[];L.forEach(h=>h.keys.forEach(k=>U.push([k
 const dr=Object.assign({},S.gen.dr||{});
 if(gd&&gd.ei===undefined)dr[gd.side]={side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin,man:gd.man};
 if(gd&&gd.ei!==undefined)return L;
+bufDr(dr,D,L);
 ['z','w'].forEach(sd=>{const d=dr[sd];if(!d||L.some(h=>h.side===sd&&h.t===d.t))return;
 const g=gbuild({side:sd,t:d.t,s:d.s,e:d.e,pin:d.pin.filter(k=>!ubusy(U,k,d.t)),man:d.man},D);
 if(g.names.length){g.keys.forEach(k=>U.push([k,g.t]));L.push(g)}});
@@ -685,7 +698,7 @@ return o.join('\n');
 /* Збирає чернетки обох сторін у зміни, якщо їх ще не згенеровано */
 function gflush(){
 if(gd&&gd.ei===undefined)gsaveDraft();
-const D=S.gen.d,dr=S.gen.dr||{},U=[];
+const D=S.gen.d,dr=S.gen.dr||{},U=[];bufDr(dr,D,S.gen.sh);
 S.gen.sh.forEach(h=>h.keys.forEach(k=>U.push([k,h.t])));
 ['z','w'].forEach(s=>{
 const d=dr[s];if(!d||S.gen.sh.some(h=>h.side===s&&h.t===d.t))return;
@@ -748,6 +761,7 @@ b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">З�
 +'<div class="sg">'+[...new Set([ROT.includes(gd.t)?gd.t:bt,'e','p'])].map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+(ROT.includes(t)?SHN[t]+' · '+tl(TM[gd.side][t][0])+'–'+tl(TM[gd.side][t][1]):SHN[t])+'</button>').join('')+'</div>')
 +'<div class="row"><div style="flex:1"><label>Початок</label><input type="time" id="gs" value="'+gd.s+'"></div><div style="flex:1"><label>Кінець</label><input type="time" id="ge" value="'+gd.e+'"></div></div>'
 +'<label style="margin-top:6px">Кого викликати · відмічено '+cnt+'</label><div class="row"><button class="btn sec" style="flex:1" data-gall>Усіх доступних</button><button class="btn sec" style="flex:1" data-gnone>Очистити</button></div>'+leg+(wkm?(wkp.length?'<label>🔵 Вікенд WA/WB</label><div class="chips">'+chipsW+'</div>':'')+'<label>'+SIDE[gd.side].e+' '+SIDE[gd.side].k+'</label><div class="chips">'+chips+'</div>'+(oth.length?'<label>'+SIDE[os].e+' '+SIDE[os].k+'</label><div class="chips">'+chipsO+'</div>':''):'<label>'+SIDE[gd.side].e+' Своя сторона · '+SIDE[gd.side].k+'</label><div class="chips">'+chips+'</div>'+(oth.length?'<label>'+SIDE[os].e+' З іншої сторони · '+SIDE[os].k+'</label><div class="chips">'+chipsO+'</div>':'')+(wkp.length?'<label>🔵 Вікенд WA/WB · спільні для змін A, B, C</label><div class="chips">'+chipsW+'</div>':''))
++(()=>{const B=bufOf(gd.side,gd.t,D);return B.length?'<label>🔒 Буфор з магазину · '+B.length+'</label><div class="chips">'+B.map(x=>'<span class="gp on bf">🔒 '+esc(x)+'</span>').join('')+'</div><div class="pr">Магазин відправив їх на червону сторону — вони додаються в цю зміну автоматично, забрати не можна.</div>':''})()
 +'<label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gman" value="'+esc(gd.man)+'" placeholder="Напр. Ivanov Petro">'
 +'<button class="btn full" data-go style="margin-top:12px">'+(ed?'Зберегти':'Згенерувати')+'</button>'
 +'<h3 style="margin-top:16px">Повідомлення</h3>'+(mts.length>1?'<div class="sg mtb">'+mts.map(t=>'<button data-gmt="'+t+'"'+(mt===t?' class="on"':'')+'>'+MTL[t]+'</button>').join('')+'</div>':'')+'<div class="msg" id="gpv">'+esc(gmsg(gpl(),mt)||'Вибери людей — тут з’явиться повідомлення')+'</div>'
@@ -782,7 +796,7 @@ return '<h3 style="margin-top:16px">↔ Перехід на іншу сторо�
 +'<div class="row"><button class="btn" style="flex:1" data-trc>📤 Опублікувати</button><button class="btn sec" data-trx>Сховати</button></div>'}
 let trOn=false;
 $('#genwk').onclick=()=>{$('#gen').onclick();if(!gd)return;gd.side='z';gd.t='wd';const T=TM.z.wd;gd.s=T[0];gd.e=T[1];gd.pin=[];gmtSel='wd';rgm(true)};
-$('#gen').onclick=()=>{const D=$('#wd').value||td();if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true)};
+$('#gen').onclick=()=>{const D=$('#wd').value||td();if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true);bufLoad()};
 ['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='trt'||i==='trm'){const T=trSt();if(i==='trt')T.t=v;else T.m=v;save();const q=$('#trp');if(q)q.textContent=trMsg(T)||'Вибери, хто переходить';return}else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();{const q=$('#gordt');if(q){const o=(S.gen.ord||{})[gd.side]||0,c=gcnt(),m=gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;q.textContent=ordInfo(o,c+m)}}const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl(),gmtCur())||'Вибери людей — тут з’явиться повідомлення'}));
 $('#gm').onclick=e=>{
 const t=e.target,b=t.closest('button');

@@ -663,8 +663,8 @@ b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Mag
 +'<label style="margin-top:6px">Кого викликати'+(first?'':' / залишити')+' · відмічено '+cnt+'</label><div class="chips">'+ch(false)+'</div>'
 +'<label style="margin-top:6px">Запас — тільки ті, кого відмітиш сам</label><div class="chips">'+ch(true)+'</div>'
 +(w7.length?'<div class="empty rd">⚠ 7-й день '+S7W()+': '+w7.map(p=>esc(p.name)+' ('+p.s7+'-й)').join(', ')+'</div>':'')+'<label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gman" value="'+esc(gd.man)+'" placeholder="Напр. Ivanov Petro">'
-+'<button class="btn '+(gd.po?'':'sec ')+'full" data-gpo style="margin-top:12px">Продукція 🟥'+(pt?' · '+pt:'')+'</button>'
-+(gd.po?'<label style="margin-top:10px">Продукція · червона сторона — кого відправити · відмічено '+pc+'</label><div class="chips">'+chp+'</div><label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gpm" value="'+esc(gd.pm||'')+'" placeholder="Напр. Ivanov Petro">':'')
++'<button class="btn '+(gd.po?'':'sec ')+'full" data-gpo style="margin-top:12px">🟥 Буфор на продукцію'+(pt?' · '+pt:'')+'</button>'
++(gd.po?'<div class="pr" style="margin-top:10px">Буфор іде на червону сторону 🟥. Ці люди автоматично додадуться в список ранкової зміни продукції на '+fd(D)+' — лідер не зможе їх забрати.</div><label>Буфор · кого відправити · відмічено '+pc+'</label><div class="chips">'+chp+'</div><label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gpm" value="'+esc(gd.pm||'')+'" placeholder="Напр. Ivanov Petro">':'')
 +'<button class="btn full" data-go style="margin-top:12px">'+(ed?'Зберегти':'Згенерувати')+'</button>'
 +(L.length?'<div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1" data-gca>Весь день</button><button class="btn sec" style="flex:1;color:var(--rd)" data-gz>Почати заново</button></div>':'')+'</div>';
 b.firstChild.scrollTop=top?0:o;

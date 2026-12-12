@@ -948,6 +948,27 @@ Deno.serve(async (req) => {
         await wkSync(s.acc, cur?.data, body.data);
         return json({ rev, reload: fix || undefined });
       }
+      case "buf": {
+        // Буфер магазинів: кого магазин відправив на червону сторону продукції — за датами (від учора)
+        const a = await account(s.acc);
+        if (!a || a.role !== "pr") return json({ buf: {} });
+        const from = isoDay(new Date(Date.now() - 864e5));
+        const { data: rows } = await sb.from("lw_shared").select("grp, data").in("grp", ["m1", "m2"]);
+        const buf: Rec = {};
+        for (const r of rows || []) {
+          const d = r.data || {}, gens = [d.gen, ...Object.values(d.gh || {})];
+          for (const g of gens) {
+            if (!g || typeof g !== "object" || !DAY.test(String(g.d || "")) || g.d < from || !Array.isArray(g.sh)) continue;
+            for (const h of g.sh) for (const n of Array.isArray(h?.pn) ? h.pn : []) {
+              const nm = String(n || "").trim().slice(0, 120);
+              if (!nm) continue;
+              const L = buf[g.d] = buf[g.d] || [];
+              if (!L.some((x: Rec) => x.n.toLowerCase() === nm.toLowerCase())) L.push({ n: nm, g: r.grp });
+            }
+          }
+        }
+        return json({ buf });
+      }
       case "logout": {
         await sb.from("lw_sessions").delete().eq("token_hash", await sha(String(body.token)));
         if (s.tg_id) await sb.from("lw_links").delete().eq("tg_id", s.tg_id).eq("acc", s.acc);
