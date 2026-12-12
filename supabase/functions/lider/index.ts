@@ -492,7 +492,36 @@ async function coApi(body: Rec) {
         out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, co: data?.co || {},
           n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {} });
       }
-      return json({ places: out, today: now });
+      // Опубліковані списки за останні 3 дні (без тексту готових шаблонів) і документи людей від координатора
+      const [ps, dc] = await Promise.all([
+        sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").gte("updated_at", new Date(Date.now() - 3 * 864e5).toISOString()).order("updated_at", { ascending: false }).limit(300),
+        sb.from("lw_conf").select("v").eq("k", "co_docs").maybeSingle(),
+      ]);
+      let docs: Rec = {};
+      try { docs = JSON.parse(dc.data?.v || "{}") || {}; } catch { docs = {}; }
+      const posts = (ps.data || []).filter((x) => !/\|tpl\|/.test(x.key));
+      return json({ places: out, today: now, posts, docs });
+    }
+    case "co_docs": {
+      // Документи людини (координатор): [{t: назва, d: дійсний до, st: стан, note}] — зберігаються в lw_conf.co_docs
+      const key = String(body.key || "").toLowerCase().trim().slice(0, 120);
+      if (!key || !Array.isArray(body.docs)) return json({ error: "bad data" }, 400);
+      const L = body.docs.slice(0, 40).map((x: Rec) => ({
+        t: String(x?.t || "").trim().slice(0, 80), d: DAY.test(String(x?.d || "")) ? String(x.d) : "",
+        st: String(x?.st || "").slice(0, 20), note: String(x?.note || "").slice(0, 300),
+      })).filter((x: Rec) => x.t);
+      for (let i = 0; i < 5; i++) {
+        const { data } = await sb.from("lw_conf").select("v").eq("k", "co_docs").maybeSingle();
+        let all: Rec = {};
+        try { all = JSON.parse(data?.v || "{}") || {}; } catch { all = {}; }
+        const prev = data?.v ?? null;
+        if (L.length) all[key] = L; else delete all[key];
+        const v = JSON.stringify(all);
+        if (v.length > 900000) return json({ error: "Забагато документів" }, 413);
+        if (prev === null) { const r = await sb.from("lw_conf").insert({ k: "co_docs", v }); if (!r.error) return json({ ok: true, docs: L }); }
+        else { const r = await sb.from("lw_conf").update({ v }).eq("k", "co_docs").eq("v", prev).select("k"); if (!r.error && r.data?.length) return json({ ok: true, docs: L }); }
+      }
+      return json({ error: "Не вдалося зберегти, спробуй ще раз" }, 409);
     }
     case "co_off": {
       const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
