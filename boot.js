@@ -147,34 +147,41 @@ addEventListener('pagehide',()=>flush(true));
 /* ───── Акаунт: кнопка в шапці ───── */
 function accBtn(){
 const h=el('header h1');if(!h||el('#lwa'))return;
-const b=document.createElement('button');b.id='lwa';b.type='button';b.textContent='👤 '+shortLabel();b.onclick=accMenu;h.appendChild(b);
+const b=document.createElement('button');b.id='lwa';b.type='button';b.textContent='👤 '+shortLabel()+' ▾';b.onclick=accDrop;h.appendChild(b);swLoad();
 }
+/* Випадаючий список акаунтів під кнопкою: тап — і ти в іншому акаунті */
+let SWL=null;
+async function swLoad(){try{const j=await call({kind:'accounts',initData:TG?TG.initData:''});ACC=j.accounts;ROLES=j.roles;SWL=TG?ACC.filter(a=>a.trusted):[]}catch(e){}if(el('#lwdd')&&!el('#lwdd').hidden)accDrop(null,true)}
+function accDrop(e,keep){let d=el('#lwdd');
+if(!d){d=document.createElement('div');d.id='lwdd';d.hidden=true;document.body.appendChild(d);
+const st=document.createElement('style');st.textContent='#lwdd{position:fixed;z-index:45;min-width:230px;max-width:calc(100vw - 24px);max-height:70vh;overflow-y:auto;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:6px}#lwdd[hidden]{display:none}#lwdd button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--tx);font:500 15px system-ui,sans-serif;padding:11px 12px;border-radius:10px;cursor:pointer}#lwdd button:active,#lwdd button.cur{background:var(--acs)}#lwdd button.cur{color:var(--ac);font-weight:700}#lwdd hr{border:0;border-top:1px solid var(--bd);margin:4px 6px}#lwdd small{display:block;color:var(--mu);font-size:12px;padding:4px 12px}';document.head.appendChild(st);
+document.addEventListener('click',ev=>{const dd=el('#lwdd');if(!dd||dd.hidden||ev.target.closest('#lwdd,#lwa'))return;dd.hidden=true},true)}
+if(!keep&&!d.hidden){d.hidden=true;return}
+const L=(SWL||[]).filter(a=>a.id!==me.acc),cur=(ACC||[]).find(a=>a.id===me.acc);
+d.innerHTML='<button class="cur" data-dd="x">✓ '+esc(cur?cur.label:me.label||'')+'</button>'+(SWL===null?'<small>Завантаження…</small>':L.map(a=>'<button data-dd="sw" data-a="'+esc(a.id)+'">'+esc(a.label)+'</button>').join(''))
++'<hr><button data-dd="add">➕ Інший акаунт (пароль)</button><button data-dd="menu">⚙️ Резервна копія · вихід</button>';
+const r=el('#lwa').getBoundingClientRect();d.hidden=false;d.style.top=(r.bottom+6)+'px';d.style.right=Math.max(12,innerWidth-r.right)+'px';d.style.left='auto'}
+document.addEventListener('click',async e=>{const b=e.target.closest('#lwdd [data-dd]');if(!b)return;const v=b.dataset.dd,d=el('#lwdd');
+if(v==='x'){d.hidden=true;return}
+if(v==='menu'){d.hidden=true;accMenu();return}
+if(v==='add'){d.hidden=true;try{await flush()}catch(err){}SW=true;loginScreen();return}
+if(v==='sw'){if(b.disabled)return;b.disabled=true;b.textContent='Переходжу…';try{await flush()}catch(err){}
+try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:b.dataset.a});setTok(j.token);location.reload()}catch(err){d.hidden=true;SW=true;passScreen(b.dataset.a,'')}}});
 const shortLabel=()=>(me.label||'').replace('Лідер магазину ','Маг. ').replace('Лідер продукції','Прод.').replace(' · Акаунт ',' · ').replace(' · Зміна ',' · ');
 function accMenu(){
 let m=el('#lwm');if(!m){m=document.createElement('div');m.id='lwm';document.body.appendChild(m)}
 m.hidden=false;
 m.innerHTML='<div class="sh"><h3>👤 '+esc(me.label)+'</h3><div class="pr">Дані цього акаунта зберігаються на сервері й однакові на всіх телефонах, де ти в нього увійшов.</div>'
-+'<div class="pr" style="margin-top:4px">🔄 Перейти в інший акаунт</div><div id="lwsw"><div class="pr">Завантаження…</div></div>'
 +'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
 +'<button class="opt" data-lw="out" style="text-align:left;color:var(--rd)">🚪 Вийти з акаунта</button>'
 +'<button class="btn sec full" data-lw="x">Закрити</button><div class="lw-by">Lider Work · By Shevchuk Ivan · Lider</div></div>';
-swList();
 }
-/* Акаунти, у які цей Telegram уже входив паролем, — перехід одним дотиком; інші — через пароль */
-async function swList(){const box=el('#lwsw');if(!box)return;
-try{const j=await call({kind:'accounts',initData:TG?TG.initData:''});ACC=j.accounts;ROLES=j.roles}catch(e){box.innerHTML='<div class="pr">Немає зʼєднання з сервером.</div>';return}
-const L=TG?ACC.filter(a=>a.trusted&&a.id!==me.acc):[];
-box.innerHTML=L.map(a=>'<button class="opt" data-lw="sw" data-a="'+esc(a.id)+'" style="text-align:left">🔓 '+esc(a.label)+'</button>').join('')
-+'<button class="opt" data-lw="swp" style="text-align:left">➕ Інший акаунт (з паролем)</button>'
-+(TG&&!L.length?'<div class="pr">Тут зʼявляться акаунти, в які ти вже входив паролем у цьому Telegram — далі перехід без пароля.</div>':'')}
 document.addEventListener('click',async e=>{
 const m=el('#lwm');if(!m||m.hidden||!e.target.closest('#lwm'))return;
 const b=e.target.closest('[data-lw]');
 if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}
 const v=b.dataset.lw;
 if(v==='x'){m.hidden=true;return}
-if(v==='sw'){b.disabled=true;b.textContent='Переходжу…';try{await flush()}catch(err){}try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:b.dataset.a});setTok(j.token);location.reload()}catch(err){b.disabled=false;b.textContent='Не вдалося — потрібен пароль';SW=true;m.hidden=true;passScreen(b.dataset.a,'')}return}
-if(v==='swp'){try{await flush()}catch(err){}SW=true;m.hidden=true;loginScreen();return}
 if(v==='exp'){const t=localStorage.getItem(LW.key)||'';let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';return}
 if(v==='out'){if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно вийти? Тапни ще раз';return}
 await flush();try{await call({kind:'logout',token:tok})}catch(err){}
