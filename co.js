@@ -84,7 +84,7 @@ const ndOf=n=>n.d||iso(new Date(n.id));
 /* Статистика місця за місяць: години, зміни, вихідні дні тижня, прогули */
 function pstats(p,m){const M={},al=p.al||{},cano=k=>al[k]||k;
 (p.n||[]).forEach(n=>{const D=ndOf(n);if(D.slice(0,7)!==m)return;const A=n.a||{},H=n.h||{},C=n.c||{},wd=new Date(D+'T00:00').getDay();
-parseN(n.t,n.mt).forEach(r=>{const k=cano(pw(r.x).key),o=M[k]||(M[k]={h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]});
+parseN(n.t,n.mt).forEach(r=>{if(/^m/.test(p.id)&&/продукц/i.test(r.key.split('|')[0]))return;const k=cano(pw(r.x).key),o=M[k]||(M[k]={h:0,days:new Set(),sa:new Set(),su:new Set(),sh:[],ab:[]});
 if(C[r.key]){const hx=H[r.key]!=null?H[r.key]:r.hh;o.h+=hx;o.days.add(D);const z=o.sh.find(q=>q.d===D);if(z){z.h+=hx;z.sl=(z.sl||'—')+' + '+(r.sl||'—')}else o.sh.push({d:D,sl:r.sl,h:hx});if(wd===6)o.sa.add(D);if(wd===0)o.su.add(D)}
 else if(A[r.key])o.ab.push({d:D,sl:r.sl})})});
 if(p.id==='dur')durAuto(p,m,M);return M}
@@ -355,7 +355,6 @@ const hPostFor=(id,D)=>(CX.posts||[]).filter(x=>x.grp===id&&x.key.startsWith(D+'
 const hKT=k=>{const t=k.split('|')[1]||'';return t==='tr'?'Перехід':hTN[t]||t};
 /* Документи: з BHP (каска, EJE, навчання) + свої від координатора */
 const hPD=v=>{const m=String(v||'').match(/(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})/);return m?m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]):(/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'')};
-const DOCT=['Badania lekarskie','Karta pobytu','Wiza','Paszport','Umowa','Szkolenie BHP','Kask','Książeczka sanepid','PESEL','Zaświadczenie o niekaralności'];
 function hDocs(key){const L=[];P.forEach(p=>{const b=(p.bhp||{})[key],e=(p.eje||{})[key];if(b&&b.k&&!L.some(x=>x.t==='⛑ Kask'))L.push({t:'⛑ Kask',d:hPD(b.k),src:pname(p.id)});
 if(e===0&&!L.some(x=>x.eje))L.push({t:'⚡ EJE (szkolenie)',st:'немає',eje:1,src:pname(p.id)});else if(e===1&&!L.some(x=>x.eje))L.push({t:'⚡ EJE (szkolenie)',st:'є',eje:1,src:pname(p.id)})});
 return L.filter((x,i)=>!x.eje||L.findIndex(y=>y.eje)===i)}
@@ -371,19 +370,26 @@ const sat=hSat(hD),sun=dAdd(sat,1),RS=hDay(sat),RU=hDay(sun),cf=hCF(RS,RU);
 const e12=R.filter(hE12),M=hPeople(),nw=[...M.values()].filter(o=>o.pl.some(id=>{const p=P.find(x=>x.id===id);return isNewx(p,o.key)})),lv=hLeave();
 const K=(go,v,l,c)=>'<button data-hg="'+go+'"><b class="'+c+'">'+v+'</b><small>'+l+'</small></button>';
 hPostLoad(hD);el.innerHTML='<div class="hday"><button data-hd="-1" aria-label="Попередній день">‹</button><div class="hdc"><b>'+(hD===td()?'Сьогодні · ':'')+esc(hFD(hD))+' ▾</b><small>'+(hD===td()?hRot(R):'<span data-hd="0" class="hto">↩ на сьогодні</span>')+'</small><input type="date" id="hdp" value="'+hD+'" aria-label="Вибрати дату"></div><button data-hd="1" aria-label="Наступний день">›</button></div>'
-+'<div class="hkp">'+K('tot',on.length,'на роботі','')+K('home',home.length,'вдома','')+K('pubs',pubOk+'/'+HCH.length,'списки',pubOk===HCH.length?'ok':'yl')+K('ab',ab.length,'не вийшли',ab.length?'rd':'')+K('docs',dp.length,'документи',dp.length?'yl':'')+'</div>'
-+hLiveTb()+'<div class="hh">Зміни <span>тап по будь-якій цифрі</span></div><div class="htb"><div class="htr hth"><span></span><span>Ранок</span><span>Полуд.</span><span>Ніч</span><span>Список</span></div>'
-+HPL.map(([id,n])=>{const L=R.filter(r=>r.pl===id&&hOn(r)),ps=hPostFor(id,hD);return '<div class="htr"><span class="hc" data-hg="place|'+id+'">'+esc(n)+' ›</span>'+['m','d','n'].map(c=>{const x=L.filter(r=>r.col===c).length;return x?'<span class="hc" data-hg="col|'+id+'|'+c+'">'+x+'</span>':'<span class="mu">—</span>'}).join('')+(id==='dur'?'<span class="mu">—</span>':'<span class="hc '+(ps?'ok':hD<td()?'mu':'yl')+'" data-hg="pub|'+id+'">'+(ps?'✓ '+hTime(ps.updated_at):hD<td()?'—':'⏳ чекаю')+'</span>')+'</div>'}).join('')+'</div>'
-+'<div class="hh">🔵 Вікенд '+fd(sat)+'–'+fd(sun)+(cf.length?' <span class="rd">⚠ '+cf.length+'</span>':'')+'</div><div class="hwk">'+[[sat,'m','Сб ☀️'],[sat,'n','Сб 🌙'],[sun,'m','Нд ☀️'],[sun,'n','Нд 🌙']].map(([d,c,l])=>{const L=(d===sat?RS:RU).filter(r=>c==='m'?r.col!=='n':r.col==='n');return '<button data-hg="wk|'+d+'|'+c+'"><b>'+l+'</b><small>'+(L.length?L.length+' люд.':'—')+'</small></button>'}).join('')+'</div>'
-+'<div class="hh">⚠️ Увага</div><div class="hch">'+[['docs','📄 Документи',dp.length],['ab','★ Не вийшли',ab.length],['home','🏠 Вдома',home.length],['e12','⏳ На 12 год',e12.length],['nx','🚶 Не залишились на 12',R.filter(hNX).length],['low','⏬ Мало годин',5],['new','🆕 Нові',nw.length],['leave','🚪 Остання зміна',lv.length],['cf','⚠ Сб ніч → Нд ранок',cf.length]].map(([g,l,n])=>'<button data-hg="'+g+'"'+(n?'':' class="z"')+'>'+l+' <b>'+n+'</b></button>').join('')+'</div>'
++'<div class="hkp">'+K('tot',on.length,'на роботі','')+K('lv||wait',hLvSet(hD).filter(r=>r.lv==='wait').length,hD===td()?'ще вийдуть':'не відмічені','')+K('pubs',pubOk+'/'+HCH.length,'списки',pubOk===HCH.length?'ok':'yl')+K('ab',ab.length,'не вийшли',ab.length?'rd':'')+K('docs',dp.length,'документи',dp.length?'yl':'')+'</div>'
++hLiveTb()+'<div class="hh">🔵 Вікенд '+fd(sat)+'–'+fd(sun)+(cf.length?' <span class="rd">⚠ '+cf.length+'</span>':'')+'</div><div class="hwk">'+[[sat,'m','Сб ☀️'],[sat,'n','Сб 🌙'],[sun,'m','Нд ☀️'],[sun,'n','Нд 🌙']].map(([d,c,l])=>{const L=(d===sat?RS:RU).filter(r=>c==='m'?r.col!=='n':r.col==='n');return '<button data-hg="wk|'+d+'|'+c+'"><b>'+l+'</b><small>'+(L.length?L.length+' люд.':'—')+'</small></button>'}).join('')+'</div>'
++'<div class="hh">⚠️ Увага</div><div class="hch">'+[['docs','📄 Документи',dp.length],['ab','★ Не вийшли',ab.length],['often','🔁 Часто не виходять',hOften().length],['home','🏠 Вдома',home.length],['e12','⏳ На 12 год',e12.length],['nx','🚶 Не залишились на 12',R.filter(hNX).length],['low','⏬ Мало годин',5],['new','🆕 Нові',nw.length],['leave','🚪 Остання зміна',lv.length],['cf','⚠ Сб ніч → Нд ранок',cf.length]].map(([g,l,n])=>'<button data-hg="'+g+'"'+(n?'':' class="z"')+'>'+l+' <b>'+n+'</b></button>').join('')+'</div>'
++'<div class="hh">📊 Звіти</div>'+hR('hrs|'+hD.slice(0,7),'Години за '+esc(mlabel(hD.slice(0,7))),'по кожній людині й місцю · файл Excel у бот')
 +'<div class="hh">🔍 Пошук</div><input type="search" id="hq" placeholder="Прізвище або ім’я — по всіх змінах і магазинах" autocomplete="off"><div id="hres"></div>'}
 function hLvSet(D){if(D===td())return hLive();return hDay(D).map(r=>({...r,lv:r.st==='in'?'work':r.st==='ab'?'ab':r.st==='nx'?'done':'wait'}))}
 const hLvN={work:'Працюють',wait:'Ще вийдуть',done:'Пішли додому',ab:'Не вийшли',nm:'Зміна минула, але не відмічені'},hLvP={work:'Вийшли',wait:'Не відмічені',done:'Пішли',ab:'Не вийшли'};
 function hLiveTb(){const T=hD===td(),L=hLvSet(hD),C=['work','wait',T?'done':'ab'],N=T?hLvN:hLvP,cl={work:'ok',wait:'',done:'mu',ab:'rd'};
 const cell=(id,k,n)=>n?'<span class="hc '+cl[k]+'" data-hg="lv|'+id+'|'+k+'">'+n+'</span>':'<span class="mu">—</span>';
 return '<div class="hh">'+(T?'👥 Зараз по місцях':'👥 По місцях за день')+' <span>'+(T?'оновлюється з впущанням':'')+'</span></div><div class="htb hlv"><div class="htr hth"><span></span>'+C.map(k=>'<span>'+N[k]+'</span>').join('')+'</div>'
-+HPL.map(([id,n])=>{const A=L.filter(r=>r.pl===id);return '<div class="htr"><span class="hc" data-hg="lv|'+id+'|">'+esc(n)+' ›</span>'+C.map(k=>cell(id,k,A.filter(r=>r.lv===k).length)).join('')+'</div>'}).join('')
++HPL.map(([id,n])=>{const A=L.filter(r=>r.pl===id);return '<div class="htr"><span class="hc" data-hg="place|'+id+'">'+esc(n)+' ›</span>'+C.map(k=>cell(id,k,A.filter(r=>r.lv===k).length)).join('')+'</div>'}).join('')
 +'<div class="htr hsum"><span>Разом</span>'+C.map(k=>cell('',k,L.filter(r=>r.lv===k).length)).join('')+'</div></div>'}
+/* ★ за місяць (по днях, одна людина — раз на день) */
+function hOften(){const m=hD.slice(0,7);return hC('of'+m+hD,()=>{const A={};P.forEach(p=>{if(!HPL.some(x=>x[0]===p.id))return;const S=pstats(p,m);Object.entries(S).forEach(([k,o])=>{o.ab.forEach(x=>{if(x.d>hD)return;const a=A[k]||(A[k]={k,d:new Set(),pl:new Set()});a.d.add(x.d);a.pl.add(p.id)})})});
+return Object.values(A).filter(a=>a.d.size>=2).map(a=>({...a,n:a.d.size,d:[...a.d].sort()})).sort((a,b)=>b.n-a.n)})}
+const HXN=[['pr-a','Зм А'],['pr-b','Зм Б'],['pr-c','Зм С'],['m1','Маг. 1'],['m2','Маг. 2'],['dur','DUR']];
+function hHrs(m){return hC('hr'+m,()=>{const R={};HXN.forEach(([id])=>{const p=P.find(x=>x.id===id);if(!p)return;const S=pstats(p,m);Object.entries(S).forEach(([k,o])=>{if(!o.h&&!o.ab.length)return;const r=R[k]||(R[k]={k,name:hNm(k),pl:{},h:0,s:new Set(),ab:new Set()});r.pl[id]=(r.pl[id]||0)+o.h;r.h+=o.h;o.days.forEach(d=>r.s.add(d));o.ab.forEach(x=>r.ab.add(x.d))})});
+return Object.values(R).sort((a,b)=>a.name.localeCompare(b.name,'pl'))})}
+function hCsv(m){const n=x=>String(Math.round(x*100)/100).replace('.',','),q=x=>'"'+String(x).replace(/"/g,'""')+'"';
+return [['Прізвище Ім’я'].concat(HXN.map(x=>x[1]),['Разом год','Днів','★ Не вийшов']).map(q).join(';')].concat(hHrs(m).map(r=>[q(r.name)].concat(HXN.map(([id])=>r.pl[id]?n(r.pl[id]):''),[n(r.h),r.s.size,r.ab.size||'']).join(';'))).join('\r\n')}
 /* Списки за давніші дні підвантажуємо з сервера (на старті є лише останні 3 дні) */
 const hPL={};
 function hPostLoad(D){if(hPL[D]||D>=dAdd(td(),-2))return;hPL[D]=1;api({kind:'co_posts',d:D}).then(j=>{const have=new Set(CX.posts.map(x=>x.grp+'|'+x.key));(j.posts||[]).forEach(x=>{if(!have.has(x.grp+'|'+x.key))CX.posts.push(x)});if(hD===D)rh()}).catch(()=>{hPL[D]=0})}
@@ -403,6 +409,10 @@ const hKV=L=>'<div class="hkv">'+L.map(([v,l,c,g])=>(g?'<button data-hg="'+g+'">
 const hSec=t=>'<div class="hh2">'+t+'</div>';
 function hNm(k){const o=hPeople().get(k);return o?o.name:k}
 const HV={
+often(){const L=hOften();return['Часто не виходять · '+mlabel(hD.slice(0,7)),L.map(a=>hR('person|'+a.k,esc(hNm(a.k))+hBd(a.k),[...a.pl].map(hShort).join(', ')+' · '+a.d.map(fd).join(', '),'<span class="rd">★ '+a.n+'</span>')).join('')||'<div class="empty">Ніхто не пропускав 2+ рази 👍</div>'+'<p class="hint">Люди, які цього місяця не вийшли 2 і більше разів (до вибраної дати).</p>']},
+hrs(m){const L=hHrs(m),T=L.reduce((a,r)=>a+r.h,0);return['Години · '+mlabel(m),'<button class="btn full" data-hxl="'+m+'" style="margin-bottom:10px">⬇️ Надіслати Excel у бот</button>'+hKV([[L.length,'людей'],[f(T),'годин разом']])
++HXN.map(([id,nm])=>{const A=L.filter(r=>r.pl[id]);return A.length?hR('',esc(nm),A.length+' людей',f(A.reduce((a,r)=>a+r.pl[id],0))+' год'):''}).join('')+hSec('Люди')+L.map(r=>hR('person|'+r.k,esc(r.name)+hBd(r.k),Object.keys(r.pl).filter(id=>r.pl[id]).map(id=>hShort(id)+' '+f(r.pl[id])).join(' · ')+(r.ab.size?' · <span class="rd">★ '+r.ab.size+'</span>':''),f(r.h)+' год')).join('')
++'<p class="hint">Буфер з магазину рахується на продукцію. DUR — автоматично за будні.</p>']},
 lv(id,k){const T=hD===td(),N=T?hLvN:hLvP,L=hLvSet(hD).filter(r=>(!id||r.pl===id)&&(!k||r.lv===k)),K=k?[k]:['work','wait','done','nm','ab'];
 const sub=r=>(id?'':esc(hShort(r.pl))+' · ')+(hSD[r.sd]||'')+' '+(r.auto?'DUR · авто':(hTN[r.t]||'')+' '+hTm(r))+(r.lv==='wait'&&T?' · ще не відмічений':'')+(r.lv==='work'&&T&&r.e?' · до '+r.e:'')+' · '+hStL(r);
 return[(id?pname(id):'Усі місця')+' · '+(T?'зараз':fd(hD))+(k?' · '+N[k]:''),K.map(c=>{const A=L.filter(r=>r.lv===c);return A.length?hSec(N[c]+' · '+A.length)+A.map(r=>hPR(r,sub(r))).join(''):''}).join('')||'<div class="empty">Нікого</div>'
@@ -412,7 +422,7 @@ allc(c){const R=hDay(hD).filter(r=>r.col===c);return[hCL[c]+' · усі місц
 place(id){const R=hDay(hD).filter(r=>r.pl===id),home=hHome(hD).filter(o=>o.pl===id),ps=hPosts(id,hD);
 return[pname(id)+' · '+fd(hD),hKV([[R.filter(r=>hOn(r)).length,'на роботі','','pl|'+id+'||on'],[R.filter(r=>r.st==='in').length,'впущено','ok','pl|'+id+'||in'],[R.filter(r=>r.st==='ab').length,'не вийшли','rd','pl|'+id+'||ab'],[home.length,'вдома','','homep|'+id]].concat(R.some(hNX)?[[R.filter(hNX).length,'не залишились на 12','yl','pl|'+id+'||nx']]:[]))
 +['m','d','n'].map(c=>{const L=R.filter(r=>r.col===c);return L.length?hR('col|'+id+'|'+c,hCL[c],[...new Set(L.map(r=>(hTN[r.t]||'')+' '+(hSD[r.sd]||'')+' '+hTm(r)))].join(' · '),L.filter(r=>hOn(r)).length):''}).join('')
-+(home.length?hR('homep|'+id,'🏠 Вдома','вихідні, відоволовані, вільні',home.length):'')+(id==='dur'?'':hR('pub|'+id,'📤 Опубліковані списки',ps.length?ps.length+' за день · останній о '+hTime(ps[0].updated_at):'ще нічого')) ]},
++hR('lv|'+id+'|',hD===td()?'👥 Зараз':'👥 За день',hD===td()?'працюють · ще вийдуть · пішли':'вийшли · не відмічені · не вийшли')+(home.length?hR('homep|'+id,'🏠 Вдома','вихідні, відоволовані, вільні',home.length):'')+(id==='dur'?'':hR('pub|'+id,'📤 Опубліковані списки',ps.length?ps.length+' за день · останній о '+hTime(ps[0].updated_at):'ще нічого')) ]},
 col(id,c){const L=hDay(hD).filter(r=>r.pl===id&&r.col===c),grp={};L.forEach(r=>{const g=r.t+'|'+r.sd;(grp[g]=grp[g]||[]).push(r)});
 return[hShort(id)+' · '+hCL[c],hKV([[L.filter(r=>hOn(r)).length+' / '+L.length,'вийшли / у списку','','pl|'+id+'|'+c+'|on'],[L.filter(r=>r.st==='in').length,'впущено','ok','pl|'+id+'|'+c+'|in'],[L.filter(r=>r.st==='ab').length,'не вийшли','rd','pl|'+id+'|'+c+'|ab'],[L.filter(r=>hE12(r)).length,'на 12 год','yl','pl|'+id+'|'+c+'|e12']])
 +Object.entries(grp).map(([g,A])=>hSec((hSD[A[0].sd]||'')+' '+(hTN[A[0].t]||'')+' '+hTm(A[0])+' · '+A.length)+A.map(r=>hPR(r,'до '+(r.e||'—')+' · '+hStL(r)+' · '+f((hMonth(hD.slice(0,7))[r.k]||{h:0}).h)+' год/міс')).join('')).join('')]},
@@ -447,25 +457,17 @@ return[o.name,'<div class="hpl">'+plTags(o.pl)+hBd(k)+'</div>'+hKV([[r0?(r0.st==
 +((ad||ls)?hSec('Дати')+(ad?'<div class="hrw"><span class="t">📅 Додано<small>'+fd(ad)+'.'+ad.slice(0,4)+'</small></span></div>':'')+(ls?'<div class="hrw"><span class="t">🚶 Остання зміна<small>'+fd(ls)+'.'+ls.slice(0,4)+'</small></span></div>':''):'')
 +'<button class="btn sec full" data-hoff="'+esc(k)+'" style="margin-top:12px">📅 Дати вихідний</button>']}
 };
-let hDE=null;
-function hDEform(){return hDE.L.map((x,i)=>'<div class="hde"><input type="text" list="hdt" data-de="t" data-i="'+i+'" value="'+esc(x.t)+'" placeholder="Назва документа"><div class="row" style="gap:6px;margin-top:6px"><input type="date" data-de="d" data-i="'+i+'" value="'+esc(x.d||'')+'" aria-label="Дійсний до"><select data-de="st" data-i="'+i+'">'+[['','стан —'],['є','є'],['подано','подано'],['немає','немає']].map(([v,l])=>'<option value="'+v+'"'+(x.st===v?' selected':'')+'>'+l+'</option>').join('')+'</select><button class="btn sec" data-hdx="'+i+'" aria-label="Видалити">🗑</button></div><input type="text" data-de="note" data-i="'+i+'" value="'+esc(x.note||'')+'" placeholder="Примітка (номер, де лежить…)" style="margin-top:6px"></div>').join('')
-+'<datalist id="hdt">'+[...new Set(DOCT.concat(Object.values(CX.docs).flat().map(x=>x.t)))].map(t=>'<option value="'+esc(t)+'">').join('')+'</datalist>'
-+'<button class="btn sec full" data-hda style="margin:8px 0">➕ Ще документ</button><button class="btn full" data-hds>💾 Зберегти</button><p class="hint">«Дійсний до» — бот підсвітить за 14 днів і коли прострочено. Назву можна вибрати зі списку або написати свою.</p>'}
 function hShow(){const ov=$('#hsh');const v=hST[hST.length-1];if(!v){ov.hidden=true;return}
 const fn=HV[v[0]];if(!fn){hST.pop();return hShow()}const[t,h]=fn(...v.slice(1));
 ov.innerHTML='<div class="sh big"><div class="hshh"><button class="btn sec" data-hb aria-label="Назад"'+(hST.length>1?'':' style="visibility:hidden"')+'>←</button><b>'+esc(t)+'</b><button class="btn sec" data-hx aria-label="Закрити">×</button></div>'+h+'</div>';ov.hidden=false;ov.firstChild.scrollTop=0}
 function hGo(...v){hST.push(v);hShow()}
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-hg],[data-hd],[data-hb],[data-hx],[data-hoff],[data-hda],[data-hdx],[data-hds]');if(!b||!b.closest('#h,#hsh'))return;
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-hg],[data-hd],[data-hb],[data-hx],[data-hoff],[data-hxl]');if(!b||!b.closest('#h,#hsh'))return;
 if(b.dataset.hd){hD=+b.dataset.hd?dAdd(hD,+b.dataset.hd):td();rh();return}
 if(b.hasAttribute('data-hx')){hST=[];hShow();return}
 if(b.hasAttribute('data-hb')){hST.pop();hShow();return}
 if(b.dataset.hoff){const k=b.dataset.hoff;hST=[];hShow();sel=people().find(x=>x.key===k)||null;rg={a:null,b:null};cmo=td().slice(0,7);document.querySelector('.tabs [data-t="v"]').click();rv();return}
-if(b.hasAttribute('data-hda')){hDE.L.push({t:'',d:'',st:'',note:''});hRe();return}
-if(b.dataset.hdx){hDE.L.splice(+b.dataset.hdx,1);hRe();return}
-if(b.hasAttribute('data-hds')){const L=hDE.L.filter(x=>x.t.trim());busy(b,true);try{const j=await api({kind:'co_docs',key:hDE.k,docs:L});if(j.docs.length)CX.docs[hDE.k]=j.docs;else delete CX.docs[hDE.k];hVer++;LW.toast('✓ Документи збережено');hST.pop();hShow();rh()}catch(err){LW.toast(err.message,4000);busy(b,false)}return}
+if(b.dataset.hxl){const m=b.dataset.hxl;busy(b,true,'Надсилаю…');try{await api({kind:'co_file',name:'Godziny_'+m+'.csv',text:hCsv(m),caption:'📊 Години за '+mlabel(m)});LW.toast('✓ Файл надіслано в бот',3500)}catch(err){const bl=new Blob(['\ufeff'+hCsv(m)],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Godziny_'+m+'.csv';a.click();LW.toast(err.message,4500)}busy(b,false);return}
 if(b.dataset.hg){const a=b.dataset.hg.split('|');if(b.closest('#h'))hST=[];hGo(...a)}});
-function hRe(){const v=hST[hST.length-1];if(v&&v[0]==='dedit'){const box=$('#hsh .sh'),hd=box.firstChild;box.innerHTML='';box.appendChild(hd);box.insertAdjacentHTML('beforeend',hDEform())}}
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.de&&hDE){hDE.L[+t.dataset.i][t.dataset.de]=t.value;return}
+document.addEventListener('input',e=>{const t=e.target;
 if(t.id==='hq'){const q=t.value.trim().toLowerCase(),M=hPeople(),R=hDay(hD),T=hMonth(hD.slice(0,7));$('#hres').innerHTML=q?[...M.values()].filter(o=>o.key.includes(q)).slice(0,10).map(o=>{const r=R.find(x=>x.k===o.key);return hR('person|'+o.key,esc(o.name)+hBd(o.key),o.pl.map(hShort).join(', ')+' · '+(r?(hTN[r.t]||'')+' до '+(r.e||'—'):'вдома')+' · '+f((T[o.key]||{h:0}).h)+' год/міс')}).join('')||'<div class="empty">Нікого не знайдено</div>':''}});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.de&&hDE)hDE.L[+t.dataset.i][t.dataset.de]=t.value});
 $('#hsh').addEventListener('click',e=>{if(e.target.id==='hsh'){hST=[];hShow()}});

@@ -364,6 +364,42 @@ async function notifyPlaces(ids: string[], text: string) {
   }
   return n;
 }
+// ★ Не вийшли: координаторам у бот одне повідомлення на впущання, далі воно лише оновлюється
+async function abNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | undefined) {
+  try {
+    if (!TOKEN || !Array.isArray(newN) || !newN.length) return;
+    const from = isoDay(new Date(Date.now() - 864e5)), old = new Map((oldN || []).map((n) => [n?.id, n]));
+    const keys = (n: Rec) => Object.keys((n && n.a) || {}).filter((k) => n.a[k]).sort();
+    const ch = newN.filter((n) => n && typeof n.d === "string" && n.d >= from && JSON.stringify(keys(n)) !== JSON.stringify(keys(old.get(n.id) || {})));
+    if (!ch.length) return;
+    const cos = (await accounts()).filter((a) => a.role === "co").map((a) => a.id);
+    if (!cos.length) return;
+    const { data: ln } = await sb.from("lw_links").select("tg_id").in("acc", cos);
+    const ids = [...new Set((ln || []).map((l) => l.tg_id))];
+    if (!ids.length) return;
+    const pn = ({ "pr-a": "Зміна А", "pr-b": "Зміна Б", "pr-c": "Зміна С", m1: "Магазин 1", m2: "Магазин 2", dur: "DUR" } as Rec)[pid] || pid;
+    for (const n of ch) {
+      const K = keys(n), lines = String(n.t || "").split("\n");
+      const nm = (k: string) => { const q = k.split("|").pop() || k; const l = lines.find((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim().toLowerCase().startsWith(q)); return l ? l.replace(/^\s*\d+[.)]\s*/, "").replace(/\s*-\s*lider\s*$/i, "").trim() : q.replace(/(^|\s)\S/g, (c) => c.toUpperCase()); };
+      const mt = n.mt && typeof n.mt === "object" ? Object.values(n.mt).map((m: any) => m && m.s ? m.s + "–" + m.e : "").filter(Boolean).join(", ") : "";
+      const head = `<b>★ Не вийшли · ${esc(pn)} · ${fdm(n.d)}</b>\n${esc(lines[0] || "")}${mt ? " · " + esc(mt) : ""}`;
+      const text = K.length ? head + `\n\n` + K.map((k, i) => `${i + 1}. ${esc(nm(k))}`).join("\n") : head + `\n\n✓ Відмітки знято — усі вийшли`;
+      const ck = `abmsg|${pid}|${n.id}`;
+      const { data: c0 } = await sb.from("lw_conf").select("v").eq("k", ck).maybeSingle();
+      let M: Rec = {};
+      try { M = JSON.parse(c0?.v || "{}") || {}; } catch { M = {}; }
+      if (!K.length && !Object.keys(M).length) continue;
+      const mk = kb([[{ text: "🗂 Відкрити панель координатора", web_app: { url: appFor("co") } }]]);
+      for (const id of ids) {
+        if (M[id]) { const r = await tg("editMessageText", { chat_id: id, message_id: M[id], text, parse_mode: "HTML", reply_markup: mk }); if (r.ok || /not modified/i.test(r.description || "")) continue; }
+        if (!K.length) continue;
+        const r = await tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", reply_markup: mk });
+        if (r.ok) M[id] = r.result.message_id;
+      }
+      await sb.from("lw_conf").upsert({ k: ck, v: JSON.stringify(M) });
+    }
+  } catch (e) { console.error("abNotify", e); }
+}
 // Телефон лідера зберігає свої дані: записи координатора лишаються, навіть якщо телефон бачив старі дані.
 // base — rev, який бачив телефон. Повертає true, якщо щось виправлено (телефону варто перезавантажитись).
 // Поля людини, які пише координатор (камізелька, шафка, EJE, BHP): co.pv[поле][людина] = rev запису
@@ -482,7 +518,7 @@ async function wkSync(src: string, oldD: Rec | null | undefined, newD: Rec | nul
     });
   } catch (e) { console.error("wkSync", e); }
 }
-async function coApi(body: Rec) {
+async function coApi(body: Rec, s: { acc: string; tg_id: number | null }) {
   const now = isoDay(new Date());
   switch (body.kind) {
     case "co_load": {
@@ -493,14 +529,9 @@ async function coApi(body: Rec) {
           n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {}, rot: data?.rot || null });
       }
       // Опубліковані списки за останні 3 дні (без тексту готових шаблонів) і документи людей від координатора
-      const [ps, dc] = await Promise.all([
-        sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").gte("updated_at", new Date(Date.now() - 3 * 864e5).toISOString()).order("updated_at", { ascending: false }).limit(300),
-        sb.from("lw_conf").select("v").eq("k", "co_docs").maybeSingle(),
-      ]);
-      let docs: Rec = {};
-      try { docs = JSON.parse(dc.data?.v || "{}") || {}; } catch { docs = {}; }
-      const posts = (ps.data || []).filter((x) => !/\|tpl\|/.test(x.key));
-      return json({ places: out, today: now, posts, docs });
+      const ps = await sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").gte("updated_at", new Date(Date.now() - 3 * 864e5).toISOString()).order("updated_at", { ascending: false }).limit(300);
+      const posts = (ps.data || []).filter((x) => !/\|tpl/.test(x.key));
+      return json({ places: out, today: now, posts, docs: {} });
     }
     case "co_posts": {
       // Опубліковані списки за будь-який день (для перегляду минулих днів)
@@ -509,26 +540,17 @@ async function coApi(body: Rec) {
       const { data } = await sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").like("key", d + "|%").order("updated_at", { ascending: false }).limit(60);
       return json({ posts: (data || []).filter((x) => !/\|tpl/.test(x.key)) });
     }
-    case "co_docs": {
-      // Документи людини (координатор): [{t: назва, d: дійсний до, st: стан, note}] — зберігаються в lw_conf.co_docs
-      const key = String(body.key || "").toLowerCase().trim().slice(0, 120);
-      if (!key || !Array.isArray(body.docs)) return json({ error: "bad data" }, 400);
-      const L = body.docs.slice(0, 40).map((x: Rec) => ({
-        t: String(x?.t || "").trim().slice(0, 80), d: DAY.test(String(x?.d || "")) ? String(x.d) : "",
-        st: String(x?.st || "").slice(0, 20), note: String(x?.note || "").slice(0, 300),
-      })).filter((x: Rec) => x.t);
-      for (let i = 0; i < 5; i++) {
-        const { data } = await sb.from("lw_conf").select("v").eq("k", "co_docs").maybeSingle();
-        let all: Rec = {};
-        try { all = JSON.parse(data?.v || "{}") || {}; } catch { all = {}; }
-        const prev = data?.v ?? null;
-        if (L.length) all[key] = L; else delete all[key];
-        const v = JSON.stringify(all);
-        if (v.length > 900000) return json({ error: "Забагато документів" }, 413);
-        if (prev === null) { const r = await sb.from("lw_conf").insert({ k: "co_docs", v }); if (!r.error) return json({ ok: true, docs: L }); }
-        else { const r = await sb.from("lw_conf").update({ v }).eq("k", "co_docs").eq("v", prev).select("k"); if (!r.error && r.data?.length) return json({ ok: true, docs: L }); }
-      }
-      return json({ error: "Не вдалося зберегти, спробуй ще раз" }, 409);
+    case "co_file": {
+      // Звіт (CSV для Excel) — бот надсилає файлом координатору в особистий чат
+      const name = String(body.name || "zvit.csv").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 80), text = String(body.text || "");
+      if (!text || text.length > 2_000_000) return json({ error: "bad data" }, 400);
+      if (!s.tg_id) return json({ error: "Відкрий панель через бота в Telegram, щоб отримати файл" }, 400);
+      const fd = new FormData();
+      fd.append("chat_id", String(s.tg_id));
+      fd.append("caption", String(body.caption || "").slice(0, 900));
+      fd.append("document", new Blob(["\ufeff" + text], { type: "text/csv" }), name);
+      const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendDocument`, { method: "POST", body: fd }).then((x) => x.json()).catch(() => ({ ok: false }));
+      return r.ok ? json({ ok: true }) : json({ error: "Не вдалося надіслати файл: " + (r.description || "помилка") }, 502);
     }
     case "co_off": {
       const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
@@ -868,7 +890,7 @@ Deno.serve(async (req) => {
     if (String(body.kind || "").startsWith("co_")) {
       const a = await account(s.acc);
       if (!a || a.role !== "co") return json({ error: "forbidden" }, 403);
-      return await coApi(body);
+      return await coApi(body, s);
     }
     // Додаткові розділи: Magazyn weekend — лише лідерам магазину 1 і 2
     if (body.slot !== undefined && ["load", "rev", "save"].includes(body.kind)) {
@@ -924,6 +946,8 @@ Deno.serve(async (req) => {
       if (empty) return json({ rev: rev + 1, srev, sprev: srev, reload: fix || undefined });
       const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
       if (error) throw error;
+      const nN = Array.isArray(sp.nu) ? sp.nu : Array.isArray(sp.set?.n) ? sp.set.n : null;
+      if (nN) await abNotify(grp, sh?.data?.n, nN);
       const x = Array.isArray(r) ? r[0] : r;
       return json({ rev: rev + 1, srev: Number(x.srev), sprev: fix ? -1 : Number(x.sprev), reload: fix || undefined });
     }
@@ -953,6 +977,7 @@ Deno.serve(async (req) => {
         const up = await sb.from("lw_state").upsert({ acc: s.acc, data: body.data, rev, updated_at: new Date().toISOString() });
         if (up.error) throw up.error;
         await wkSync(s.acc, cur?.data, body.data);
+        if (/^pr-/.test(s.acc)) await abNotify(s.acc, cur?.data?.n, body.data.n);
         return json({ rev, reload: fix || undefined });
       }
       case "buf": {
