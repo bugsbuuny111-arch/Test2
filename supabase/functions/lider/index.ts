@@ -518,7 +518,7 @@ async function wkSync(src: string, oldD: Rec | null | undefined, newD: Rec | nul
     });
   } catch (e) { console.error("wkSync", e); }
 }
-async function coApi(body: Rec, s: { acc: string; tg_id: number | null }) {
+async function coApi(body: Rec) {
   const now = isoDay(new Date());
   switch (body.kind) {
     case "co_load": {
@@ -531,7 +531,7 @@ async function coApi(body: Rec, s: { acc: string; tg_id: number | null }) {
       // Опубліковані списки за останні 3 дні (без тексту готових шаблонів) і документи людей від координатора
       const ps = await sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").gte("updated_at", new Date(Date.now() - 3 * 864e5).toISOString()).order("updated_at", { ascending: false }).limit(300);
       const posts = (ps.data || []).filter((x) => !/\|tpl/.test(x.key));
-      return json({ places: out, today: now, posts, docs: {} });
+      return json({ places: out, today: now, posts });
     }
     case "co_posts": {
       // Опубліковані списки за будь-який день (для перегляду минулих днів)
@@ -539,18 +539,6 @@ async function coApi(body: Rec, s: { acc: string; tg_id: number | null }) {
       if (!DAY.test(d)) return json({ error: "bad date" }, 400);
       const { data } = await sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").like("key", d + "|%").order("updated_at", { ascending: false }).limit(60);
       return json({ posts: (data || []).filter((x) => !/\|tpl/.test(x.key)) });
-    }
-    case "co_file": {
-      // Звіт (CSV для Excel) — бот надсилає файлом координатору в особистий чат
-      const name = String(body.name || "zvit.csv").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 80), text = String(body.text || "");
-      if (!text || text.length > 2_000_000) return json({ error: "bad data" }, 400);
-      if (!s.tg_id) return json({ error: "Відкрий панель через бота в Telegram, щоб отримати файл" }, 400);
-      const fd = new FormData();
-      fd.append("chat_id", String(s.tg_id));
-      fd.append("caption", String(body.caption || "").slice(0, 900));
-      fd.append("document", new Blob(["\ufeff" + text], { type: "text/csv" }), name);
-      const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendDocument`, { method: "POST", body: fd }).then((x) => x.json()).catch(() => ({ ok: false }));
-      return r.ok ? json({ ok: true }) : json({ error: "Не вдалося надіслати файл: " + (r.description || "помилка") }, 502);
     }
     case "co_off": {
       const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
@@ -890,7 +878,7 @@ Deno.serve(async (req) => {
     if (String(body.kind || "").startsWith("co_")) {
       const a = await account(s.acc);
       if (!a || a.role !== "co") return json({ error: "forbidden" }, 403);
-      return await coApi(body, s);
+      return await coApi(body);
     }
     // Додаткові розділи: Magazyn weekend — лише лідерам магазину 1 і 2
     if (body.slot !== undefined && ["load", "rev", "save"].includes(body.kind)) {
@@ -1005,12 +993,6 @@ Deno.serve(async (req) => {
         await sb.from("lw_sessions").delete().eq("token_hash", await sha(String(body.token)));
         if (s.tg_id) await sb.from("lw_links").delete().eq("tg_id", s.tg_id).eq("acc", s.acc);
         return json({ ok: true });
-      }
-      case "group": {
-        const a = await account(s.acc);
-        if (!a?.grp) return json({ none: true });
-        const { data: g } = await sb.from("lw_groups").select("title").eq("grp", a.grp).maybeSingle();
-        return json(g ? { title: g.title } : { none: true });
       }
       case "gsend": {
         const a = await account(s.acc);

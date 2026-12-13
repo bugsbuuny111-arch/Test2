@@ -13,12 +13,12 @@ return{name:s,lider,key:s.toLowerCase()}}
 function groups(w){const G=[];let g=null;(w||'').split('\n').forEach((raw,i)=>{const l=raw.trim();if(!l)return;const m=l.match(NUM);
 if(m){if(!g){g={h:'',i:-1,p:[]};G.push(g)}const p=pw(m[2]);if(p.key)g.p.push({...p,line:i,x:m[2]})}else{g={h:l,i,p:[]};G.push(g)}});return G}
 function renum(w){let c=0;return w.split('\n').map(l=>{const m=l.match(NUM);return m?(++c)+'. '+m[2]:l}).join('\n')}
-let CX={posts:[],docs:{}},hVer=0,P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
+let CX={posts:[]},hVer=0,P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=mo,rg={a:null,b:null};
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=28')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
-const j=await api({kind:'co_load'});P=j.places;CX={posts:(j.posts||[]).filter(x=>!/\|tpl/.test(x.key)),docs:j.docs||{}};hVer++;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=29')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+const j=await api({kind:'co_load'});P=j.places;CX={posts:(j.posts||[]).filter(x=>!/\|tpl/.test(x.key))};hVer++;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
 const pname=id=>(P.find(p=>p.id===id)||{}).name||id;
@@ -307,7 +307,6 @@ const hShort=id=>(HPL.find(x=>x[0]===id)||[id,pname(id)])[1];
 const hByStart=sl=>{const m=String(sl||'').match(/^(\d{1,2})/);const h=m?+m[1]:8;return h<10?'m':h<17?'d':'n'};
 const hDow=D=>new Date(D+'T00:00').getDay();
 const hSat=D=>{const g=hDow(D);return dAdd(D,g===0?-1:6-g)};
-const hLoc=s=>{const d=new Date(s);return iso(d)};
 const hTime=s=>new Date(s).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
 const hFD=D=>new Date(D+'T00:00').toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'2-digit'});
 const hDays=D=>Math.round((new Date(D+'T00:00')-new Date(hD+'T00:00'))/864e5);

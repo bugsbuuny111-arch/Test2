@@ -639,7 +639,6 @@ const n=Math.round((dd(D)-dd(td()))/DAY);
 return n===0?'Сьогодні':n===1?'Завтра':'';
 }
 function gcnt(){const D=S.gen.d,tk=gtaken(),ppl=gall(D,gd.side).filter(p=>!tk.has(p.key));return gd.pin.filter(k=>ppl.some(p=>p.key===k&&!(p.off||noMo(p,gd.t)))).length}
-function ordInfo(o,t){if(!o)return '';return t===o?'✓ Вистачає: '+t+' з '+o:t>o?'Більше за замовлення: '+t+' з '+o+' (+'+(t-o)+')':'Вибрано '+t+' з '+o+' · бракує '+(o-t)}
 const BASE=['m','d','n'];
 const gtype=()=>gd?gd.t:(S.gen.sh.length?S.gen.sh[S.gen.sh.length-1].t:'m');
 const sideSort=(a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s);
@@ -653,7 +652,6 @@ function trAuto(L){const out={};
 return Object.values(out)}
 const numL=a=>a.map((x,j)=>(j+1)+'. '+x);
 const plV=(a,one,many)=>a.length>1?many:one;
-const DOWN=['Неділя','Понеділок','Вівторок','Середа','Четвер','Пʼятниця','Субота'];
 /* Вікенд — як пишуть лідери: «Субота 06:00-18:00 … Видача айді до 05:35‼️» */
 function wkMsg(L,t){const hs=L.filter(h=>h.t===t&&h.names.length);if(!hs.length)return '';const dn=wkDay(t)==='u'?'Неділя':'Субота';
 return hs.map(h=>dn+' '+h.s+'-'+h.e+'\n\n'+numL(h.names).join('\n')+'\n\nВидача айді до '+hmf((ms(h.s)-25+1440)%1440).padStart(5,'0')+'‼️').join('\n\n')}
@@ -752,8 +750,6 @@ const chp=p=>{const on=gd.pin.includes(p.key)&&!dis(p);return '<button class="gp
 const chips=own.length?own.map(chp).join(''):'<div class="empty">'+(hid?'Усіх уже вибрано':'У цій стороні немає працівників')+'</div>';
 const chipsO=oth.map(chp).join(''),chipsW=wkp.map(chp).join('');
 const cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!dis(p))).length;
-const ordv=(S.gen.ord||{})[gd.side]||0,tot=cnt+gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;
-const ordx=ordInfo(ordv,tot);
 const leg='<div class="pr"><span style="color:var(--ac)">●</span> Оранжеве — варто викликати: менше годин за місяць, ніж у середньому, або є відоволовування.'+(hid?' Приховано '+hid+': вже вибрані на іншу сторону чи зміну.':'')+'</div>';
 const cards=L.map((h,i)=>'<div class="card"><h2>'+(isWkT(h.t)?'🔵 ':SIDE[h.side].e+' '+SIDE[h.side].s+' · ')+esc(SHN[h.t])+' '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+(((S.gen.ord||{})[h.side])?' з '+S.gen.ord[h.side]:'')+'</span></h2>'+(()=>{let iw=false;return nl(h).filter(Boolean).map(x=>{const hd=!/^\d+\. /.test(x);if(hd)iw=true;return '<div class="it" style="padding:7px 0"><div'+(hd?' class="wkt"':iw?' class="wkn"':'')+'>'+esc(x)+'</div></div>'}).join('')})()+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+(h.mop&&h.mop.length?'<div class="empty rd">Тільки ранкові, не додано: '+h.mop.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">📤 Опублікувати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
 b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Зміна · '+fd(D)+'</b><button data-gx>×</button></div>'+cards
@@ -785,7 +781,6 @@ T.k.forEach(k=>{const c=C.find(c=>c.key===k);if(!c)return;(dOf(M,k,c.name)!==und
 T.m.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>(dOf(M,'',x)!==undefined?go:nw).push(x));
 const to=oSd(T.f),o=[];if(go.length)o.push(trText(T.f,tm,go));
 if(nw.length)o.push('О '+hmf(ms(tm))+' на '+SDL[to][1]+' '+SIDE[to].e+' на роботу '+plV(nw,'виходить','виходять')+':\n\n'+numL(nw).join('\n'));return o.join('\n\n')}
-function trNames(T){const C=trCand(T),N=T.k.map(k=>(C.find(c=>c.key===k)||{}).name).filter(Boolean);return N.concat(T.m.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))}
 function trUI(){if(!trOn)return '<button class="btn sec full" style="margin-top:12px" data-tro>↔ Перехід на іншу сторону</button>';
 const T=trSt(),C=trCand(T),tdy=C.filter(c=>c.today),rest=C.filter(c=>!c.today),ch=c=>'<button class="gp'+(T.k.includes(c.key)?' on':'')+'" data-trk="'+esc(c.key)+'">'+esc(c.name)+(paOf(c.key)?' 👥':'')+wkB(c.key)+'</button>';
 return '<h3 style="margin-top:16px">↔ Перехід на іншу сторону</h3><div class="pr">Хто залишається або виходить на 12 год і переходить на іншу сторону.</div>'

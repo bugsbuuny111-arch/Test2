@@ -130,7 +130,7 @@ return '<div class="sh"><h3>Скільки годин відпрацював?</h
 function prevSt(n){
 const all=S.n.slice().sort((a,b)=>nd(a).localeCompare(nd(b))||startOf(a)-startOf(b)||a.id-b.id),i=all.findIndex(x=>x.id===n.id),M={};
 if(i<0)return M;
-const y=new Date(nd(n)+'T00:00');y.setDate(y.getDate()-1);const lim=iso(y),DVc={};
+const DVc={};
 all.slice(Math.max(0,i-2),i).reverse().forEach((p,pi)=>{const P=p.p||{},A=p.a||{},seen={},mo=nd(p).slice(0,7),DV=DVc[mo]||(DVc[mo]=dvAll(mo));
 parse(p.t).forEach(r=>{if(r.k!=='i')return;const k=cano(pw(r.x).key);if(seen[k])return;seen[k]=1;
 if(A[r.key]&&!p.c[r.key]){(M[k]=M[k]||[]).push({t:'★'+f(r.hh),c:'a'});return}
@@ -141,22 +141,6 @@ const CHC={g:'background:rgba(61,220,132,.16);color:#3ddc84;border-color:#3ddc84
 const rb=(r,PS)=>{const w=pw(r.x),h=PS[cano(w.key)];
 if(h&&h.length)return '<br><span style="display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:4px;text-decoration:none">'+h.map(x=>'<em class="lb" style="white-space:nowrap;margin:0;text-decoration:none;'+(CHC[x.c]||'')+'">'+esc(x.t)+'</em>').join('')+'</span>';
 return w.lider?' <em class="lb">Lider</em>':''};
-const rb1=(r,PS)=>{const w=pw(r.x),h=PS[cano(w.key)];return h&&h.length?h.map(x=>' <em class="lb"'+(x.c==='a'?' style="background:rgba(255,90,95,.16);color:#ff5a5f"':x.c==='v'?' style="background:rgba(255,214,10,.16);color:#ffd60a"':'')+'>'+esc(x.t)+'</em>').join(''):w.lider?' <em class="lb">Lider</em>':''};
-function prevSt1(n){
-const all=S.n.slice().sort((a,b)=>nd(a).localeCompare(nd(b))||startOf(a)-startOf(b)||a.id-b.id),i=all.findIndex(x=>x.id===n.id),M={};
-if(i<0)return M;
-const y=new Date(nd(n)+'T00:00');y.setDate(y.getDate()-1);const lim=iso(y);
-all.slice(Math.max(0,i-2),i).reverse().forEach(p=>{if(nd(p)<lim)return;const P=p.p||{},seen={};
-parse(p.t).forEach(r=>{if(r.k!=='i')return;const sp=spOf(P,r),k=cano(pw(r.x).key);if(!sp||seen[k])return;seen[k]=1;(M[k]=M[k]||[]).push(sp+'-'+f(r.hh))})});
-return M}
-function prevSt0(n){
-const D=nd(n),L=sib(D),i=L.findIndex(x=>x.id===n.id);let p=null;
-if(i>0)p=L[i-1];else{const y=new Date(D+'T00:00');y.setDate(y.getDate()-1);const Y=sib(iso(y));if(Y.length)p=Y[Y.length-1]}
-if(!p)return{};
-const P=p.p||{},M={};
-parse(p.t).forEach(r=>{if(r.k!=='i')return;const sp=spOf(P,r),k=cano(pw(r.x).key);if(sp&&!M[k])M[k]=sp});
-return M}
-const rb0=(r,PS)=>{const w=pw(r.x),h=PS[cano(w.key)];return h?' <em class="lb">'+esc(h.join(', '))+'</em>':w.lider?' <em class="lb">Lider</em>':''};
 function rn(){
 rpk();
 $('#nl').hidden=cur!==null;$('#nv').hidden=cur===null;
@@ -203,17 +187,6 @@ else if(e.target.closest('.st')){if(n.a[k])delete n.a[k];else{n.a[k]=1;delete n.
 else{if(n.c[k])delete n.c[k];else{n.c[k]=1;delete n.a[k]}}
 save();rn();
 };
-function ntext(n){
-const P=n.p||{},A=n.a||{};let q=0;
-return parse(n.t).map(r=>{
-if(r.k==='g')return '';
-if(r.k==='h'){q=0;return r.pr?null:r.x}
-if(A[r.key])return null;
-const w=pw(r.x),sp=spOf(P,r);if(r.pr||sp==='Продукція')return null;
-if(r.n)q++;
-return (r.n?q+'. ':'')+w.name+(w.lider?' -Lider':'')+(sp?' '+sp:'');
-}).filter(x=>x!==null).join('\n').replace(/\n{3,}/g,'\n\n').trim();
-}
 async function cpy(t){
 try{await navigator.clipboard.writeText(t);return true}catch(e){}
 try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
@@ -741,51 +714,21 @@ nfShow(gone,soon,s7List(),holDue());
 let nf7sig='';
 function s7List(){const T=td(),Y=dAdd(T,-1),WD=wdays(),L=[];parse(S.w,1).forEach(r=>{if(r.k!=='i')return;const w=pw(r.x),s=WD[w.key],t=!!(s&&s.has(T)),c=before(s,T,w)+(t?1:0);if(c>=6)L.push({n:w.name,c,t})});nf7sig=T+(S.s7m||'')+'|'+L.map(x=>x.n+x.c+x.t).join(',');return S.s7d===nf7sig?[]:L}
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!$('#nf').hidden)return;const L=s7List(),H=holDue();if(L.length||H.length)nfShow([],[],L,H)});
-/* Нотатка */
-S.nt=S.nt||'';if(S.ntS===undefined)S.ntS=true;if(S.ntP===undefined)S.ntP=false;
-function rnt(){const b=$('#ntc');b.hidden=!(S.nt&&S.ntS);b.innerHTML='<b>📝 Нотатка · торкнись, щоб змінити</b><div>'+esc(S.nt)+'</div>'}
-function ntEdit(){const m=$('#ntm');m.hidden=false;m.innerHTML='<div class="sh big"><h3>📝 Нотатка</h3><textarea id="nta" style="min-height:32vh" placeholder="Впиши нотатку…">'+esc(S.nt)+'</textarea><label class="ntk"><input type="checkbox" id="ntS"'+(S.ntS?' checked':'')+'>Показувати стікером на головному екрані</label><label class="ntk"><input type="checkbox" id="ntP"'+(S.ntP?' checked':'')+'>Нагадувати при кожному відкритті застосунку</label><button class="btn full" data-ns>Зберегти</button><div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1;color:var(--rd)" data-nc>Очистити</button><button class="btn sec" style="flex:1" data-nx>Закрити</button></div></div>';setTimeout(()=>{const t=$('#nta');if(t&&!S.nt)t.focus()},50)}
-function ntView(){if(!S.nt)return;const m=$('#ntm');m.hidden=false;m.innerHTML='<div class="sh big"><h3>📝 Нотатка</h3><div style="white-space:pre-wrap;word-break:break-word;font-size:17px;line-height:1.5;margin-bottom:14px">'+esc(S.nt)+'</div><button class="btn full" data-nx>Зрозуміло</button><button class="btn sec full" style="margin-top:8px" data-ne>Редагувати</button></div>'}
-$('#ntb').onclick=ntEdit;$('#ntc').onclick=ntEdit;
+/* Нотатки: вікно #ntm (вибір «хто ти», закриття) */
+S.nt=S.nt||'';if(S.ntP===undefined)S.ntP=false;
 $('#ntm').onclick=e=>{
-if(e.target.closest('[data-ns]')){S.nt=$('#nta').value.trim();S.ntS=$('#ntS').checked;S.ntP=$('#ntP').checked;save();rnt();$('#ntm').hidden=true;return}
-if(e.target.closest('[data-nc]')){S.nt='';save();rnt();$('#ntm').hidden=true;return}
-if(e.target.closest('[data-ne]')){ntEdit();return}
 const me=e.target.closest('[data-me]');if(me){S.me=me.dataset.me;save();$('#ntm').hidden=true;rme();rh();return}
 if(e.target.closest('[data-nx]')||!e.target.closest('.sh'))$('#ntm').hidden=true};
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!S.ntP||!S.nt||!$('#ntm').hidden)return;ntView()});
 /* Мої години з впущання */
 function autoE(m){if(!S.me)return[];const R=wdata(S.me,m),H={},T=td(),out=[];R.sh.forEach(x=>{H[x.d]=(H[x.d]||0)+x.h});
 Object.keys(H).forEach(d=>out.push({id:'a'+d,d,h:H[d],off:false,auto:1}));
 const w=wfind(S.me),[y,mm]=m.split('-').map(Number),O=new Set((S.o[S.me]||[]).filter(d=>d.slice(0,7)===m));
 if(w)w.dates.forEach(d=>{if(d.m===mm&&(!d.y||d.y===y))O.add(y+'-'+pad(mm)+'-'+pad(d.d))});
 O.forEach(d=>{if(d<=T&&!(d in H))out.push({id:'a'+d,d,h:0,off:true,auto:1})});return out}
-function rme(){const w=S.me?wfind(S.me):null;$('#meb').innerHTML='<button class="btn sec" id="meb1" style="flex:1;text-align:left">👤 '+(w?'Години з впущання: '+esc(w.name):'Я в списку: вибрати себе')+'</button><button class="btn sec" id="meb2" style="flex:none;padding:0 16px" aria-label="Стиль нагадувань">🔔</button>'}
 function meEdit(){const m=$('#ntm');m.hidden=false;const W=[];parse(S.w,1).forEach(r=>{if(r.k==='i'){const w=pw(r.x);W.push(w)}});
 m.innerHTML='<div class="sh big"><h3>👤 Хто ти у списку?</h3><div class="pr">Твої години й вихідні підтягнуться з вкладки «Впущання». Записи, додані вручну на певну дату, мають пріоритет.</div>'+W.map(w=>'<button class="opt'+(cano(w.key)===S.me?' on':'')+'" data-me="'+esc(cano(w.key))+'">'+esc(w.name)+'</button>').join('')+'<button class="btn sec full" data-me="" style="margin-top:4px">Не підтягувати</button></div>'}
 $('#meb').onclick=e=>{if(e.target.closest('#meb1'))meEdit();else if(e.target.closest('#meb2'))nfDemo()};
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.t==='h')rh()}));
-/* Нагадування: стікери / картки / компакт */
-const NFS=[['st','Стікери'],['cd','Картки'],['mn','Компакт']];let nfLast=null;
-function nfShowNew(gone,soon,s7,demo){s7=s7||[];nfLast=[gone,soon,s7,demo];
-const b=$('#nf');
-if(!gone.length&&!soon.length&&!s7.length){b.hidden=true;return}
-const w=['Сьогодні остання зміна','Завтра остання зміна','Через 2 дні остання зміна'],sty=S.nfs||'st';
-const G=[
-{h:'7 днів '+S7W(),k:'#ff5a5f',kb:'rgba(255,90,95,.14)',bg:'#ff9c9c',ic:'🔥',a:s7.map(x=>({n:x.n,s:x.t?'Сьогодні '+x.c+'-й день · завтра '+(x.c+1)+'-й':'Вже '+x.c+' дн. · сьогодні буде '+(x.c+1)+'-й, якщо викликати'}))},
-{h:'Скоро закінчується умова',k:'#ffd60a',kb:'rgba(255,214,10,.14)',bg:'#ffe36e',ic:'⏳',a:soon.map(x=>({n:x.n,s:w[x.l]+' · '+fd(x.d)}))},
-{h:'Видалено зі списку',k:'#8fa3b3',kb:'rgba(143,163,179,.14)',bg:'#c3d0da',ic:'🗑',a:gone.map(x=>({n:x.n,s:'остання зміна була '+fd(x.d)}))}
-].filter(g=>g.a.length);
-const body=G.map(g=>{
-const v='--k:'+g.k+';--kb:'+g.kb+';';
-if(sty==='cd')return '<div class="nfh">'+g.h+'</div>'+g.a.map(x=>'<div class="nfc" style="'+v+'"><i>'+g.ic+'</i><div><b>'+esc(x.n)+'</b><small>'+x.s+'</small></div></div>').join('');
-if(sty==='mn')return '<div class="nfh">'+g.h+'</div><div class="nfm">'+g.a.map(x=>'<div style="'+v+'"><b>'+esc(x.n)+'</b><small>'+x.s+'</small></div>').join('')+'</div>';
-return '<div class="nfh">'+g.h+'</div><div class="nfs">'+g.a.map((x,i)=>'<div class="stk" style="background:'+g.bg+';--r:'+(i%2?1.4:-1.4)+'deg"><b>'+esc(x.n)+'</b><small>'+x.s+'</small></div>').join('')+'</div>'}).join('');
-b.hidden=false;
-b.innerHTML='<div class="sh big"><h3>Нагадування'+(demo?' · приклад':'')+'</h3><div class="sg">'+NFS.map(x=>'<button data-nfs="'+x[0]+'"'+(x[0]===sty?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div>'+body
-+(s7.length&&!demo?'<button class="btn sec full" style="margin-top:16px" data-nf7>Не показувати сьогодні</button>':'')+'<button class="btn full" style="margin-top:'+(s7.length&&!demo?'8':'16')+'px" data-nf>'+(demo?'Закрити':'Зрозуміло')+'</button></div>';
-}
-$('#nf').addEventListener('click',e=>{const sb=e.target.closest('[data-nfs]');if(sb&&nfLast){S.nfs=sb.dataset.nfs;save();nfShow(...nfLast)}});
 function nfDemo(){nfShow([{n:'Nowak Piotr',d:dAdd(td(),-1)}],[{n:'Kowalski Jan',d:td(),l:0},{n:'Bakun Illia',d:dAdd(td(),1),l:1},{n:'Litvinov Ivan',d:dAdd(td(),2),l:2}],[{n:'Yelkin Bogdan',c:6,t:true},{n:'Mykytenko Artem',c:6,t:false}],true)}
 /* Нотатки: стікери / картки / компакт */
 if(!Array.isArray(S.nts)){S.nts=S.nt?[{id:Date.now(),t:S.nt}]:[];S.nt=''}
