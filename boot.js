@@ -28,11 +28,12 @@ function toast(t,ms){let b=el('#lwt');if(!b){b=document.createElement('div');b.i
 b.textContent=t;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),ms||2600)}
 
 /* ───── Екран входу ───── */
-let ACC=null,ROLES=[];
+let ACC=null,ROLES=[],SW=false;   // SW — перемикання акаунта з меню (після входу перезавантажуємо сторінку)
+const swDone=j=>{setTok(j.token);if(SW){el('#lw-login').querySelector('.lgb').innerHTML='<p class="lgp">Переходжу в <b>'+esc(j.label||'акаунт')+'</b>…</p>';location.reload();return true}return false};
 function lgShow(html){const b=el('#lw-login');b.hidden=false;el('#lw-load').hidden=true;b.querySelector('.lgb').innerHTML=html+'<div class="lw-by">By Shevchuk Ivan · Lider</div>'}
 async function loginScreen(msg){
 if(!ACC){try{const j=await call({kind:'accounts',initData:TG?TG.initData:''});ACC=j.accounts;ROLES=j.roles}catch(e){return lgShow('<p class="lge">Немає зʼєднання з сервером.</p><button class="btn full" data-lg="retry">Спробувати ще раз</button>')}}
-lgShow((msg?'<p class="lge">'+esc(msg)+'</p>':'')+'<p class="lgp">Увійди в свій акаунт. Хто ти?</p>'+ROLES.map(r=>'<button class="opt" data-role="'+r[0]+'">'+esc(r[1])+'</button>').join('')+(TG?'':'<p class="lgn">Найзручніше — через Telegram-бота: там застосунок відкривається одразу з твоїми даними.</p>'));
+lgShow((msg?'<p class="lge">'+esc(msg)+'</p>':'')+'<p class="lgp">Увійди в свій акаунт. Хто ти?</p>'+ROLES.map(r=>'<button class="opt" data-role="'+r[0]+'">'+esc(r[1])+'</button>').join('')+(TG?'':'<p class="lgn">Найзручніше — через Telegram-бота: там застосунок відкривається одразу з твоїми даними.</p>')+(SW?'<button class="btn sec full" data-lg="cancel" style="margin-top:8px">Скасувати</button>':''));
 }
 function roleScreen(role){
 const L=ACC.filter(a=>a.role===role),t=(ROLES.find(r=>r[0]===role)||[])[1]||'';
@@ -40,7 +41,7 @@ lgShow('<p class="lgp"><b>'+esc(t)+'</b><br>'+(role==='pr'?'Обери свою 
 }
 async function passScreen(id,err){
 const a=ACC.find(x=>x.id===id);
-if(a.trusted&&TG&&!err){lgShow('<p class="lgp">Входжу в <b>'+esc(a.label)+'</b>…</p>');try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:id});setTok(j.token);me=j;return start()}catch(e){a.trusted=false}}
+if(a.trusted&&TG&&!err){lgShow('<p class="lgp">Входжу в <b>'+esc(a.label)+'</b>…</p>');try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:id});if(swDone(j))return;setTok(j.token);me=j;return start()}catch(e){a.trusted=false}}
 if(!a.has_pass){lgShow('<p class="lgp"><b>'+esc(a.label)+'</b></p><p class="lgn">Пароль для цього акаунта ще не створено. Перший вхід — через Telegram-бота: натисни «Start», обери цей акаунт і придумай пароль.</p>'+(TG?'<button class="btn full" data-lg="close">Перейти в чат з ботом</button>':'')+'<button class="btn sec full" data-role="'+a.role+'" style="margin-top:8px">← Назад</button>');return}
 lgShow('<p class="lgp"><b>'+esc(a.label)+'</b></p>'+(err?'<p class="lge">'+esc(err)+'</p>':'')+'<form id="lgf"><label>Пароль</label><input type="password" id="lgpw" autocomplete="current-password" required><button class="btn full" style="margin-top:12px">Увійти</button></form><button class="btn sec full" data-role="'+a.role+'" style="margin-top:8px">← Назад</button>');
 const f=el('#lgf');f.dataset.id=id;setTimeout(()=>el('#lgpw').focus(),60);
@@ -49,12 +50,12 @@ document.addEventListener('click',e=>{
 if(!e.target.closest('#lw-login'))return;
 const r=e.target.closest('[data-role]'),a=e.target.closest('[data-acc]'),g=e.target.closest('[data-lg]');
 if(r)roleScreen(r.dataset.role);else if(a)passScreen(a.dataset.acc);
-else if(g){const v=g.dataset.lg;if(v==='back')loginScreen();else if(v==='retry'){ACC=null;loginScreen()}else if(v==='close'&&TG)TG.close()}
+else if(g){const v=g.dataset.lg;if(v==='back')loginScreen();else if(v==='retry'){ACC=null;loginScreen()}else if(v==='close'&&TG)TG.close();else if(v==='cancel'){SW=false;el('#lw-login').hidden=true}}
 });
 document.addEventListener('submit',async e=>{
 if(e.target.id!=='lgf')return;e.preventDefault();
 const id=e.target.dataset.id,pw=el('#lgpw').value,b=e.target.querySelector('button');b.disabled=true;b.textContent='Перевіряю…';
-try{const j=await call({kind:'login',acc:id,pass:pw,initData:TG?TG.initData:''});setTok(j.token);me=j;await start()}
+try{const j=await call({kind:'login',acc:id,pass:pw,initData:TG?TG.initData:''});if(swDone(j))return;setTok(j.token);me=j;await start()}
 catch(err){passScreen(id,err.message)}
 });
 const setTok=t=>{tok=t;if(t)localStorage.setItem('lw_token',t);else localStorage.removeItem('lw_token')};
@@ -153,16 +154,27 @@ function accMenu(){
 let m=el('#lwm');if(!m){m=document.createElement('div');m.id='lwm';document.body.appendChild(m)}
 m.hidden=false;
 m.innerHTML='<div class="sh"><h3>👤 '+esc(me.label)+'</h3><div class="pr">Дані цього акаунта зберігаються на сервері й однакові на всіх телефонах, де ти в нього увійшов.</div>'
++'<div class="pr" style="margin-top:4px">🔄 Перейти в інший акаунт</div><div id="lwsw"><div class="pr">Завантаження…</div></div>'
 +'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
 +'<button class="opt" data-lw="out" style="text-align:left;color:var(--rd)">🚪 Вийти з акаунта</button>'
 +'<button class="btn sec full" data-lw="x">Закрити</button><div class="lw-by">Lider Work · By Shevchuk Ivan · Lider</div></div>';
+swList();
 }
+/* Акаунти, у які цей Telegram уже входив паролем, — перехід одним дотиком; інші — через пароль */
+async function swList(){const box=el('#lwsw');if(!box)return;
+try{const j=await call({kind:'accounts',initData:TG?TG.initData:''});ACC=j.accounts;ROLES=j.roles}catch(e){box.innerHTML='<div class="pr">Немає зʼєднання з сервером.</div>';return}
+const L=TG?ACC.filter(a=>a.trusted&&a.id!==me.acc):[];
+box.innerHTML=L.map(a=>'<button class="opt" data-lw="sw" data-a="'+esc(a.id)+'" style="text-align:left">🔓 '+esc(a.label)+'</button>').join('')
++'<button class="opt" data-lw="swp" style="text-align:left">➕ Інший акаунт (з паролем)</button>'
++(TG&&!L.length?'<div class="pr">Тут зʼявляться акаунти, в які ти вже входив паролем у цьому Telegram — далі перехід без пароля.</div>':'')}
 document.addEventListener('click',async e=>{
 const m=el('#lwm');if(!m||m.hidden||!e.target.closest('#lwm'))return;
 const b=e.target.closest('[data-lw]');
 if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}
 const v=b.dataset.lw;
 if(v==='x'){m.hidden=true;return}
+if(v==='sw'){b.disabled=true;b.textContent='Переходжу…';try{await flush()}catch(err){}try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:b.dataset.a});setTok(j.token);location.reload()}catch(err){b.disabled=false;b.textContent='Не вдалося — потрібен пароль';SW=true;m.hidden=true;passScreen(b.dataset.a,'')}return}
+if(v==='swp'){try{await flush()}catch(err){}SW=true;m.hidden=true;loginScreen();return}
 if(v==='exp'){const t=localStorage.getItem(LW.key)||'';let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';return}
 if(v==='out'){if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно вийти? Тапни ще раз';return}
 await flush();try{await call({kind:'logout',token:tok})}catch(err){}
