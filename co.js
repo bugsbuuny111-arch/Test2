@@ -348,7 +348,7 @@ const hE12=r=>!!r.x12,hNX=r=>r.st==='nx'||!!r.nx;
 function hLive(){const D=td(),n=new Date(),nm=n.getHours()*60+n.getMinutes(),A=hDay(D).map(r=>({r,y:0})).concat(hDay(dAdd(D,-1)).map(r=>({r,y:1})));const L=[];
 A.forEach(({r,y})=>{const P2=r.nx?r.pt.filter(x=>x.st!=='nx'):r.pt,s=hMn(r.s),e=hMn((P2[P2.length-1]||r).e),ov=s!=null&&e!=null&&e<=s;let w;
 if(y){if(!ov||nm>=e)return;w='now'}else if(s==null||e==null)w='now';else if(nm<s)w='soon';else if(ov||nm<e)w='now';else w='done';
-const k=r.st==='ab'?'ab':r.st==='nx'||w==='done'&&r.st==='in'?'done':w==='done'?'nm':r.st==='in'&&w==='now'?'work':'wait';L.push({...r,lv:k})});return L}
+const k=r.st==='ab'?'ab':r.st==='nx'||w==='done'&&r.st==='in'?'done':w==='done'?'nm':r.st==='in'?'work':'wait';/* відмічений «впущено» — вже на роботі, навіть якщо зміна за графіком ще не почалась */L.push({...r,lv:k})});return L}
 /* Люди зі списків + сторона, вікенд, Lider */
 function hPeople(){return hC('ppl',()=>{const M=new Map();P.forEach(p=>{if(!HPL.some(x=>x[0]===p.id))return;groups(wOf(p)).forEach(g=>{const sd=sideOfH(g.h||''),wk=g.h&&wkHd(g.h);g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[],sd:'',wk:'',lid:false};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id);if(sd&&!o.sd)o.sd=sd;const wx=wkx(p,x.key);if(wx)o.wk=wx;else if(wk&&!o.wk)o.wk='Вікенд';if(x.lider)o.lid=true})})});return M})}
 /* Вдома: вихідний, відоволований (сторона працює, а людину не викликали) або вільний */
