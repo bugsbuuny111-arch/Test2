@@ -165,7 +165,7 @@ $('#nb').innerHTML=n.t.trim()?parse(n.t).map(r=>{
 if(r.k==='g')return '<div style="height:8px"></div>';
 if(r.k==='h')return '<div class="hd">'+esc(isWk(n)?wkh(r.x):r.x)+(r.hh?'<span class="hb">'+f(r.hh)+' год</span>':'')+'</div>';
 const d=n.c[r.key],a=A[r.key],P=n.p||{},sp=spOf(P,r);
-return '<div class="ni'+(d?' dn':'')+(a?' ab':'')+'" data-k="'+esc(r.key)+'" data-s="'+sp+'"><span class="cb">'+(d?'✓':'')+'</span><span class="tx">'+(r.n?'<i>'+r.n+'.</i> ':'')+'<span style="display:inline-block;max-width:calc(100% - 28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">'+esc(r.x.replace(/\s*[-–—]\s*lider\b/i,''))+'</span>'+rb(r,PS)+'</span><button class="sp'+(sp?' on':'')+'">'+(sp||'—')+'</button>'+(d?hrBtn(n,r,d):'<button class="st'+(a?' on':'')+'">'+(a?'★':'☆')+'</button>')+'</div>';
+return '<div class="ni'+(d?' dn':'')+(a?' ab':'')+'" data-k="'+esc(r.key)+'" data-s="'+sp+'"><span class="cb">'+(d?'✓':'')+'</span><span class="tx">'+(r.n?'<i>'+r.n+'.</i> ':'')+'<span style="display:inline-block;max-width:calc(100% - 28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom">'+esc(r.x.replace(/\s*[-–—]\s*lider\b/i,''))+'</span>'+rb(r,PS)+'</span>'+(r.pr?(sp&&sp!=='Продукція'?'<button class="sp on tkb" data-tb="1">🏪 '+esc(sp)+'</button>':'<button class="sp tkb">↩ На магазин</button>'):'<button class="sp'+(sp?' on':'')+'">'+(sp||'—')+'</button>')+(d?hrBtn(n,r,d):'<button class="st'+(a?' on':'')+'">'+(a?'★':'☆')+'</button>')+'</div>';
 }).join(''):'<div class="empty">Нотатка порожня. Натисни «Редагувати» і встав список.</div>';
 }
 $('#nn').onclick=()=>{const n={id:Date.now(),t:'',c:{},a:{},d:td()};S.n.push(n);save();cur=n.id;ed=true;$('#ta').value='';rn();$('#ta').focus()};
@@ -182,11 +182,30 @@ $('#nb').onclick=e=>{
 const o=e.target.closest('.ni');if(!o)return;
 const n=note(),k=o.dataset.k;n.a=n.a||{};
 if(e.target.closest('.hrb')){const r0=parse(n.t).find(x=>x.k==='i'&&x.key===k);pk={k,hr:1,full:r0?r0.hh:0,cur:(n.h||{})[k]};rn();return}
+if(e.target.closest('.tkb')){tkSheet(n,k,!!e.target.closest('[data-tb]'));return}
 if(e.target.closest('.sp')){pk={k,s:o.dataset.s||''};rn();return}
 else if(e.target.closest('.st')){if(n.a[k])delete n.a[k];else{n.a[k]=1;delete n.c[k]}}
 else{if(n.c[k])delete n.c[k];else{n.c[k]=1;delete n.a[k]}}
 save();rn();
 };
+/* Буфер: «↩ На магазин» — забрати людину з буфера на магазин; лідеру зміни продукції й координатору приходить сповіщення */
+const TKW=['Не вистачає людей на магазині','Хтось не вийшов','Більше роботи / велике замовлення'];let tk=null;
+function tkSheet(n,k,back){const r=parse(n.t).find(x=>x.k==='i'&&x.key===k);if(!r)return;tk={n,k,name:pw(r.x).name,st:'',why:'',back};const m=$('#ntm');m.hidden=false;tkR()}
+function tkR(){const m=$('#ntm');if(tk.back){m.innerHTML='<div class="sh"><h3>Повернути у буфер?</h3><div class="pr">'+esc(tk.name)+' знову піде на продукцію (червона сторона, ранкова). Лідер зміни й координатор отримають сповіщення.</div><div class="row" style="margin-top:12px"><button class="btn sec" data-nx style="flex:1">Скасувати</button><button class="btn" data-tkgo style="flex:1">↩ Повернути</button></div></div>';return}
+const ok=tk.st&&(tk.why&&tk.why!=='…'||($('#tkw')&&$('#tkw').value.trim()));
+m.innerHTML='<div class="sh big"><h3>🏪 Забрати на магазин</h3><div class="pr"><b>'+esc(tk.name)+'</b> — з буфера продукції на магазин</div>'
++'<label style="margin-top:10px">Становісько</label><div class="chips">'+ST.filter(x=>x!=='Продукція').map(x=>'<button class="gp'+(tk.st===x?' on':'')+'" data-tks="'+x+'">'+x+'</button>').join('')+'</div>'
++'<label style="margin-top:10px">Причина</label>'+TKW.concat(['…']).map(x=>'<button class="opt'+(tk.why===x?' on':'')+'" data-tkr="'+esc(x)+'">'+(x==='…'?'Інше…':esc(x))+'</button>').join('')
++(tk.why==='…'?'<input type="text" id="tkw" placeholder="Напиши причину" autocomplete="off" style="margin-top:6px">':'')
++'<div class="row" style="margin-top:12px"><button class="btn sec" data-nx style="flex:1">Скасувати</button><button class="btn" data-tkgo style="flex:1">Забрати й повідомити</button></div></div>'}
+$('#ntm').addEventListener('click',async e=>{if(!tk)return;const s=e.target.closest('[data-tks]');if(s){e.stopImmediatePropagation();tk.st=s.dataset.tks;tkR();return}
+const r=e.target.closest('[data-tkr]');if(r){e.stopImmediatePropagation();tk.why=r.dataset.tkr;tkR();if(tk.why==='…')$('#tkw').focus();return}
+const g=e.target.closest('[data-tkgo]');if(!g)return;e.stopImmediatePropagation();
+const why=tk.why==='…'?($('#tkw')?$('#tkw').value.trim():''):tk.why;
+if(!tk.back&&(!tk.st||!why)){LW.toast(!tk.st?'Вибери становісько':'Вкажи причину');return}
+const n=tk.n;n.p=n.p||{};if(tk.back)n.p[tk.k]='Продукція';else n.p[tk.k]=tk.st;save();rn();$('#ntm').hidden=true;
+const b={kind:'buf_take',d:nd(n),name:tk.name,st:tk.st,why,back:tk.back};tk=null;
+try{const j=await LW.api(b);if(j.error)throw new Error(j.error);LW.toast('✓ '+(b.back?'Повернуто у буфер':'Забрано на магазин')+(j.shift?' · повідомлено '+j.shift:'')+' і координатора',4000)}catch(err){LW.toast('Збережено, але сповіщення не надіслано: '+err.message,5000)}});
 async function cpy(t){
 try{await navigator.clipboard.writeText(t);return true}catch(e){}
 try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}

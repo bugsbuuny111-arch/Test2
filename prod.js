@@ -545,7 +545,7 @@ return out;
 }
 /* Буфор з магазину: люди, яких магазин відправив на червону сторону 🟥 — автоматично в ранкову зміну червоної сторони, забрати не можна */
 let BUF={};
-const bufOf=(side,t,D)=>side==='w'&&t==='m'?(BUF[D]||[]).map(x=>x.n):[];
+const bufOf=(side,t,D)=>side==='w'&&t==='m'?(BUF[D]||[]).filter(x=>!x.tk).map(x=>x.n):[],bufTk=D=>(BUF[D]||[]).filter(x=>x.tk);
 function bufLoad(){LW.api({kind:'buf'}).then(j=>{const o=JSON.stringify(BUF);BUF=j.buf||{};if(JSON.stringify(BUF)!==o&&gd){if(S.gen.sh.some(h=>h.side==='w'&&h.t==='m')){S.gen.sh=S.gen.sh.map(h=>h.side==='w'&&h.t==='m'?Object.assign(gbuild(h.par,S.gen.d),{nid:h.nid}):h);gnotes();rn()}rgm()}}).catch(()=>{})}
 /* Є буфор, а червону ранкову ще не складали — додаємо її сама (лише буфор) */
 function bufDr(dr,D,L){if(dr.w||!(BUF[D]||[]).length||shOf(D,'w')!=='m'||L.some(h=>h.side==='w'))return;const T=TM.w.m;dr.w={side:'w',t:'m',s:T[0],e:T[1],pin:[],man:''}}
@@ -759,6 +759,7 @@ b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">З�
 +'<div class="sg">'+[...new Set([ROT.includes(gd.t)?gd.t:bt,'e','p'])].map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+(ROT.includes(t)?SHN[t]+' · '+tl(TM[gd.side][t][0])+'–'+tl(TM[gd.side][t][1]):SHN[t])+'</button>').join('')+'</div>')
 +'<div class="row"><div style="flex:1"><label>Початок</label><input type="time" id="gs" value="'+gd.s+'"></div><div style="flex:1"><label>Кінець</label><input type="time" id="ge" value="'+gd.e+'"></div></div>'
 +'<label style="margin-top:6px">Кого викликати · відмічено '+cnt+'</label><div class="row"><button class="btn sec" style="flex:1" data-gall>Усіх доступних</button><button class="btn sec" style="flex:1" data-gnone>Очистити</button></div>'+leg+(wkm?(wkp.length?'<label>🔵 Вікенд WA/WB</label><div class="chips">'+chipsW+'</div>':'')+'<label>'+SIDE[gd.side].e+' '+SIDE[gd.side].k+'</label><div class="chips">'+chips+'</div>'+(oth.length?'<label>'+SIDE[os].e+' '+SIDE[os].k+'</label><div class="chips">'+chipsO+'</div>':''):'<label>'+SIDE[gd.side].e+' Своя сторона · '+SIDE[gd.side].k+'</label><div class="chips">'+chips+'</div>'+(oth.length?'<label>'+SIDE[os].e+' З іншої сторони · '+SIDE[os].k+'</label><div class="chips">'+chipsO+'</div>':'')+(wkp.length?'<label>🔵 Вікенд WA/WB · спільні для змін A, B, C</label><div class="chips">'+chipsW+'</div>':''))
++(()=>{const T=gd.side==='w'&&gd.t==='m'?bufTk(D):[];return T.length?'<label>🏪 Забрав магазин · '+T.length+'</label><div class="chips">'+T.map(x=>'<span class="gp" style="opacity:.6;text-decoration:line-through">'+esc(x.n)+'</span>').join('')+'</div><div class="pr">'+T.map(x=>esc(x.n)+' → '+esc(x.tk)+(x.why?' · '+esc(x.why):'')).join('<br>')+'</div>':''})()
 +(()=>{const B=bufOf(gd.side,gd.t,D);return B.length?'<label>🔒 Буфор з магазину · '+B.length+'</label><div class="chips">'+B.map(x=>'<span class="gp on bf">🔒 '+esc(x)+'</span>').join('')+'</div><div class="pr">Магазин відправив їх на червону сторону — вони додаються в цю зміну автоматично, забрати не можна.</div>':''})()
 +'<label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gman" value="'+esc(gd.man)+'" placeholder="Напр. Ivanov Petro">'
 +'<button class="btn full" data-go style="margin-top:12px">'+(ed?'Зберегти':'Згенерувати')+'</button>'

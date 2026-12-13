@@ -400,6 +400,58 @@ async function abNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | unde
     }
   } catch (e) { console.error("abNotify", e); }
 }
+// Буфер, забраний магазином: lw_conf buftk = {D: {ім'я: {g, st, why}}}
+async function bufTaken(): Promise<Rec> {
+  const { data } = await sb.from("lw_conf").select("v").eq("k", "buftk").maybeSingle();
+  try { return JSON.parse(data?.v || "{}") || {}; } catch { return {}; }
+}
+async function bufTakeSave(d: string, name: string, v: Rec | null) {
+  const all = await bufTaken(), from = isoDay(new Date(Date.now() - 7 * 864e5));
+  for (const k of Object.keys(all)) if (k < from) delete all[k];
+  const D = all[d] = all[d] || {};
+  if (v) D[name.toLowerCase()] = v; else delete D[name.toLowerCase()];
+  if (!Object.keys(D).length) delete all[d];
+  await sb.from("lw_conf").upsert({ k: "buftk", v: JSON.stringify(all) });
+}
+// Зміна продукції, куди йде буфер того дня: де людина вже в списку, інакше — де червона сторона ранкова (ротація)
+async function bufShift(d: string, name: string): Promise<string> {
+  const ids = ["pr-a", "pr-b", "pr-c"], q = name.toLowerCase();
+  const { data } = await sb.from("lw_state").select("acc, data").in("acc", ids);
+  const R = data || [];
+  for (const r of R) for (const n of (Array.isArray(r.data?.n) ? r.data.n : [])) {
+    if (n?.d === d && String(n.t || "").toLowerCase().split("\n").some((l: string) => l.replace(/^\s*\d+[.)]\s*/, "").trim().startsWith(q))) return r.acc;
+  }
+  const mon = new Date(d + "T12:00:00Z"); mon.setUTCDate(mon.getUTCDate() - ((mon.getUTCDay() + 6) % 7));
+  const wi = Math.round((mon.getTime() - Date.parse("2026-11-16T12:00:00Z")) / (7 * 864e5));
+  for (const id of ids) { const r = R.find((x) => x.acc === id); const w = Number(r?.data?.rot?.w || 0); if (["m", "n", "d"][(((wi + w) % 3) + 3) % 3] === "m") return id; }
+  return "";
+}
+// Координаторам: одне повідомлення на магазин і день, яке доповнюється
+async function bufCoNotify(grp: string, d: string, name: string, v: Rec | null) {
+  try {
+    if (!TOKEN) return;
+    const ck = `bufmsg|${grp}|${d}`;
+    const { data: c0 } = await sb.from("lw_conf").select("v").eq("k", ck).maybeSingle();
+    let M: Rec = {};
+    try { M = JSON.parse(c0?.v || "{}") || {}; } catch { M = {}; }
+    M.m = M.m || {}; M.L = Array.isArray(M.L) ? M.L : [];
+    M.L = M.L.filter((x: Rec) => x.n.toLowerCase() !== name.toLowerCase());
+    M.L.push(v ? { n: name, ...v } : { n: name, back: 1 });
+    const cos = (await accounts()).filter((a) => a.role === "co").map((a) => a.id);
+    const { data: ln } = cos.length ? await sb.from("lw_links").select("tg_id").in("acc", cos) : { data: [] };
+    const ids = [...new Set((ln || []).map((l: Rec) => l.tg_id))];
+    const text = `<b>🏪 Буфер → магазин · ${esc(GRP_NAME[grp])} · ${fdm(d)}</b>\n\n` + M.L.map((x: Rec, i: number) => x.back
+      ? `${i + 1}. ${esc(x.n)} — ↩ повернули на продукцію`
+      : `${i + 1}. ${esc(x.n)} → ${esc(x.st)}${x.pn ? " (з " + esc(x.pn) + ")" : ""}\n    Причина: ${esc(x.why || "—")}`).join("\n");
+    const mk = kb([[{ text: "🗂 Відкрити панель координатора", web_app: { url: appFor("co") } }]]);
+    for (const id of ids) {
+      if (M.m[id]) { const r = await tg("editMessageText", { chat_id: id, message_id: M.m[id], text, parse_mode: "HTML", reply_markup: mk }); if (r.ok || /not modified/i.test(r.description || "")) continue; }
+      const r = await tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", reply_markup: mk });
+      if (r.ok) M.m[id] = r.result.message_id;
+    }
+    await sb.from("lw_conf").upsert({ k: ck, v: JSON.stringify(M) });
+  } catch (e) { console.error("bufCoNotify", e); }
+}
 // Телефон лідера зберігає свої дані: записи координатора лишаються, навіть якщо телефон бачив старі дані.
 // base — rev, який бачив телефон. Повертає true, якщо щось виправлено (телефону варто перезавантажитись).
 // Поля людини, які пише координатор (камізелька, шафка, EJE, BHP): co.pv[поле][людина] = rev запису
@@ -987,7 +1039,27 @@ Deno.serve(async (req) => {
             }
           }
         }
+        const tk = await bufTaken();
+        for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
         return json({ buf });
+      }
+      case "buf_take": {
+        // Лідер магазину забирає людину з буфера на магазин (або повертає): лідеру зміни продукції й координаторам — у бот
+        const a = await account(s.acc);
+        if (!a?.grp || !GRP_NAME[a.grp]) return json({ error: "Лише для лідерів магазину" }, 403);
+        const d = String(body.d || ""), name = String(body.name || "").trim().slice(0, 120), st = String(body.st || "").slice(0, 30);
+        const why = String(body.why || "").trim().slice(0, 200), back = !!body.back;
+        if (!DAY.test(d) || !name) return json({ error: "bad data" }, 400);
+        await bufTakeSave(d, name, back ? null : { g: a.grp, st, why });
+        const pid = await bufShift(d, name);
+        const pn = ({ "pr-a": "Зміна А", "pr-b": "Зміна Б", "pr-c": "Зміна С" } as Rec)[pid] || "";
+        const shop = GRP_NAME[a.grp];
+        const lt = back
+          ? `🟥 <b>${esc(shop)} повернув у буфер</b>\n${esc(name)} знову йде до тебе на ранкову 06:00–14:00 (червона сторона), ${fdm(d)}.`
+          : `🏪 <b>${esc(shop)} забрав з буфера</b>\n${esc(name)} → ${esc(st)}\nПричина: ${esc(why || "—")}\n\nРанкова 06:00–14:00 (червона сторона), ${fdm(d)} — у тебе на 1 людину менше.`;
+        const nl = pid ? await notifyPlaces([pid], lt) : 0;
+        await bufCoNotify(a.grp, d, name, back ? null : { st, why, pn });
+        return json({ ok: true, leader: nl, shift: pn });
       }
       case "logout": {
         await sb.from("lw_sessions").delete().eq("token_hash", await sha(String(body.token)));
