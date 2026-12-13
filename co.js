@@ -281,7 +281,14 @@ return '<label class="cr'+(on?'':' dis')+'"><input type="checkbox" data-cp="'+c.
 const nm=id=>(CH.chats.find(c=>c.id===id)||{name:id}).name;
 const rs=r=>!r?'':r.sent?'✓ '+r.sent.join(', '):r.none?'— немає каналу':'✗ '+esc(r.error||'помилка');
 $('#ch').innerHTML=CH.hist.length?CH.hist.map(h=>'<div class="chi"><small>'+(h.at?fdt(h.at):'щойно')+'</small><div class="t">'+esc(h.text.length>300?h.text.slice(0,300)+'…':h.text)+'</div><small>'+h.places.map(id=>esc(nm(id))+' '+rs(h.res[id])).join(' · ')+(h.bot?' · бот: '+h.bot+' лідерам':'')+'</small></div>').join(''):'<div class="empty">Ще не було розсилок.</div>';
-csn()}
+rcm();csn()}
+/* Підписники чатів проти кількості працівників місця */
+function rcm(){const el=$('#cm');if(!el||!CH)return;
+el.innerHTML=CH.chats.map(c=>{const p=P.find(x=>x.id===c.id);let w=new Set(),wk=new Set();if(p)groups(wOf(p)).forEach(g=>g.p.forEach(x=>{(g.h&&wkHd(g.h)?wk:w).add(x.key)}));wk.forEach(k=>w.delete(k));
+const lo=w.size+c.staff,hi=lo+wk.size;
+const cmp=(n,lab)=>n==null?'':'<div class="it" style="padding:8px 0"><div>'+lab+'<small>'+n+' '+(lab==='Viber'?'підписників':'учасників')+'</small></div><div class="r">'+(n>hi?'<b style="color:var(--yl)">+'+(n-hi)+' зайвих</b>':n<lo?'<b style="color:var(--yl)">−'+(lo-n)+' не в чаті</b>':'<b style="color:#34c759">✓ збігається</b>')+'</div></div>';
+const rows=cmp(c.tgN,'Telegram')+cmp(c.vbN,'Viber');
+return '<div style="padding:10px 0;border-top:1px solid var(--bd)"><b>'+esc(c.name)+'</b><small style="display:block;color:var(--mu)">Працівників у списку: '+w.size+(wk.size?' (+'+wk.size+' вікендових)':'')+' · лідери й координатор: '+c.staff+'</small>'+(rows||'<div class="empty">'+((c.tg||c.vb)?'Не вдалося отримати кількість':'Чатів не підключено')+'</div>')+'</div>'}).join('')}
 function csn(){const n=csel.size;$('#csend').textContent='📢 Надіслати'+(n?' ('+n+')':'');$('#call').textContent=CH&&CH.chats.filter(chOn).every(c=>csel.has(c.id))?'Зняти всі':'Усі чати'}
 $('#cl').addEventListener('change',e=>{const k=e.target.dataset.cp;if(!k)return;e.target.checked?csel.add(k):csel.delete(k);csn()});
 $('#call').onclick=()=>{if(!CH)return;const L=CH.chats.filter(chOn);if(L.every(c=>csel.has(c.id)))csel.clear();else L.forEach(c=>csel.add(c.id));rc()};

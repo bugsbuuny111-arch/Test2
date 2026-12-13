@@ -591,6 +591,22 @@ async function coApi(body: Rec) {
         tg: (g.data || []).find((x) => x.grp === id)?.title ?? null,
         vb: (v.data || []).find((x) => x.grp === id)?.name ?? null,
         leaders: (l.data || []).filter((x) => { const a = accs.find((y) => y.id === x.acc); return a && (a.grp || a.id) === id; }).length,
+        // лідерські акаунти цього місця + координатори — вони теж у чатах, але не в списку працівників
+        staff: accs.filter((a) => (a.grp || a.id) === id).length + accs.filter((a) => a.role === "co").length,
+        tgN: null as number | null, vbN: null as number | null, vbAdm: null as number | null,
+      }));
+      // Скільки людей у Telegram-групі (без самого бота) і підписників Viber-каналу
+      const lim = <T>(p: Promise<T>) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), 5000))]);
+      const [gc, vt] = await Promise.all([sb.from("lw_groups").select("grp, chat_id"), sb.from("lw_viber").select("grp, token")]);
+      await Promise.all(chats.map(async (c) => {
+        const gi = (gc.data || []).find((x) => x.grp === c.id), vi = (vt.data || []).find((x) => x.grp === c.id);
+        // deno-lint-ignore no-explicit-any
+        const [t, v]: any[] = await Promise.all([
+          gi && TOKEN ? lim(tg("getChatMemberCount", { chat_id: gi.chat_id })).catch(() => null) : null,
+          vi ? lim(vb(vi.token, "get_account_info", {})).catch(() => null) : null,
+        ]);
+        if (t?.ok && typeof t.result === "number") c.tgN = Math.max(0, t.result - 1);
+        if (v?.status === 0) { if (typeof v.subscribers_count === "number") c.vbN = v.subscribers_count; c.vbAdm = Array.isArray(v.members) ? v.members.length : null; }
       }));
       return json({ chats, hist: h.data || [] });
     }
