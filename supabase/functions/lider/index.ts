@@ -502,6 +502,13 @@ async function coApi(body: Rec) {
       const posts = (ps.data || []).filter((x) => !/\|tpl\|/.test(x.key));
       return json({ places: out, today: now, posts, docs });
     }
+    case "co_posts": {
+      // Опубліковані списки за будь-який день (для перегляду минулих днів)
+      const d = String(body.d || "");
+      if (!DAY.test(d)) return json({ error: "bad date" }, 400);
+      const { data } = await sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").like("key", d + "|%").order("updated_at", { ascending: false }).limit(60);
+      return json({ posts: (data || []).filter((x) => !/\|tpl/.test(x.key)) });
+    }
     case "co_docs": {
       // Документи людини (координатор): [{t: назва, d: дійсний до, st: стан, note}] — зберігаються в lw_conf.co_docs
       const key = String(body.key || "").toLowerCase().trim().slice(0, 120);
