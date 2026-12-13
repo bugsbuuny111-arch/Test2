@@ -221,7 +221,7 @@ if(isOff||(w.mo&&sk&&shOf(sdv,sk)!=='m'))T[sk].o++;
 if(q&&!w.name.toLowerCase().includes(q))return '';
 const st=M[w.key]||{h:0,s:0,a:0};
 const vv=S.vest[w.key],ini=vv||w.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'">'+esc(ini)+'</span><span class="tx"><i>'+(ix+1)+'.</i> '+(bwk(w.key)?'<span class="wkn">'+esc(w.name)+'</span>':esc(w.name))+bBadges(w.key)+(w.lider?' <em class="lb">Lider</em>':'')+(w.tag?' <em class="lb">'+esc(w.tag)+'</em>':'')+(w.mo?' <em class="lb" style="color:var(--yl);border-color:var(--yl)">ранкові</em>':'')+(S.ls[w.key]?' <em class="lb" style="color:var(--rd);border-color:var(--rd)">до '+fd(S.ls[w.key])+'</em>':'')+w.dates.map(d=>' <u class="rd">'+d.t+'</u>').join('')+runs(O).map(t=>' <u class="rd">'+t+'</u>').join('')+'<small>'+f(st.h)+' год · '+st.s+' змін'+(st.a?' · <span class="rd">★'+st.a+'</span>':'')+(DV[w.key]?' · <span class="vd">відоволов. '+DV[w.key].length+'</span>':'')+'</small></span><span class="chv">›</span></div>';
+return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'">'+esc(ini)+'</span><span class="tx"><i>'+(ix+1)+'.</i> '+(bwk(w.key)?'<span class="wkn">'+esc(w.name)+'</span>':esc(w.name))+bBadges(w.key)+(ohOf(w.key,sdv)?' <em class="lb" style="color:#ffd60a;border-color:#ffd60a">−'+ohOf(w.key,sdv)+' год</em>':'')+(w.lider?' <em class="lb">Lider</em>':'')+(w.tag?' <em class="lb">'+esc(w.tag)+'</em>':'')+(w.mo?' <em class="lb" style="color:var(--yl);border-color:var(--yl)">ранкові</em>':'')+(S.ls[w.key]?' <em class="lb" style="color:var(--rd);border-color:var(--rd)">до '+fd(S.ls[w.key])+'</em>':'')+w.dates.map(d=>' <u class="rd">'+d.t+'</u>').join('')+runs(O).map(t=>' <u class="rd">'+t+'</u>').join('')+'<small>'+f(st.h)+' год · '+st.s+' змін'+(st.a?' · <span class="rd">★'+st.a+'</span>':'')+(DV[w.key]?' · <span class="vd">відоволов. '+DV[w.key].length+'</span>':'')+'</small></span><span class="chv">›</span></div>';
 }).join('');
 const hdr='<div class="gh"><span class="gi">'+gic(g.t)+'</span><b>'+esc(g.t||'Без групи')+(sk?'<small>'+esc(rng(sk,shOf(sdv,sk)))+'</small>':'')+'</b><em class="gb">'+vis.length+' людей</em></div>';
 return rows?'<div class="card gc">'+hdr+rows+'</div>':(q?'':'<div class="card gc">'+hdr+'<div class="empty" style="padding:6px 16px 12px">Поки немає працівників. Додай їх кнопкою «+ Додати працівника».</div></div>');
@@ -520,12 +520,14 @@ if(!S.gen||!S.gen.sh)S.gen={d:'',c:td(),sh:[]};if(!S.gen.c)S.gen.c=td();
 if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};
 Object.keys(S.gh).forEach(k=>{if(!S.gh[k]||!S.gh[k].c||dago(S.gh[k].c)>=2)delete S.gh[k]});
 let gd=null;
+/* Скорочений день від координатора (S.oh[людина][дата] = 4|8 год вихідних): −4 — не ставимо на 4-годинну частину й на 12 год; −8 — лише на зміну до 4 год */
+const ohOf=(k,D)=>((S.oh||{})[k]||{})[D]||0,durH=(s,e)=>{const t=x=>{const[h,m]=String(x).split(':').map(Number);return h*60+(m||0)};return(((t(e)-t(s))+1440)%1440||1440)/60},ohX=(h,dur)=>!!h&&(dur>8||(h===4&&dur<=4)||(h===8&&dur>4));
 function gpeople(D){
 const sd=D.split('-').map(Number),out=[];let side='';
 parse(S.w,1).forEach(r=>{
 if(r.k==='h')side=sideOfH(r.x);
 else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(S.ls[w.key]&&D>S.ls[w.key])return;
-out.push({key:w.key,name:w.name,lider:w.lider,mo:w.mo,side,off:w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes(D)})}
+out.push({key:w.key,name:w.name,lider:w.lider,mo:w.mo,side,oh:ohOf(w.key,D),off:w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes(D)})}
 });
 const SM=wstats(D.slice(0,7)),hv=k=>(SM[k]||{h:0}).h;
 return out.sort((a,b)=>hv(b.key)-hv(a.key));
@@ -552,9 +554,10 @@ function bufDr(dr,D,L){if(dr.w||!(BUF[D]||[]).length||shOf(D,'w')!=='m'||L.some(
 function gbuild(par,D){
 const ppl=gall(D,par.side);
 const nom=p=>noMo(p,par.t);
-const pin0=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&!nom(p)),pin=[];
+const dur=durH(par.s,par.e),ox=p=>ohX(p.oh,dur);
+const pin0=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&!nom(p)&&!ox(p)),pin=[];
 pin0.forEach(p=>{if(pin.includes(p))return;pin.push(p);const q=pin0.find(x=>x.key===paOf(p.key));if(q&&!pin.includes(q))pin.push(q)});
-const offp=ppl.filter(p=>par.pin.includes(p.key)&&p.off).map(p=>p.name);
+const offp=ppl.filter(p=>par.pin.includes(p.key)&&p.off).map(p=>p.name).concat(ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&ox(p)).map(p=>p.name+' (−'+p.oh+' год)'));
 const mop=ppl.filter(p=>par.pin.includes(p.key)&&!p.off&&nom(p)).map(p=>p.name);
 const man=par.man.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
 const nm0=pin.map(p=>p.name+(p.lider?' -Lider':'')).concat(man),seen=new Set(nm0.map(x=>pw(x.replace(/\s*-Lider$/,'')).key));

@@ -22,7 +22,7 @@ let CX={posts:[]},hVer=0,P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=m
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=30')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=31')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;CX={posts:(j.posts||[]).filter(x=>!/\|tpl/.test(x.key))};hVer++;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -34,13 +34,15 @@ const sentT=j=>j.sent?' · повідомлено лідерам: '+j.sent:'';
 
 /* ───── Вихідні: календар, як у лідерів (тапни перший і останній день) ───── */
 const MN0=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+let offT=0;/* 0 — весь день, 4 — мінус 4 год (працює 8), 8 — мінус 8 год (працює 4) */
+function selOh(){const M={};if(!sel)return M;P.forEach(p=>{if(!sel.pl.includes(p.id))return;Object.assign(M,(p.oh||{})[sel.key]||{})});return M}
 function rgDays(){const o=[];if(!rg.a)return o;for(let d=rg.a;d<=(rg.b||rg.a);d=dAdd(d,1))o.push(d);return o}
 function selOffs(){const O=new Set();if(!sel)return O;P.forEach(p=>{if(!sel.pl.includes(p.id))return;((p.o||{})[sel.key]||[]).forEach(d=>O.add(d));
 groups(wOf(p)).forEach(g=>g.p.forEach(x=>{if(x.key!==sel.key)return;(x.x.match(DRE)||[]).forEach(t=>{const[d,m,y]=t.split('.').map(Number);const Y=y?(y<100?2000+y:y):+cmo.slice(0,4);if(m>=1&&m<=12&&d>=1&&d<=31)O.add(Y+'-'+pad(m)+'-'+pad(d))})}))});return O}
-function vcal(){const[y,m]=cmo.split('-').map(Number),n=new Date(y,m,0).getDate(),lead=(new Date(y,m-1,1).getDay()+6)%7,O=selOffs(),R=new Set(rgDays());
+function vcal(){const[y,m]=cmo.split('-').map(Number),n=new Date(y,m,0).getDate(),lead=(new Date(y,m-1,1).getDay()+6)%7,O=selOffs(),R=new Set(rgDays()),OH=selOh();
 let h=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(x=>'<span>'+x+'</span>').join('')+'<i></i>'.repeat(lead);
-for(let i=1;i<=n;i++){const c=y+'-'+pad(m)+'-'+pad(i);h+='<b data-c="'+c+'" class="'+(R.has(c)?'s':O.has(c)?'o':'')+(c===td()?' t':'')+'">'+i+'</b>'}
-return '<div class="cal"><div class="ch2"><button data-cm="-1">‹</button><b>'+MN0[m-1]+' '+y+'</b><button data-cm="1">›</button></div><div class="cg">'+h+'</div>'+(rg.a?'<div class="cb2"><button class="btn" style="flex:1" data-ac="1">Вихідні · '+R.size+' дн.</button><button class="btn sec" style="flex:1" data-ac="0">Зняти</button></div>':'<div class="empty">Тапни перший і останній день вихідних</div>')+'</div>'}
+for(let i=1;i<=n;i++){const c=y+'-'+pad(m)+'-'+pad(i);h+='<b data-c="'+c+'" class="'+(R.has(c)?'s':O.has(c)?'o':OH[c]?'oh':'')+(c===td()?' t':'')+'">'+i+(OH[c]&&!R.has(c)&&!O.has(c)?'<small>−'+OH[c]+'</small>':'')+'</b>'}
+return '<div class="cal"><div class="ch2"><button data-cm="-1">‹</button><b>'+MN0[m-1]+' '+y+'</b><button data-cm="1">›</button></div><div class="cg">'+h+'</div>'+(rg.a?'<div class="sg" style="margin:10px 0 0">'+[[0,'Весь день'],[4,'−4 год'],[8,'−8 год']].map(([v,l])=>'<button data-ot="'+v+'"'+(offT===v?' class="on"':'')+'>'+l+'</button>').join('')+'</div>'+(offT?'<p class="hint" style="margin:6px 2px 0">'+(offT===4?'Може відпрацювати 8 год, але не залишається на +4 (без 12 год). Для магазину — не ставиться на 4-годинну частину.':'Може відпрацювати лише 4 год — на 8-годинну зміну генератор не поставить.')+'</p>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-ac="1">'+(offT?'−'+offT+' год':'Вихідні')+' · '+R.size+' дн.</button><button class="btn sec" style="flex:1" data-ac="0">Зняти</button></div>':'<div class="empty">Тапни перший і останній день вихідних</div>')+'</div>'}
 function rv(){
 $('#vsel').innerHTML=sel?'<div class="sel"><div><b>'+esc(sel.name)+'</b><br>'+plTags(sel.pl)+'</div><button class="x" data-vx style="border:0;background:none;color:var(--mu);font-size:20px;cursor:pointer">×</button></div>':'';
 $('#vq').hidden=!!sel;$('#vcal').innerHTML=sel?vcal():'';
@@ -49,8 +51,10 @@ $('#vsug').innerHTML=sel||!q?'':people().filter(x=>x.key.includes(q)).slice(0,30
 /* записи координатора з усіх місць: людина → дати → місця */
 const M=new Map(),old=dAdd(td(),-7),names=new Map(people().map(x=>[x.key,x.name]));
 P.forEach(p=>Object.entries((p.co||{}).o||{}).forEach(([k,L])=>{let o=M.get(k);if(!o){o={key:k,d:new Set(),pl:new Set()};M.set(k,o)}L.forEach(d=>{if(d>=old)o.d.add(d)});o.pl.add(p.id)}));
-const rows=[];M.forEach(o=>ranges([...o.d]).forEach(r=>rows.push({...o,r})));rows.sort((a,b)=>a.r[0].localeCompare(b.r[0]));
-$('#vlist').innerHTML=rows.length?rows.map(x=>'<div class="pp"><div><b>'+esc(names.get(x.key)||x.key)+'</b> · '+fd(x.r[0])+(x.r[1]!==x.r[0]?'–'+fd(x.r[1]):'')+'<small>'+plTags([...x.pl])+'</small></div><button class="x" data-vd="'+esc(x.key)+'|'+x.r[0]+'|'+x.r[1]+'|'+[...x.pl].join(',')+'">×</button></div>').join(''):'<div class="empty">Поки немає. Знайди людину вище й обери дати.</div>';
+const rows=[];M.forEach(o=>ranges([...o.d]).forEach(r=>rows.push({...o,r})));
+const MH=new Map();P.forEach(p=>Object.entries(p.oh||{}).forEach(([k,D])=>Object.entries(D).forEach(([d,h])=>{if(d<old)return;const g=k+'|'+h;let o=MH.get(g);if(!o){o={key:k,h,d:new Set(),pl:new Set()};MH.set(g,o)}o.d.add(d);o.pl.add(p.id)})));
+MH.forEach(o=>ranges([...o.d]).forEach(r=>rows.push({...o,r})));rows.sort((a,b)=>a.r[0].localeCompare(b.r[0]));
+$('#vlist').innerHTML=rows.length?rows.map(x=>'<div class="pp"><div><b>'+esc(names.get(x.key)||x.key)+'</b> · '+fd(x.r[0])+(x.r[1]!==x.r[0]?'–'+fd(x.r[1]):'')+(x.h?' · <span class="vd">−'+x.h+' год</span>':'')+'<small>'+plTags([...x.pl])+'</small></div><button class="x" data-vd="'+esc(x.key)+'|'+x.r[0]+'|'+x.r[1]+'|'+[...x.pl].join(',')+'|'+(x.h||'')+'">×</button></div>').join(''):'<div class="empty">Поки немає. Знайди людину вище й обери дати.</div>';
 }
 $('#vq').oninput=rv;
 $('#v').addEventListener('click',async e=>{
@@ -58,12 +62,15 @@ const p=e.target.closest('[data-vp]');if(p){sel=people().find(x=>x.key===p.datas
 if(e.target.closest('[data-vx]')){sel=null;rg={a:null,b:null};rv();$('#vq').focus();return}
 const t=e.target;
 if(t.dataset.c){const c=t.dataset.c;rg=(!rg.a||rg.b)?{a:c,b:null}:(c<rg.a?{a:c,b:rg.a}:{a:rg.a,b:c});rv();return}
+if(t.dataset.ot!==undefined){offT=+t.dataset.ot;rv();return}
 if(t.dataset.cm){cmo=(()=>{const x=new Date(+cmo.slice(0,4),+cmo.slice(5)-1+(+t.dataset.cm),1);return x.getFullYear()+'-'+pad(x.getMonth()+1)})();rv();return}
 if(t.dataset.ac&&sel&&rg.a){const del=t.dataset.ac==='0',f=rg.a,to=rg.b||rg.a;if(rgDays().length>62)return LW.toast('Не більше 62 днів за раз');
-t.disabled=true;t.textContent='Зберігаю…';try{const j=await api({kind:'co_off',del,key:sel.key,name:sel.name,from:f,to,places:sel.pl});LW.toast((del?'Вихідні знято':'✓ Вихідні збережено')+sentT(j),3500);rg={a:null,b:null};await load()}catch(err){LW.toast(err.message,4000);rv()}return}
-const d=e.target.closest('[data-vd]');if(d){const[k,a,b,pl]=d.dataset.vd.split('|'),nm=(people().find(x=>x.key===k)||{}).name||k;
+t.disabled=true;t.textContent='Зберігаю…';try{const b={key:sel.key,name:sel.name,from:f,to,places:sel.pl};let j;
+if(del){j=await api({kind:'co_off',del,...b});await api({kind:'co_offh',del:true,...b})}else j=await api(offT?{kind:'co_offh',h:offT,...b}:{kind:'co_off',...b});
+LW.toast((del?'Вихідні знято':offT?'✓ Скорочений день −'+offT+' год збережено':'✓ Вихідні збережено')+sentT(j),3500);rg={a:null,b:null};await load()}catch(err){LW.toast(err.message,4000);rv()}return}
+const d=e.target.closest('[data-vd]');if(d){const[k,a,b,pl,hh]=d.dataset.vd.split('|'),nm=(people().find(x=>x.key===k)||{}).name||k;
 if(!d.dataset.s){d.dataset.s=1;d.textContent='✓?';d.title='Тапни ще раз, щоб скасувати';setTimeout(()=>{delete d.dataset.s;d.textContent='×'},3000);return}
-d.disabled=true;try{const j=await api({kind:'co_off',del:true,key:k,name:nm,from:a,to:b,places:pl.split(',')});LW.toast('Вихідний скасовано'+sentT(j),3500);await load()}catch(err){LW.toast(err.message,4000);d.disabled=false}}
+d.disabled=true;try{const j=await api({kind:hh?'co_offh':'co_off',del:true,key:k,name:nm,from:a,to:b,places:pl.split(',')});LW.toast('Вихідний скасовано'+sentT(j),3500);await load()}catch(err){LW.toast(err.message,4000);d.disabled=false}}
 });
 
 /* ───── Люди: повна інформація, як у лідерів ───── */

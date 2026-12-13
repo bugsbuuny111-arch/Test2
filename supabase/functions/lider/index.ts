@@ -455,7 +455,7 @@ async function bufCoNotify(grp: string, d: string, name: string, v: Rec | null) 
 // Телефон лідера зберігає свої дані: записи координатора лишаються, навіть якщо телефон бачив старі дані.
 // base — rev, який бачив телефон. Повертає true, якщо щось виправлено (телефону варто перезавантажитись).
 // Поля людини, які пише координатор (камізелька, шафка, EJE, BHP): co.pv[поле][людина] = rev запису
-const PF = ["vest", "ky", "eje", "bhp"];
+const PF = ["vest", "ky", "eje", "bhp", "oh"];   // oh — частковий вихідний від координатора: {людина: {дата: 4|8 год}}
 function coFix(d: Rec, sd: Rec | null | undefined, base: number, full: boolean) {
   const co = sd?.co, serverW = sd?.w;
   if (!co || typeof co !== "object") return false;
@@ -578,7 +578,7 @@ async function coApi(body: Rec) {
       for (const p of PLACES) {
         const { data, rev } = await placeGet(p);
         out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, co: data?.co || {},
-          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {}, rot: data?.rot || null });
+          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {}, rot: data?.rot || null, oh: data?.oh || {} });
       }
       // Опубліковані списки за останні 3 дні (без тексту готових шаблонів) і документи людей від координатора
       const ps = await sb.from("lw_posts").select("grp, key, text, tg_msg, updated_at").gte("updated_at", new Date(Date.now() - 3 * 864e5).toISOString()).order("updated_at", { ascending: false }).limit(300);
@@ -613,6 +613,31 @@ async function coApi(body: Rec) {
       const sent = await notifyPlaces(ids, del
         ? `📅 <b>Координатор скасував вихідний</b>\n${esc(name)} — ${fRange(from, to)}\nУ ці дні людина знову доступна.`
         : `📅 <b>Вихідний від координатора</b>\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
+      return json({ ok: true, places: ids, sent });
+    }
+    case "co_offh": {
+      // Частковий вихідний: h = 4 (працює лише 8 год, без +4) або 8 (працює лише 4 год)
+      const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
+      const from = String(body.from || ""), to = String(body.to || body.from || ""), h = Number(body.h), del = !!body.del;
+      if (!key || !DAY.test(from) || !DAY.test(to) || to < from || (!del && h !== 4 && h !== 8)) return json({ error: "Обери людину, дати й години" }, 400);
+      const days: string[] = [];
+      for (let d = new Date(from + "T00:00:00Z"); isoDay(d) <= to; d = new Date(d.getTime() + 864e5)) { days.push(isoDay(d)); if (days.length > 62) return json({ error: "Не більше 62 днів за раз" }, 400); }
+      const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
+      if (!ids.length) return json({ error: "Людини немає в жодному списку" }, 400);
+      let had = false;
+      for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
+        d.oh = d.oh && typeof d.oh === "object" ? d.oh : {};
+        const M: Rec = { ...(d.oh[key] || {}) };
+        days.forEach((x) => { if (M[x]) had = true; if (del) delete M[x]; else M[x] = h; });
+        if (Object.keys(M).length) d.oh[key] = M; else delete d.oh[key];
+        co.pv = co.pv && typeof co.pv === "object" ? co.pv : {}; co.pv.oh = co.pv.oh || {}; co.pv.oh[key] = next;
+      });
+      if (del && !had) return json({ ok: true, places: ids, sent: 0 });
+      const sent = await notifyPlaces(ids, del
+        ? `⏱ <b>Координатор скасував скорочений день</b>\n${esc(name)} — ${fRange(from, to)}\nЛюдина знову може працювати повну зміну.`
+        : `⏱ <b>Скорочений день від координатора</b>\n${esc(name)} — ${fRange(from, to)}\n` + (h === 4
+          ? "Може відпрацювати 8 год, але не залишається на +4 (без 12 год)."
+          : "Може відпрацювати лише 4 год — на 8-годинну зміну генератор не поставить."));
       return json({ ok: true, places: ids, sent });
     }
     case "co_p": {
