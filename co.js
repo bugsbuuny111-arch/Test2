@@ -318,9 +318,15 @@ function hDay(D){return hC('d'+D,()=>{const R=[];HPL.forEach(([id])=>{const p=P.
 (p.n||[]).forEach(n=>{if(ndOf(n)!==D)return;const ks=n.mt?Object.keys(n.mt):[];
 parseN(n.t,n.mt).forEach(r=>{const hx=r.key.split('|')[0],sd=sideOfH(hx)||(ks.length===1?ks[0]:''),mt=n.mt&&n.mt[sd];
 const t=mt?mt.t:hByStart(r.sl),se=(r.sl||'').split('-'),w=pw(r.x);
-R.push({k:cano(w.key),name:w.name,pl:id,sd,t,col:hCOL[t]||'m',s:mt?hm(mins(mt.s)):se[0]||'',e:mt?hm(mins(mt.e)):se[1]||'',st:(n.c||{})[r.key]?'in':(n.a||{})[r.key]?'ab':(n.x||{})[r.key]?'nx':'pl',h:r.hh||0})})});
+const bf=/^m/.test(id)&&/продукц/i.test(hx),bp=bf&&hBufPl(D,w.key);if(bf&&!bp)return;
+R.push(bp?{k:hCano(bp,w.key),name:w.name,pl:bp,sd:'w',t:'m',col:'m',s:'06:00',e:'14:00',buf:id,h:8,st:(n.c||{})[r.key]?'in':(n.a||{})[r.key]?'ab':'pl'}:{k:cano(w.key),name:w.name,pl:id,sd,t,col:hCOL[t]||'m',s:mt?hm(mins(mt.s)):se[0]||'',e:mt?hm(mins(mt.e)):se[1]||'',st:(n.c||{})[r.key]?'in':(n.a||{})[r.key]?'ab':(n.x||{})[r.key]?'nx':'pl',h:r.hh||0})})});
 if(id==='dur'&&[1,2,3,4,5].includes(hDow(D)))groups(wOf(p)).forEach(g=>g.p.forEach(x=>{if(R.some(r=>r.pl==='dur'&&r.k===x.key))return;const ls=(p.ls||{})[x.key]||'';if(ls&&D>ls)return;const ad=(p.ad||{})[x.key]||((p.bhp||{})[x.key]||{}).nw||'';if(ad&&D<ad)return;if(poffs(p,x,D.slice(0,7)).includes(D))return;R.push({k:x.key,name:x.name,pl:id,sd:'',t:'a',col:'m',s:'',e:'',st:'in',auto:1,h:10})}))});
 return hMerge(R)})}
+/* Буфер магазину (розділ «Продукція червона сторона 🟥») рахується на ту зміну продукції, де червона сторона того дня ранкова */
+const hMonOf=D=>dAdd(D,-((hDow(D)+6)%7)),hWIdx=D=>Math.round((new Date(hMonOf(D)+'T12:00:00')-new Date('2026-11-16T12:00:00'))/(7*864e5));
+const hShOf=(p,D)=>['m','n','d'][(((hWIdx(D)+((p.rot||{}).w||0))%3)+3)%3];
+const hCano=(id,k)=>{const p=P.find(x=>x.id===id),al=(p&&p.al)||{};return al[k]||k};
+function hBufPl(D,k){const pr=P.filter(p=>/^pr-/.test(p.id));const hit=pr.find(p=>(p.n||[]).some(n=>ndOf(n)===D&&parseN(n.t,n.mt).some(r=>pw(r.x).key===k)));if(hit)return hit.id;const m=pr.find(p=>p.rot&&hShOf(p,D)==='m')||pr.find(p=>hShOf(p,D)==='m');return m?m.id:''}
 /* Одна людина = один рядок за день на місці: частини 8+4 год (18-22 і 22-6) зливаються. Якщо далі є продовження, а людини в ньому немає — пішла додому. */
 const hMn=x=>{const m=String(x||'').match(/^(\d{1,2})(?:[:.](\d{2}))?/);return m?+m[1]*60+(+m[2]||0):null};
 function hMerge(R){const M=new Map(),out=[],st={};R.forEach(r=>{const v=hMn(r.s);if(v!=null)(st[r.pl]=st[r.pl]||new Set).add(v);const g=r.pl+'|'+r.k,o=M.get(g);if(o)o.pt.push(r);else{const c={...r,pt:[r]};M.set(g,c);out.push(c)}});
@@ -331,7 +337,7 @@ const hE12=r=>!!r.x12,hNX=r=>r.st==='nx'||!!r.nx;
 function hLive(){const D=td(),n=new Date(),nm=n.getHours()*60+n.getMinutes(),A=hDay(D).map(r=>({r,y:0})).concat(hDay(dAdd(D,-1)).map(r=>({r,y:1})));const L=[];
 A.forEach(({r,y})=>{const P2=r.nx?r.pt.filter(x=>x.st!=='nx'):r.pt,s=hMn(r.s),e=hMn((P2[P2.length-1]||r).e),ov=s!=null&&e!=null&&e<=s;let w;
 if(y){if(!ov||nm>=e)return;w='now'}else if(s==null||e==null)w='now';else if(nm<s)w='soon';else if(ov||nm<e)w='now';else w='done';
-const k=r.st==='ab'?'ab':r.st==='nx'||w==='done'&&r.st==='in'?'done':w==='done'?'nm':r.st==='in'?(w==='now'?'work':'done'):'wait';L.push({...r,lv:k})});return L}
+const k=r.st==='ab'?'ab':r.st==='nx'||w==='done'&&r.st==='in'?'done':w==='done'?'nm':r.st==='in'&&w==='now'?'work':'wait';L.push({...r,lv:k})});return L}
 /* Люди зі списків + сторона, вікенд, Lider */
 function hPeople(){return hC('ppl',()=>{const M=new Map();P.forEach(p=>{if(!HPL.some(x=>x[0]===p.id))return;groups(wOf(p)).forEach(g=>{const sd=sideOfH(g.h||''),wk=g.h&&wkHd(g.h);g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[],sd:'',wk:'',lid:false};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id);if(sd&&!o.sd)o.sd=sd;const wx=wkx(p,x.key);if(wx)o.wk=wx;else if(wk&&!o.wk)o.wk='Вікенд';if(x.lider)o.lid=true})})});return M})}
 /* Вдома: вихідний, відоволований (сторона працює, а людину не викликали) або вільний */
@@ -389,7 +395,7 @@ function hLeave(){const out=[];P.forEach(p=>Object.entries(p.ls||{}).forEach(([k
 /* ── нижній аркуш зі стеком екранів ── */
 const hR=(go,main,sub,right,cls)=>'<button class="hrw'+(cls?' '+cls:'')+'"'+(go?' data-hg="'+esc(go)+'"':'')+'><span class="t">'+main+(sub?'<small>'+sub+'</small>':'')+'</span>'+(right!=null&&right!==''?'<span class="n">'+right+'</span>':'')+(go?'<span class="mu">›</span>':'')+'</button>';
 const hOn=r=>r.st!=='ab'&&r.st!=='nx';
-const hStL=r=>r.auto?'<span class="ok">⚙️ авто · 10 год</span>':r.st==='ab'?'<span class="rd">★ не вийшов</span>':r.st==='nx'?'<span class="yl">🚶 не залишився на 12</span>':r.st==='in'?'<span class="ok">✓ впущено</span>'+(r.nx?' · <span class="yl">🚶 не залишився на 12</span>':'')+(r.gone?' · <span class="mu">🏠 пішов о '+r.gone+'</span>':''):r.t==='a'?'<span class="mu">авто</span>':'<span class="mu">у списку</span>';
+const hStL=r=>(r.buf||(r.pt||[]).some(x=>x.buf)?'<span class="yl">🟥 буфер з '+hShort(r.buf||r.pt.find(x=>x.buf).buf)+'</span> · ':'')+(r.auto?'<span class="ok">⚙️ авто · 10 год</span>':r.st==='ab'?'<span class="rd">★ не вийшов</span>':r.st==='nx'?'<span class="yl">🚶 не залишився на 12</span>':r.st==='in'?'<span class="ok">✓ впущено</span>'+(r.nx?' · <span class="yl">🚶 не залишився на 12</span>':'')+(r.gone?' · <span class="mu">🏠 пішов о '+r.gone+'</span>':''):r.t==='a'?'<span class="mu">авто</span>':'<span class="mu">у списку</span>');
 const hBd=k=>{const o=hPeople().get(k)||{};return(o.sd?' <i class="hb2 '+o.sd+'">'+(o.sd==='z'?'Z':'W')+'</i>':'')+(o.wk?' <i class="hb2 wk">'+o.wk+'</i>':'')+(o.lid?' <i class="hb2 l">Lider</i>':'')};
 const hTm=r=>r.s?r.s+'–'+r.e:'';
 const hPR=(r,sub)=>hR('person|'+r.k,esc(r.name)+hBd(r.k),sub!=null?sub:(hTN[r.t]||'')+' '+hTm(r)+' · '+hStL(r));

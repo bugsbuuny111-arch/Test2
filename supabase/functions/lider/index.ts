@@ -490,7 +490,7 @@ async function coApi(body: Rec) {
       for (const p of PLACES) {
         const { data, rev } = await placeGet(p);
         out.push({ id: p.id, name: p.name, rev, exists: !!data, w: typeof data?.w === "string" ? data.w : null, o: data?.o || {}, co: data?.co || {},
-          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {} });
+          n: Array.isArray(data?.n) ? data.n : [], vest: data?.vest || {}, ky: data?.ky || {}, eje: data?.eje || {}, bhp: data?.bhp || {}, ad: data?.ad || {}, ls: data?.ls || {}, al: data?.al || {}, rot: data?.rot || null });
       }
       // Опубліковані списки за останні 3 дні (без тексту готових шаблонів) і документи людей від координатора
       const [ps, dc] = await Promise.all([
