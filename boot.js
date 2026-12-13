@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=34';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=35';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
@@ -85,7 +85,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=31':'app.js?v=17';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=32':'app.js?v=18';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -230,5 +230,23 @@ else toast(j.error||'Не вдалося надіслати в групу',4000)
 
 setTimeout(boot,0);
 async function api(body){return call(Object.assign({token:tok},body))}
-return{api,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
+/* «🏠 Пішов раніше о HH:MM»: спільне вікно для магазину й продукції; координатор отримує сповіщення з сервера після збереження */
+const LVW=['Захворів','Відпросився','Сімейні обставини'];
+const lvM=s=>{const m=String(s||'').trim().match(/^(\d{1,2})(?::(\d{2}))?$/);return m?+m[1]*60+(+m[2]||0):null};
+const lvH=(sl,t,hh)=>{const s=lvM(String(sl||'').split('-')[0]),e=lvM(t);if(s==null||e==null)return null;return Math.round(((e-s+1440)%1440)/15)/4};
+function leave(o){let el=document.getElementById('lvm');if(!el){el=document.createElement('div');el.id='lvm';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(el)}
+const p2=n=>String(n).padStart(2,'0'),nw=new Date();let t=o.t||p2(nw.getHours())+':'+p2(Math.floor(nw.getMinutes()/5)*5),w=o.w||'',oth=!!w&&!LVW.includes(w),err='';
+const close=()=>{el.hidden=true;el.style.display='none';el.innerHTML=''};
+const R=()=>{el.hidden=false;el.style.display='flex';el.innerHTML='<div class="sh"><h3>🏠 Пішов раніше</h3><div class="pr"><b>'+esc(o.name)+'</b>'+(o.plan?' · зміна '+esc(o.plan):'')+'</div>'
++'<label style="margin-top:10px">Пішов о</label><input type="time" id="lvt" value="'+t+'" step="300">'+(err?'<div class="pr" style="color:var(--rd);margin-top:6px">'+err+'</div>':'')
++'<label style="margin-top:10px">Причина (необовʼязково)</label>'+LVW.concat(['…']).map(x=>'<button class="opt'+((x==='…'?oth:!oth&&w===x)?' on':'')+'" data-lvw="'+esc(x)+'">'+(x==='…'?'Інше…':esc(x))+'</button>').join('')
++(oth?'<input type="text" id="lvx" value="'+esc(w)+'" placeholder="Напиши причину" autocomplete="off">':'')
++'<div class="pr" style="margin-top:8px">Координатор отримає сповіщення.</div><div class="row" style="margin-top:12px">'+(o.t?'<button class="btn sec" data-lvd style="flex:1;color:var(--rd)">Прибрати</button>':'<button class="btn sec" data-lvc style="flex:1">Скасувати</button>')+'<button class="btn" data-lvs style="flex:1">Зберегти</button></div></div>'};
+el.onclick=e=>{e.stopPropagation();const ti=document.getElementById('lvt'),xi=document.getElementById('lvx');if(ti)t=ti.value;if(xi)w=xi.value;
+if(e.target===el||e.target.closest('[data-lvc]'))return close();
+if(e.target.closest('[data-lvd]')){close();o.clear();return}
+const b=e.target.closest('[data-lvw]');if(b){const x=b.dataset.lvw;if(x==='…'){if(!oth){oth=true;w=''}}else{oth=false;w=w===x?'':x}R();return}
+if(e.target.closest('[data-lvs]')){if(!/^\d{2}:\d{2}$/.test(t)){err='Вкажи час';return R()}const h=lvH(o.plan,t,o.hh);if(h!=null&&o.hh&&(h<=0||h>=o.hh)){err='Час має бути всередині зміни '+(o.plan||'');return R()}close();o.save(t,String(w||'').trim(),h)}};
+R()}
+return{api,leave,lvH,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
 })();

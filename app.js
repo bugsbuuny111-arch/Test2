@@ -114,7 +114,7 @@ if(!pk)return;
 if(pk.hr){b.innerHTML=hrSheet();return}
 b.innerHTML='<div class="sh"><h3>Становіско</h3>'+[...ST,''].map(v=>'<button class="opt'+(v===pk.s?' on':'')+'" data-v="'+v+'">'+(v||'Без становіска')+'</button>').join('')+'</div>';
 }
-$('#pkr').onclick=e=>{const hv=e.target.closest('[data-hv]');if(hv&&pk&&pk.hr){const n=note();n.h=n.h||{};if(hv.dataset.hv==='')delete n.h[pk.k];else n.h[pk.k]=+hv.dataset.hv;save();pk=null;rn();return}
+$('#pkr').onclick=e=>{if(e.target.closest('[data-lvo]')&&pk&&pk.hr){const k=pk.k;pk=null;rn();lvOpen(note(),k);return}const hv=e.target.closest('[data-hv]');if(hv&&pk&&pk.hr){const n=note();n.h=n.h||{};if(hv.dataset.hv==='')delete n.h[pk.k];else n.h[pk.k]=+hv.dataset.hv;save();pk=null;rn();return}
 if(e.target.closest('[data-hc]')&&pk&&pk.hr){const x=parseFloat(($('#hci').value||'').replace(',','.'));if(x>=0&&x<=24){const n=note();n.h=n.h||{};n.h[pk.k]=x;save();pk=null;rn()}return}
 const o=e.target.closest('[data-v]');
 if(o){const n=note();n.p=n.p||{};n.p[pk.k]=o.dataset.v||'-';save()}
@@ -124,9 +124,11 @@ pk=null;rn();
 const SAB=v=>v==='Skaner'?'ska':v;
 /* Фактичні години (якщо працівник йшов раніше) */
 function ah(n,r){const v=(n.h||{})[r.key];return v!=null?v:r.hh}
-function hrBtn(n,r,d){if(!d)return '';const v=(n.h||{})[r.key],o=v!=null&&v!==r.hh;return '<button class="sp hrb'+(o?' on':'')+'" style="margin-left:0;flex:none;white-space:nowrap;text-decoration:none;padding:4px 8px;'+(o?'color:#ff9f0a;border-color:#ff9f0a':'')+'">'+(o?f(v)+'/'+f(r.hh):'⏱')+'</button>'}
+function hrBtn(n,r,d){if(!d)return '';const L=(n.l||{})[r.key];if(L)return '<button class="sp hrb" data-lvo="1" style="margin-left:0;flex:none;white-space:nowrap;text-decoration:none;padding:4px 8px;color:#ff9f0a;border-color:#ff9f0a">🏠 '+esc(L.t)+'</button>';const v=(n.h||{})[r.key],o=v!=null&&v!==r.hh;return '<button class="sp hrb'+(o?' on':'')+'" style="margin-left:0;flex:none;white-space:nowrap;text-decoration:none;padding:4px 8px;'+(o?'color:#ff9f0a;border-color:#ff9f0a':'')+'">'+(o?f(v)+'/'+f(r.hh):'⏱')+'</button>'}
+function lvOpen(n,k){const r=parse(n.t).find(x=>x.k==='i'&&x.key===k);if(!r)return;const L=(n.l||{})[k]||{};
+LW.leave({name:pw(r.x).name,plan:r.sl,hh:r.hh,t:L.t,w:L.w,save:(t,w,h)=>{n.l=n.l||{};n.l[k]=w?{t,w}:{t};if(h!=null){n.h=n.h||{};n.h[k]=h}save();rn()},clear:()=>{if(n.l){delete n.l[k];if(!Object.keys(n.l).length)delete n.l}if(n.h)delete n.h[k];save();rn()}})}
 function hrSheet(){const F=pk.full||0,C=pk.cur;let o='';for(let i=Math.ceil(F)-1;i>=1;i--)o+='<button class="gp'+(C===i?' on':'')+'" data-hv="'+i+'" style="margin:0 6px 6px 0">'+i+'</button>';
-return '<div class="sh"><h3>Скільки годин відпрацював?</h3><div class="pr">Планувалось: '+f(F)+' год</div><button class="opt'+(C==null?' on':'')+'" data-hv="">Вся зміна · '+f(F)+' год</button><div style="margin:8px 0">'+o+'</div><div class="row"><input type="text" id="hci" inputmode="decimal" placeholder="Інше, напр. 5.5" style="flex:1"><button class="btn" data-hc>Задати</button></div></div>'}
+return '<div class="sh"><h3>Скільки годин відпрацював?</h3><div class="pr">Планувалось: '+f(F)+' год</div><button class="opt" data-lvo="1" style="color:#ff9f0a">🏠 Пішов раніше о… · повідомити координатора</button><button class="opt'+(C==null?' on':'')+'" data-hv="">Вся зміна · '+f(F)+' год</button><div style="margin:8px 0">'+o+'</div><div class="row"><input type="text" id="hci" inputmode="decimal" placeholder="Інше, напр. 5.5" style="flex:1"><button class="btn" data-hc>Задати</button></div></div>'}
 function prevSt(n){
 const all=S.n.slice().sort((a,b)=>nd(a).localeCompare(nd(b))||startOf(a)-startOf(b)||a.id-b.id),i=all.findIndex(x=>x.id===n.id),M={};
 if(i<0)return M;
@@ -181,11 +183,13 @@ $('#nd').onchange=e=>{if(e.target.value){note().d=e.target.value;save();rn()}};
 $('#nb').onclick=e=>{
 const o=e.target.closest('.ni');if(!o)return;
 const n=note(),k=o.dataset.k;n.a=n.a||{};
+if(e.target.closest('[data-lvo]')){lvOpen(n,k);return}
 if(e.target.closest('.hrb')){const r0=parse(n.t).find(x=>x.k==='i'&&x.key===k);pk={k,hr:1,full:r0?r0.hh:0,cur:(n.h||{})[k]};rn();return}
 if(e.target.closest('.tkb')){tkSheet(n,k,!!e.target.closest('[data-tb]'));return}
 if(e.target.closest('.sp')){pk={k,s:o.dataset.s||''};rn();return}
 else if(e.target.closest('.st')){if(n.a[k])delete n.a[k];else{n.a[k]=1;delete n.c[k]}}
 else{if(n.c[k])delete n.c[k];else{n.c[k]=1;delete n.a[k]}}
+if(!n.c[k]&&n.l&&n.l[k]){delete n.l[k];if(n.h)delete n.h[k]}if(n.l&&!Object.keys(n.l).length)delete n.l;
 save();rn();
 };
 /* Буфер: «↩ На магазин» — забрати людину з буфера на магазин; лідеру зміни продукції й координатору приходить сповіщення */

@@ -99,7 +99,8 @@ let cur=null,ed=false,nsy=0;
 const isoId=id=>iso(new Date(id));
 const nd=n=>n.d||isoId(n.id);
 const title=n=>{const l=n.t.split('\n').find(x=>x.trim());return l?l.trim():'Без назви'};
-const stats=n=>{const it=pn(n).filter(r=>r.k==='i'),A=n.a||{},X=n.x||{};let c=0,a=0,h=0,x=0;it.forEach(r=>{if(n.c[r.key]){c++;h+=r.hh}else if(A[r.key])a++;else if(X[r.key])x++});return{c,a,h,x,t:it.length}};
+const lh=(n,r)=>{const v=(n.h||{})[r.key];return v!=null?v:r.hh};
+const stats=n=>{const it=pn(n).filter(r=>r.k==='i'),A=n.a||{},X=n.x||{};let c=0,a=0,h=0,x=0;it.forEach(r=>{if(n.c[r.key]){c++;h+=lh(n,r)}else if(A[r.key])a++;else if(X[r.key])x++});return{c,a,h,x,t:it.length}};
 /* Рядок зі зміни «До 12 год» — можна відмітити «не залишився» */
 const isE=(n,r)=>{const m=n.mt&&n.mt[sideOfH(r.key.split('|')[0])];return !!m&&m.t==='e'};
 const note=()=>S.n.find(n=>n.id===cur);
@@ -132,8 +133,8 @@ const WM=wstats(nd(n).slice(0,7));
 $('#nb').innerHTML=n.t.trim()?pn(n).map(r=>{
 if(r.k==='g')return '<div style="height:8px"></div>';
 if(r.k==='h')return '<div class="hd">'+esc(r.x)+(r.hh?'<span class="hb">'+f(r.hh)+' год</span>':'')+'</div>';
-const d=n.c[r.key],a=A[r.key],xx=(n.x||{})[r.key],ie=isE(n,r),wh=(WM[cano(pw(r.x).key)]||{h:0}).h;
-return '<div class="ni'+(d?' dn':'')+(a?' ab':'')+(xx?' xn':'')+'" data-k="'+esc(r.key)+'"><span class="cb">'+(d?'✓':'')+'</span><span class="tx">'+(r.n?'<i>'+r.n+'.</i> ':'')+(bwk(cano(pw(r.x).key))?'<span class="wkn">'+esc(r.x)+'</span>'+wkB(cano(pw(r.x).key)):esc(r.x))+' <span style="color:var(--mu);font-size:13px">· '+f(wh)+' год</span></span>'+(ie?'<button class="nx'+(xx?' on':'')+'" aria-label="Не залишився на 12 год">'+(xx?'🚶 не залишився':'🚶 пішов?')+'</button>':'')+'<button class="st'+(a?' on':'')+'">'+(a?'★':'☆')+'</button></div>';
+const d=n.c[r.key],a=A[r.key],xx=(n.x||{})[r.key],LV=(n.l||{})[r.key],ie=isE(n,r),wh=(WM[cano(pw(r.x).key)]||{h:0}).h;
+return '<div class="ni'+(d?' dn':'')+(a?' ab':'')+(xx?' xn':'')+'" data-k="'+esc(r.key)+'"><span class="cb">'+(d?'✓':'')+'</span><span class="tx">'+(r.n?'<i>'+r.n+'.</i> ':'')+(bwk(cano(pw(r.x).key))?'<span class="wkn">'+esc(r.x)+'</span>'+wkB(cano(pw(r.x).key)):esc(r.x))+' <span style="color:var(--mu);font-size:13px">· '+f(wh)+' год</span></span>'+(ie?'<button class="nx'+(xx?' on':'')+'" aria-label="Не залишився на 12 год">'+(xx?'🚶 не залишився':'🚶 пішов?')+'</button>':'')+(d?'<button class="nx lvb'+(LV?' on':'')+'" aria-label="Пішов раніше">'+(LV?'🏠 '+esc(LV.t):'🏠')+'</button>':'')+'<button class="st'+(a?' on':'')+'">'+(a?'★':'☆')+'</button></div>';
 }).join(''):'<div class="empty">Нотатка порожня. Натисни «Редагувати» і встав список.</div>';
 }
 $('#nn').onclick=()=>{const n={id:Date.now(),t:'',c:{},a:{},d:td()};S.n.push(n);save();cur=n.id;ed=true;$('#ta').value='';rn();$('#ta').focus()};
@@ -148,12 +149,18 @@ $('#ta').oninput=e=>{note().t=e.target.value;save()};
 $('#nd').onchange=e=>{if(e.target.value){note().d=e.target.value;save();rn()}};
 $('#nb').onclick=e=>{
 const o=e.target.closest('.ni');if(!o)return;
-const n=note(),k=o.dataset.k;n.a=n.a||{};n.x=n.x||{};
+const n=note(),k=o.dataset.k;
+if(e.target.closest('.lvb')){lvOpen(n,k);return}
+n.a=n.a||{};n.x=n.x||{};
 if(e.target.closest('.nx')){if(n.x[k])delete n.x[k];else{n.x[k]=1;delete n.c[k];delete n.a[k]}}
 else if(e.target.closest('.st')){if(n.a[k])delete n.a[k];else{n.a[k]=1;delete n.c[k];delete n.x[k]}}
 else{if(n.c[k])delete n.c[k];else{n.c[k]=1;delete n.a[k];delete n.x[k]}}
 if(!Object.keys(n.x).length)delete n.x;
+if(!n.c[k]&&n.l&&n.l[k]){delete n.l[k];if(n.h)delete n.h[k]}if(n.l&&!Object.keys(n.l).length)delete n.l;
 save();rn();
+};
+function lvOpen(n,k){const r=pn(n).find(x=>x.k==='i'&&x.key===k);if(!r)return;const L=(n.l||{})[k]||{};
+LW.leave({name:pw(r.x).name,plan:r.sl,hh:r.hh,t:L.t,w:L.w,save:(t,w,h)=>{n.l=n.l||{};n.l[k]=w?{t,w}:{t};if(h!=null){n.h=n.h||{};n.h[k]=h}save();rn()},clear:()=>{if(n.l){delete n.l[k];if(!Object.keys(n.l).length)delete n.l}if(n.h)delete n.h[k];save();rn()}})
 };
 function ntext(n){
 const A=n.a||{};let q=0;
@@ -191,7 +198,7 @@ const A=n.a||{};
 pn(n).forEach(r=>{
 if(r.k!=='i')return;
 const k=cano(pw(r.x).key),o=M[k]||(M[k]={h:0,s:0,a:0,d:{},x:{},n:pw(r.x).name}),dy=+nd(n).slice(8);
-if(n.c[r.key]){if(!(dy in o.d))o.s++;o.h+=r.hh;o.d[dy]=(o.d[dy]||0)+r.hh}else if(A[r.key]){o.a++;o.x[dy]=1}
+if(n.c[r.key]){const hv=lh(n,r);if(!(dy in o.d))o.s++;o.h+=hv;o.d[dy]=(o.d[dy]||0)+hv}else if(A[r.key]){o.a++;o.x[dy]=1}
 });
 });
 return M;

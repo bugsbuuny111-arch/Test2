@@ -365,6 +365,35 @@ async function notifyPlaces(ids: string[], text: string) {
   return n;
 }
 // ★ Не вийшли: координаторам у бот одне повідомлення на впущання, далі воно лише оновлюється
+// «🏠 Пішов раніше»: координаторам — окреме повідомлення про кожну людину, яка пішла зі зміни раніше
+async function leftNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | undefined) {
+  try {
+    if (!TOKEN || !Array.isArray(newN) || !newN.length) return;
+    const from = isoDay(new Date(Date.now() - 864e5)), old = new Map((oldN || []).map((n) => [n?.id, n]));
+    const ev: { n: Rec; k: string; v: Rec }[] = [];
+    for (const n of newN) {
+      if (!n || typeof n.d !== "string" || n.d < from || !n.l || typeof n.l !== "object") continue;
+      const ol = (old.get(n.id) || {}).l || {};
+      for (const k of Object.keys(n.l)) { const v = n.l[k]; if (v && typeof v.t === "string" && (ol[k]?.t !== v.t || (ol[k]?.w || "") !== (v.w || ""))) ev.push({ n, k, v }); }
+    }
+    if (!ev.length) return;
+    const cos = (await accounts()).filter((a) => a.role === "co").map((a) => a.id);
+    if (!cos.length) return;
+    const { data: ln } = await sb.from("lw_links").select("tg_id").in("acc", cos);
+    const ids = [...new Set((ln || []).map((l) => l.tg_id))];
+    if (!ids.length) return;
+    const pn = ({ "pr-a": "Зміна А", "pr-b": "Зміна Б", "pr-c": "Зміна С", m1: "Магазин 1", m2: "Магазин 2", dur: "DUR" } as Rec)[pid] || pid;
+    const mk = kb([[{ text: "🗂 Відкрити панель координатора", web_app: { url: appFor("co") } }]]);
+    for (const { n, k, v } of ev.slice(0, 20)) {
+      const lines = String(n.t || "").split("\n"), q = k.split("|").pop() || k, hd = k.split("|")[0] || "";
+      const l = lines.find((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim().toLowerCase().startsWith(q));
+      const name = l ? l.replace(/^\s*\d+[.)]\s*/, "").replace(/\s*-\s*lider\s*$/i, "").trim() : q.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+      const was = (old.get(n.id) || {}).l?.[k];
+      const text = `<b>🏠 Пішов раніше · ${esc(pn)} · ${fdm(n.d)}</b>\n${esc(hd)}\n\n${esc(name)} — пішов о <b>${esc(v.t)}</b>${v.w ? "\nПричина: " + esc(String(v.w).slice(0, 200)) : ""}${was ? "\n<i>(виправлено, було " + esc(was.t) + ")</i>" : ""}`;
+      for (const id of ids) await tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", reply_markup: mk });
+    }
+  } catch (e) { console.error("leftNotify", e); }
+}
 async function abNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | undefined) {
   try {
     if (!TOKEN || !Array.isArray(newN) || !newN.length) return;
@@ -1012,7 +1041,7 @@ Deno.serve(async (req) => {
       const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
       if (error) throw error;
       const nN = Array.isArray(sp.nu) ? sp.nu : Array.isArray(sp.set?.n) ? sp.set.n : null;
-      if (nN) await abNotify(grp, sh?.data?.n, nN);
+      if (nN) { await abNotify(grp, sh?.data?.n, nN); await leftNotify(grp, sh?.data?.n, nN); }
       const x = Array.isArray(r) ? r[0] : r;
       return json({ rev: rev + 1, srev: Number(x.srev), sprev: fix ? -1 : Number(x.sprev), reload: fix || undefined });
     }
@@ -1042,7 +1071,7 @@ Deno.serve(async (req) => {
         const up = await sb.from("lw_state").upsert({ acc: s.acc, data: body.data, rev, updated_at: new Date().toISOString() });
         if (up.error) throw up.error;
         await wkSync(s.acc, cur?.data, body.data);
-        if (/^pr-/.test(s.acc)) await abNotify(s.acc, cur?.data?.n, body.data.n);
+        if (/^pr-/.test(s.acc)) { await abNotify(s.acc, cur?.data?.n, body.data.n); await leftNotify(s.acc, cur?.data?.n, body.data.n); }
         return json({ rev, reload: fix || undefined });
       }
       case "buf": {
