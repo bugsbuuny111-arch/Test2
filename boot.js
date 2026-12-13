@@ -146,6 +146,8 @@ addEventListener('pagehide',()=>flush(true));
 
 /* ───── Акаунт: кнопка в шапці ───── */
 /* Новорічний логотип: «o» у назві — ялинкова кулька, що гойдається, і дві зірочки (1 грудня — 14 січня) */
+/* Підпис автора під логотипом */
+function byline(){const h=el('header h1');if(!h||el('#lwby'))return;const b=document.createElement('div');b.id='lwby';b.textContent='By Shevchuk Ivan';b.style.cssText='max-width:530px;margin:2px auto 0;font-size:12px;font-weight:500;color:var(--mu,#9aa4aa);letter-spacing:.03em';h.after(b)}
 function xmas(){const h=el('header h1'),sp=h&&h.querySelector('span');if(!sp||h.dataset.xm)return;const d=new Date(),m=d.getMonth(),dd=d.getDate();if(!(m===11||(m===0&&dd<=14)))return;
 const t=sp.textContent,i=t.indexOf('o');if(i<0)return;h.dataset.xm=1;
 sp.innerHTML=esc(t.slice(0,i))+'<span class="xo" aria-hidden="true"><i class="xs"></i><i class="xc"></i><i class="xb"></i></span><span class="xh">o</span>'+esc(t.slice(i+1));
@@ -153,7 +155,7 @@ const st='<svg class="xt" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0 
 sp.insertAdjacentHTML('beforeend',st.replace('class="xt"','class="xt a"')+st.replace('class="xt"','class="xt b"'));sp.classList.add('xw');
 const c=document.createElement('style');c.textContent='.xw{position:relative;display:inline-block}.xo{position:relative;display:inline-block;width:.56em;height:.56em;margin:0 .03em;vertical-align:-.02em;transform-origin:50% -.5em;animation:xsw 2.6s ease-in-out infinite}.xo .xb{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffd2a8,#ff7a1a 45%,#c84b00)}.xo .xc{position:absolute;left:35%;width:30%;top:-.08em;height:.1em;background:#c9a24a;border-radius:2px}.xo .xs{position:absolute;left:50%;bottom:100%;width:1.5px;margin-left:-.75px;height:.5em;background:#c9a24a}.xh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}@keyframes xsw{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}.xt{position:absolute;width:.42em;height:.42em;animation:xtw 2.2s ease-in-out infinite;pointer-events:none}.xt.a{right:-.42em;top:-.3em}.xt.b{right:-.62em;top:.35em;width:.28em;height:.28em;animation-delay:.9s}@keyframes xtw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}@media (prefers-reduced-motion:reduce){.xo,.xt{animation:none}}';document.head.appendChild(c)}
 function accBtn(){
-xmas();const h=el('header h1');if(!h||el('#lwa'))return;
+xmas();byline();const h=el('header h1');if(!h||el('#lwa'))return;
 const b=document.createElement('button');b.id='lwa';b.type='button';b.textContent='👤 '+shortLabel()+' ▾';b.onclick=accDrop;h.appendChild(b);swLoad();
 }
 /* Випадаючий список акаунтів під кнопкою: тап — і ти в іншому акаунті */
