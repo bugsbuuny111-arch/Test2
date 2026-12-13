@@ -134,12 +134,12 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clea
 function placed(B){return new Set(Object.values(B.cell))}
 /* субота ніч (до 06:00) → неділя ранок (з 06:00): одна людина на обох — не можна */
 function conflicts(){const bl=blocks(),w=W();if(!bl[0].n)return new Set();const A=w[bl[0].id].sel;return new Set(w[bl[1].id].sel.filter(k=>A.includes(k)))}
-/* «Скопіювати»: лише день і люди з таблиці (без становиськ), як пишуть лідери:
+/* «Скопіювати»: лише день і люди з таблиці (без становиськ), як пишуть лідери; «Видача айді» — лише після нічної зміни:
    «Субота 18:00-06:00 … Видача айді до 17:35‼️» */
 function wkText(){const w=W();return blocks().map(b=>{const B=w[b.id],seen=new Set(),L=[];
 for(let r=0;r<B.rows;r++)for(let c=0;c<3;c++){const k=B.cell[r+','+c];if(k&&!seen.has(k)){seen.add(k);L.push(nm(pOf(k)))}}
 if(!L.length)return '';const s=tm(b).slice(0,5),[h,m]=s.split(':').map(Number),g=((h*60+m-25)+1440)%1440;
-return (b.day==='Sobota'?'Субота':'Неділя')+' '+tm(b)+'\n\n'+L.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\nВидача айді до '+p2(Math.floor(g/60))+':'+p2(g%60)+'‼️'}).filter(Boolean).join('\n\n')}
+return (b.day==='Sobota'?'Субота':'Неділя')+' '+tm(b)+'\n\n'+L.map((x,i)=>(i+1)+'. '+x).join('\n')+(b.n?'\n\nВидача айді до '+p2(Math.floor(g/60))+':'+p2(g%60)+'‼️':'')}).filter(Boolean).join('\n\n')}
 async function cpy(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
 try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}}
 function render(){
