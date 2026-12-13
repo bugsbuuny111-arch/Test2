@@ -755,7 +755,7 @@ function nfDemo(){nfShow([{n:'Nowak Piotr',d:dAdd(td(),-1)}],[{n:'Kowalski Jan',
 /* Нотатки: стікери / картки / компакт */
 if(!Array.isArray(S.nts)){S.nts=S.nt?[{id:Date.now(),t:S.nt}]:[];S.nt=''}
 if(!S.nst)S.nst='st';
-if(!S.me2){S.me='shevchuk ivan';S.me2=1;save()}
+if(!S.me2&&wfind('shevchuk ivan')){S.me='shevchuk ivan';S.me2=1;save()}
 const NSN=[['st','Стікери'],['cd','Картки'],['mn','Компакт']],NTC=['#ffe36e','#ffb4c8','#b4f0c8','#b9d8ff'];
 function ntList(sty,pop){
 const it=S.nts.map((n,i)=>{const dt=fd(isoId(n.id))+(ntDates(n).length?' · 📅 '+ntDates(n).map(d=>fd(d)).join(', '):''),tx=esc(n.t),a=pop?'':' data-ni="'+n.id+'"',cu=pop?'':';cursor:pointer';
