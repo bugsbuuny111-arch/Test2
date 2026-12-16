@@ -388,9 +388,9 @@ hPostLoad(hD);el.innerHTML='<div class="hday"><button data-hd="-1" aria-label="�
 +'<div class="hh">🔍 Пошук</div><input type="search" id="hq" placeholder="Прізвище або ім’я — по всіх змінах і магазинах" autocomplete="off"><div id="hres"></div>'}
 function hLvSet(D){if(D===td())return hLive();return hDay(D).map(r=>({...r,lv:r.st==='in'?'work':r.st==='ab'?'ab':r.st==='nx'?'done':'wait'}))}
 const hLvN={work:'Працюють',wait:'Ще вийдуть',done:'Пішли додому',ab:'Не вийшли',nm:'Зміна минула, але не відмічені'},hLvP={work:'Вийшли',wait:'Не відмічені',done:'Пішли',ab:'Не вийшли'};
-function hLiveTb(){const T=hD===td(),L=hLvSet(hD),C=['work','wait',T?'done':'ab'],N=T?hLvN:hLvP,cl={work:'ok',wait:'',done:'mu',ab:'rd'};
+function hLiveTb(){const T=hD===td(),L=hLvSet(hD),C=T?['work','wait','done','ab']:['work','wait','ab'],N=T?hLvN:hLvP,cl={work:'ok',wait:'',done:'mu',ab:'rd'};
 const cell=(id,k,n)=>n?'<span class="hc '+cl[k]+'" data-hg="lv|'+id+'|'+k+'">'+n+'</span>':'<span class="mu">—</span>';
-return '<div class="hh">'+(T?'👥 Зараз по місцях':'👥 По місцях за день')+' <span>'+(T?'оновлюється з впущанням':'')+'</span></div><div class="htb hlv"><div class="htr hth"><span></span>'+C.map(k=>'<span>'+N[k]+'</span>').join('')+'</div>'
+return '<div class="hh">'+(T?'👥 Зараз по місцях':'👥 По місцях за день')+' <span>'+(T?'оновлюється з впущанням':'')+'</span></div><div class="htb hlv'+(T?' c4':'')+'"><div class="htr hth"><span></span>'+C.map(k=>'<span>'+N[k]+'</span>').join('')+'</div>'
 +HPL.map(([id,n])=>{const A=L.filter(r=>r.pl===id);return '<div class="htr"><span class="hc" data-hg="place|'+id+'">'+esc(n)+' ›</span>'+C.map(k=>cell(id,k,A.filter(r=>r.lv===k).length)).join('')+'</div>'}).join('')
 +'<div class="htr hsum"><span>Разом</span>'+C.map(k=>cell('',k,L.filter(r=>r.lv===k).length)).join('')+'</div></div>'}
 /* ★ за місяць (по днях, одна людина — раз на день) */
