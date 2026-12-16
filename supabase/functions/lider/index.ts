@@ -436,6 +436,18 @@ async function retAdd(pl: string, key: string, n: string, why: string, d: Rec | 
   L.unshift({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl, key, n, why, at, due: isoDay(new Date(Date.now() + 2 * 864e5)), v: v && v !== "‼️" ? v : undefined, k: k || undefined });
   await retPut(L); return true;
 }
+// ───────── Kara / zakaz: людина з магазину працює на продукції (червона сторона, позначка -mag) ─────────
+type Kara = { id: string; key: string; n: string; shop: string; pr: string; from: string; to: string; zk?: boolean };
+async function karaGet(): Promise<Kara[]> {
+  const { data } = await sb.from("lw_conf").select("v").eq("k", "kara").maybeSingle();
+  try { const j = JSON.parse(data?.v || "[]"); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+async function karaPut(L: Kara[]) {
+  const old = isoDay(new Date(Date.now() - 7 * 864e5));
+  const r = await sb.from("lw_conf").upsert({ k: "kara", v: JSON.stringify(L.filter((x) => !x.to || x.to >= old)) });
+  if (r.error) throw r.error;
+}
+const PR_NAME: Record<string, string> = { "pr-a": "Зміна A", "pr-b": "Зміна B", "pr-c": "Зміна C" };
 const RET_WHY: Record<string, string> = { zakaz: "🚫 Zakaz від координатора", fired: "👋 Звільнення", del: "🗑 Видалено зі списку" };
 // Мінімум — для кожного розміру окремо (або для позиції без розмірів)
 async function invLowCheck(it: InvIt, before: number, size = "") {
@@ -648,7 +660,7 @@ function setPerson(d: Rec, co: Rec, next: number, p: Rec) {
 const PRS = ["pr-a", "pr-b", "pr-c"];
 const NUMR = /^\s*(\d+)\s*[.)]\s*(.+)$/;
 const isWkHead = (h: string) => /вікенд|weekend/i.test(h) || /^W[AB]\b/.test(h);
-const pkey = (x: string) => x.replace(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g, " ").replace(/[-–—]\s*lider\b/i, " ").replace(/[-–—]\s*ранков\S*/i, " ")
+const pkey = (x: string) => x.replace(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g, " ").replace(/[-–—]\s*lider\b/i, " ").replace(/[-–—]\s*mag\b/i, " ").replace(/[-–—]\s*ранков\S*/i, " ")
   .replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 function wkSplit(w: unknown) {
   const rest: string[] = [], wk: { h: string; l: string[] }[] = [];
@@ -812,10 +824,35 @@ async function coApi(body: Rec) {
         });
         if (!del) await retAdd(id, key, name, "zakaz", after);
         else { const L = await retGet(); const r = L.find((x) => !x.done && x.pl === id && x.key === key && x.why === "zakaz"); if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (zakaz скасовано)"; await retPut(L); } }
+        const K = (await karaGet()).filter((x) => !(x.zk && x.key === key && x.shop === id));
+        if (!del && PR_NAME[String(body.pr)]) K.push({ id: "k" + Date.now().toString(36), key, n: name, shop: id, pr: String(body.pr), from, to: "", zk: true });
+        await karaPut(K);
       }
       const sent = await notifyPlaces(ids, del
         ? `✅ <b>Координатор зняв zakaz</b>\n${esc(name)} — знову може працювати на магазині. Додай у список, якщо треба.`
-        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: Працівники → «Здача речей».`);
+        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.${PR_NAME[String(body.pr)] ? "\nПереведено на продукцію: " + PR_NAME[String(body.pr)] + "." : ""}\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: Працівники → «Здача речей».`);
+      if (!del && PR_NAME[String(body.pr)]) await notifyPlaces([String(body.pr)], `🚫 <b>Zakaz з магазину → на продукцію</b>\n${esc(name)} — з ${fdm(from)} працює у твоїй зміні на червоній стороні 🟥.\nУ списку буде автоматично з позначкою <b>-mag</b>.`);
+      await infoPost(del ? `✅ Знято zakaz: ${name}` : `🚫 Zakaz на магазин: ${name} — з ${fRangeY(from, from)}${PR_NAME[String(body.pr)] ? "\nНа продукції: " + PR_NAME[String(body.pr)] : ""}\n${plNames(ids)}`);
+      return json({ ok: true, places: ids, sent });
+    }
+    case "co_kara": {
+      // Kara: у ці дні на магазин не можна — людина працює у вибраній зміні продукції (червона сторона, -mag)
+      const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
+      const from = String(body.from || ""), to = String(body.to || body.from || ""), pr = String(body.pr || ""), del = !!body.del;
+      const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => GRP_NAME[x]);
+      if (!key || !DAY.test(from) || !DAY.test(to) || to < from || !ids.length || (!del && !PR_NAME[pr])) return json({ error: "Обери людину, дати й зміну продукції" }, 400);
+      for (const id of ids) await placeMod(placeOf(id)!, (_d, co) => {
+        co.kr = co.kr && typeof co.kr === "object" ? co.kr : {};
+        if (del) delete co.kr[key]; else co.kr[key] = { f: from, t: to, pr };
+      });
+      const K = (await karaGet()).filter((x) => !(!x.zk && x.key === key));
+      if (!del) for (const id of ids) K.push({ id: "k" + Date.now().toString(36) + id, key, n: name, shop: id, pr, from, to });
+      await karaPut(K);
+      const sent = await notifyPlaces(ids, del
+        ? `✅ <b>Координатор зняв kara</b>\n${esc(name)} — знову може працювати на магазині.`
+        : `⚖️ <b>Kara від координатора</b>\n${esc(name)} — ${fRange(from, to)} на магазин не ставити: працює на продукції (${PR_NAME[pr]}).`);
+      if (!del) await notifyPlaces([pr], `⚖️ <b>Kara з магазину → на продукцію</b>\n${esc(name)} — ${fRange(from, to)} працює у твоїй зміні на червоній стороні 🟥.\nУ списку буде автоматично з позначкою <b>-mag</b>.`);
+      await infoPost(del ? `✅ Знято kara: ${name}` : `⚖️ Kara: ${name} — ${fRangeY(from, to)}\nНа продукції: ${PR_NAME[pr]}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
     }
     case "co_inv_item": {
@@ -1252,6 +1289,17 @@ Deno.serve(async (req) => {
               const L = buf[g.d] = buf[g.d] || [];
               if (!L.some((x: Rec) => x.n.toLowerCase() === nm.toLowerCase())) L.push({ n: nm, g: r.grp });
             }
+          }
+        }
+        // Kara / zakaz: щодня в межах дат — у червону сторону вибраної зміни, з позначкою kr
+        const upto = isoDay(new Date(Date.now() + 21 * 864e5));
+        for (const k of await karaGet()) {
+          if (k.pr !== s.acc) continue;
+          const end = k.to && k.to < upto ? k.to : upto;
+          for (let D = k.from > from ? k.from : from; D <= end; D = isoDay(new Date(new Date(D + "T00:00:00Z").getTime() + 864e5))) {
+            const L = buf[D] = buf[D] || [];
+            const ex = L.find((x: Rec) => x.n.toLowerCase() === k.n.toLowerCase());
+            if (ex) ex.kr = 1; else L.push({ n: k.n, g: k.shop, kr: 1 });
           }
         }
         const tk = await bufTaken();

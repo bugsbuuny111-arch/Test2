@@ -310,13 +310,13 @@ const rows=vis.map(r=>({r,w:pw(r.x)})).sort((a,b)=>{const ia=MAND.indexOf(a.w.ke
 const w=pw(r.x);if(rs)rt++;else tot++;
 const ws7=WD[w.key],c7=before(ws7,T7,w)+(ws7&&ws7.has(T7)?1:0),n7=sdv?before(ws7,sdv,w)+1:0;
 const lsd=lsOf(w.key);if(lsd&&sdv){const n=Math.round((dd(lsd)-dd(sdv))/DAY);if(n>=0&&n<=2)end.push({n:w.name,l:n})}
-const O=S.o[w.key]||[],isOff=sd.length===3&&(w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes($('#wd').value));
+const O=S.o[w.key]||[],isOff=sd.length===3&&(w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes($('#wd').value)||krOn(w.key,$('#wd').value));
 if(isOff){off.push(w.name);if(!rs)om++}
 else if(n7>=7)s7l.push(w.name+' ('+n7+'-й)');
 if(q&&!w.name.toLowerCase().includes(q))return '';
 const st=M[w.key]||{h:0,s:0,a:0};
 const vv=S.vest[w.key],ini=vv||w.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
-return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'">'+esc(ini)+'</span><span class="tx"><i>'+(ix+1)+'.</i> '+esc(w.name)+bBadges(w.key)+(ohOf(w.key,sdv)?' <em class="lb" style="color:#ffd60a;border-color:#ffd60a">−'+ohOf(w.key,sdv)+' год</em>':'')+(c7>0||n7>1?' <em class="lb" style="white-space:nowrap;display:inline-block;'+(c7>=6||n7>=7?'color:var(--rd);border-color:var(--rd);background:rgba(255,90,95,.16)':'color:var(--ac);border-color:var(--ac);background:var(--acs)')+'">'+(!n7||n7===c7?c7+'д':c7+'д→'+n7)+'</em>':'')+'<small>'+f(st.h)+' год · '+st.s+' змін · сб '+Object.keys(st.sb||{}).length+' · нд '+Object.keys(st.nd||{}).length+(st.a?' · <span class="rd">★'+st.a+'</span>':'')+(DV[w.key]?' · <span class="vd">відоволов. '+DV[w.key].length+'</span>':'')+'</small><span class="bdg">'+(w.lider?'<em class="lb">Lider</em>':'')+(S.ls[w.key]?'<em class="lb" style="color:var(--rd);border-color:var(--rd)">до '+fd(S.ls[w.key])+'</em>':'')+w.dates.map(d=>'<u class="rd">'+d.t+'</u>').join('')+runs(O).map(t=>'<u class="rd">'+t+'</u>').join('')+'<button class="ej'+(S.eje[w.key]===1?' y':S.eje[w.key]===0?' n':'')+'">EJE'+(S.eje[w.key]===1?' ✓':S.eje[w.key]===0?' ✗':'')+'</button><button class="ky'+(S.ky[w.key]?' on':'')+'">🔑'+(S.ky[w.key]?' '+esc(S.ky[w.key]):'')+'</button></span></span><span class="chv">›</span></div>';
+return '<div class="ni wr'+(isOff?' of':'')+'" data-w="'+esc(w.key)+'"><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'">'+esc(ini)+'</span><span class="tx"><i>'+(ix+1)+'.</i> '+esc(w.name)+bBadges(w.key)+(sdv&&krOn(w.key,sdv)?' <em class="lb" style="color:#ff453a;border-color:#ff453a">⚖️ kara → прод.</em>':'')+(ohOf(w.key,sdv)?' <em class="lb" style="color:#ffd60a;border-color:#ffd60a">−'+ohOf(w.key,sdv)+' год</em>':'')+(c7>0||n7>1?' <em class="lb" style="white-space:nowrap;display:inline-block;'+(c7>=6||n7>=7?'color:var(--rd);border-color:var(--rd);background:rgba(255,90,95,.16)':'color:var(--ac);border-color:var(--ac);background:var(--acs)')+'">'+(!n7||n7===c7?c7+'д':c7+'д→'+n7)+'</em>':'')+'<small>'+f(st.h)+' год · '+st.s+' змін · сб '+Object.keys(st.sb||{}).length+' · нд '+Object.keys(st.nd||{}).length+(st.a?' · <span class="rd">★'+st.a+'</span>':'')+(DV[w.key]?' · <span class="vd">відоволов. '+DV[w.key].length+'</span>':'')+'</small><span class="bdg">'+(w.lider?'<em class="lb">Lider</em>':'')+(S.ls[w.key]?'<em class="lb" style="color:var(--rd);border-color:var(--rd)">до '+fd(S.ls[w.key])+'</em>':'')+w.dates.map(d=>'<u class="rd">'+d.t+'</u>').join('')+runs(O).map(t=>'<u class="rd">'+t+'</u>').join('')+'<button class="ej'+(S.eje[w.key]===1?' y':S.eje[w.key]===0?' n':'')+'">EJE'+(S.eje[w.key]===1?' ✓':S.eje[w.key]===0?' ✗':'')+'</button><button class="ky'+(S.ky[w.key]?' on':'')+'">🔑'+(S.ky[w.key]?' '+esc(S.ky[w.key]):'')+'</button></span></span><span class="chv">›</span></div>';
 }).join('');
 return rows?'<div class="card gc"><div class="gh"><span class="gi">'+gic(g.t)+'</span><b>'+esc(g.t||'Без групи')+'</b><em class="gb">'+vis.length+' людей</em></div>'+rows+'</div>':'';
 }).join('');
@@ -511,7 +511,7 @@ const A=C[D].filter(x=>[...x.s].some(k=>K.has(k))).sort((a,b)=>a.st-b.st||a.id-b
 const sd=D.split('-').map(Number);
 W.forEach(w=>{
 if((S.ad[w.key]&&D<S.ad[w.key])||(lsOf(w.key)&&D>lsOf(w.key)))return;
-if((S.o[w.key]||[]).includes(D)||w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0])))return;
+if((S.o[w.key]||[]).includes(D)||krOn(w.key,D)||w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0])))return;
 const mi=A.filter(x=>!x.s.has(w.key));if(mi.length)(R[w.key]=R[w.key]||[]).push({d:D,h:mi.reduce((a,x)=>a+x.h,0),m:mi,a:A});
 });
 });
@@ -605,7 +605,7 @@ function gpeople(D){
 const sd=D.split('-').map(Number),out=[],WD=wdays(),PD=dAdd(D,-1);let res=false;
 parse(S.w,1).forEach(r=>{
 if(r.k==='h')res=/запас/i.test(r.x);
-else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(lsOf(w.key)&&D>lsOf(w.key))return;
+else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(lsOf(w.key)&&D>lsOf(w.key)||krOn(w.key,D))return;
 const c7=before(WD[w.key],D,w)+1;
 out.push({key:w.key,name:w.name,lider:w.lider,res,s7:c7>=7?c7:0,oh:ohOf(w.key,D),off:w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes(D)})}
 });
@@ -733,6 +733,7 @@ b.innerHTML='<div class="sh big"><h3>Нагадування</h3>'
 $('#nf').onclick=e=>{if(e.target.closest('[data-nf7]')){S.s7d=nf7sig;save();$('#nf').hidden=true;return}if(e.target.closest('[data-nf]')||!e.target.closest('.sh'))$('#nf').hidden=true};
 /* Zakaz від координатора (co.zk[людина] = з якої дати): останній день — напередодні */
 function zkL(k){const z=((S.co||{}).zk||{})[k];if(!z)return '';const d=new Date(z+'T12:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function krOn(k,D){const r=((S.co||{}).kr||{})[k];return !!r&&D>=r.f&&D<=r.t}
 function lsOf(k){const a=(S.ls||{})[k]||'',b=zkL(k);return a&&b?(a<b?a:b):a||b}
 /* Здача речей: після zakaz / звільнення людина здає каску, камізельку, ключ — лідер відмічає й підтверджує */
 let RET=[];const RETC={};
