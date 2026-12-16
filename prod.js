@@ -496,7 +496,7 @@ $('#wdet').innerHTML='<div class="mon"><button data-bk>‹</button><span class="
 $('#wl').onclick=e=>{const r=e.target.closest('[data-w]');if(!r)return;
 if(e.target.closest('.av')){md={t:'vest',k:r.dataset.w};rmd(true);return}
 wsy=window.scrollY;wk=r.dataset.w;wso=false;sel={a:null,b:null};cmo=wmo;rw();window.scrollTo(0,0)};
-$('#wdet').onclick=e=>{if(e.target.closest('[data-inv]')){const w=wfind(wk),k=wk;if(w&&LW.inv)LW.inv(w.name,{done:j=>{if(j.vest){S.vest=S.vest||{};S.vest[k]=j.vest}if(j.key){S.ky=S.ky||{};S.ky[k]=j.key}if(j.vest||j.key){save();rw()}}});return}
+$('#wdet').onclick=e=>{if(e.target.closest('[data-inv]')){const w=wfind(wk),k=wk;if(w&&LW.inv)LW.inv(w.name,{cur:{vest:(S.vest||{})[k]||'',key:(S.ky||{})[k]||''},done:j=>{if(j.vest){S.vest=S.vest||{};S.vest[k]=j.vest}if(j.key){S.ky=S.ky||{};S.ky[k]=j.key}if(j.vest||j.key){save();rw()}}});return}
 const t=e.target;
 if(t.closest('[data-bhe]')){md={t:'bhp',k:wk};rmd();return}
 {const x=t.closest('[data-wkt]');if(x){wkSet(wk,x.dataset.wkt);save();rw();return}}

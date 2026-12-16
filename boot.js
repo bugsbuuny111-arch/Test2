@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=41';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=42';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
@@ -85,7 +85,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=36':'app.js?v=21';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=37':'app.js?v=22';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -253,6 +253,7 @@ R()}
 async function inv(name,o){o=o||{};const shop=isShop();let el=document.getElementById('lvm');if(!el){el=document.createElement('div');el.id='lvm';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(el)}
 const close=()=>{el.hidden=true;el.style.display='none';el.innerHTML=''};el.hidden=false;el.style.display='flex';el.innerHTML='<div class="sh"><h3>📦 Видати з інвентаря</h3><div class="pr">Завантаження…</div></div>';
 let I=[],C={},busy=false;/* C[id]={size,q,num} — відмічені */
+const cur=o.cur||{},curOf=x=>x.t==='key'?cur.key||'':x.t==='vest'&&shop?cur.vest||'':'';
 const hs=x=>!!(x&&x.sz&&Object.keys(x.sz).length),numOf=x=>x.t==='key'||x.t==='vest'&&shop;
 const left=(x,c)=>x.t==='key'?99:hs(x)?(c.size in x.sz?x.sz[c.size]:0):x.q;
 const okC=(x,c)=>x.t==='key'?!!c.num:numOf(x)&&!c.num?false:hs(x)?!!c.size&&left(x,c)>0:x.q>0;
@@ -264,7 +265,7 @@ el.innerHTML='<div class="sh big" style="max-height:92vh;overflow:auto"><h3>📦
 +(I.length?I.map(x=>{const c=C[x.id],dis=x.t!=='key'&&x.q<=0;return '<div style="padding:11px 0;border-top:1px solid var(--bd)'+(dis?';opacity:.45':'')+'"><label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0;cursor:pointer"><input type="checkbox" data-ivc="'+esc(x.id)+'"'+(c?' checked':'')+(dis?' disabled':'')+' style="width:22px;height:22px;accent-color:var(--ac)">'+esc(x.n)+'<span style="margin-left:auto;font-size:12px;color:var(--mu);font-weight:400">'+(x.t==='key'?'№ ключа':x.q+' '+esc(x.u))+'</span></label>'
 +(!c?'':'<div style="padding:8px 0 0 32px;display:flex;flex-direction:column;gap:8px">'
 +(hs(x)?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+Object.entries(x.sz).map(([k,v])=>'<button data-ivz="'+esc(x.id)+'|'+esc(k)+'"'+(v<=0?' disabled':'')+' style="'+chip+(k===c.size?';border-color:var(--ac);color:var(--ac)':'')+(v<=0?';opacity:.35':'')+'">'+esc(k)+'</button>').join('')+'</div>':'')
-+(numOf(x)?'<div style="display:flex;gap:8px;align-items:center">'+(x.t==='vest'&&c.num==='Lider'?'<b style="padding:0 4px">Камізелька «Лідер»</b>':'<input type="text" inputmode="numeric" pattern="[0-9]*" data-ivn="'+esc(x.id)+'" value="'+esc(c.num||'')+'" placeholder="'+(x.t==='key'?'Номер ключа':'Номер камізельки')+'" autocomplete="off" style="margin:0;max-width:170px">')+(x.t==='vest'?'<button data-ivl="'+esc(x.id)+'" style="'+chip+(c.num==='Lider'?';border-color:var(--ac);color:var(--ac)':'')+'">'+(c.num==='Lider'?'✓ Лідер':'Лідер')+'</button>':'')+'</div>':'')
++(numOf(x)?'<div style="display:flex;gap:8px;align-items:center">'+(x.t==='vest'&&c.num==='Lider'?'<b style="padding:0 4px">Камізелька «Лідер»</b>':'<input type="text" inputmode="numeric" pattern="[0-9]*" data-ivn="'+esc(x.id)+'" value="'+esc(c.num||'')+'" placeholder="'+(x.t==='key'?'Номер ключа':'Номер камізельки')+'" autocomplete="off" style="margin:0;max-width:170px">')+(curOf(x)?'<span style="font-size:12px;color:var(--yl)">зараз: '+esc(curOf(x)==='Lider'?'Лідер':curOf(x))+'</span>':'')+(x.t==='vest'?'<button data-ivl="'+esc(x.id)+'" style="'+chip+(c.num==='Lider'?';border-color:var(--ac);color:var(--ac)':'')+'">'+(c.num==='Lider'?'✓ Лідер':'Лідер')+'</button>':'')+'</div>':'')
 +(!numOf(x)&&(!hs(x)||c.size)?'<div style="display:flex;align-items:center;gap:8px"><button data-ivq="'+esc(x.id)+'|-1" style="'+chip+'" aria-label="Менше">−</button><b style="min-width:54px;text-align:center">'+c.q+' '+esc(x.u)+'</b><button data-ivq="'+esc(x.id)+'|1" style="'+chip+'" aria-label="Більше">+</button><span style="font-size:12px;color:var(--mu)">є '+left(x,c)+'</span></div>':'')
 +'</div>')+'</div>'}).join(''):'<div class="empty">В інвентарі поки нічого немає — координатор додає позиції у вкладці «Інвентар».</div>')
 +'<div class="pr" data-ivsum style="margin-top:10px;line-height:1.45">'+ok.map(x=>esc(lab(x,C[x.id]))).join(' · ')+'</div>'
@@ -277,7 +278,7 @@ el.onclick=async e=>{e.stopPropagation();if(e.target===el||e.target.closest('[da
 const lb=e.target.closest('[data-ivl]');if(lb){keepNum();const id=lb.dataset.ivl;C[id].num=C[id].num==='Lider'?'':'Lider';R();return}
 const z=e.target.closest('[data-ivz]');if(z){keepNum();const[id,k]=z.dataset.ivz.split('|');C[id].size=k;C[id].q=1;R();return}
 const d=e.target.closest('[data-ivq]');if(d){keepNum();const[id,v]=d.dataset.ivq.split('|'),x=I.find(y=>y.id===id);C[id].q=Math.max(1,Math.min(left(x,C[id])||1,C[id].q+(+v)));R();return}
-const s=e.target.closest('[data-ivs]');if(s&&!busy){keepNum();const L=I.filter(x=>C[x.id]).map(x=>({id:x.id,size:C[x.id].size,q:C[x.id].q,num:C[x.id].num}));busy=true;s.disabled=true;s.textContent='Видаю…';
+const s=e.target.closest('[data-ivs]');if(s&&!busy){keepNum();const rp=I.filter(x=>C[x.id]&&curOf(x)&&C[x.id].num&&C[x.id].num!==curOf(x)).map(x=>(x.t==='key'?'ключ ':'камізельку ')+(curOf(x)==='Lider'?'Лідер':'№'+curOf(x))+' → '+(C[x.id].num==='Lider'?'Лідер':'№'+C[x.id].num));if(rp.length&&!confirm(name+' вже має '+rp.join(', ')+'.\nЗамінити в картці?'))return;const L=I.filter(x=>C[x.id]).map(x=>({id:x.id,size:C[x.id].size,q:C[x.id].q,num:C[x.id].num}));busy=true;s.disabled=true;s.textContent='Видаю…';
 try{const j=await api({kind:'inv_give',to:name,lines:L});close();toast('✓ Видано '+j.n+' · координатора повідомлено',3500);if(o.done)o.done(j)}catch(err){busy=false;toast(err.message,4000);R()}}};
 try{I=(await api({kind:'inv'})).items||[];if(!shop)I=I.map(x=>x);R()}catch(err){close();toast(err.message,4000)}}
 return{api,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
