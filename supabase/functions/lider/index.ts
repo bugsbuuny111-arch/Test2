@@ -418,6 +418,25 @@ async function stampNotify(pid: string, oldB: unknown, newB: unknown, by: string
     if (tgCo) await coTg(`🔖 <b>Печатка видана</b> · ${esc(pl)}\n${L.map((t) => "• " + esc(t)).join("\n")}\nВидав: ${esc(by)}`);
   } catch (e) { console.error("stampNotify", e); }
 }
+// ───────── Здача речей: після zakaz / звільнення людина здає каску, камізельку, ключ ─────────
+type Ret = { id: string; pl: string; key: string; n: string; why: string; at: string; due: string; v?: string; k?: string; done?: string; by?: string; skip?: boolean; got?: string[] };
+async function retGet(): Promise<Ret[]> {
+  const { data } = await sb.from("lw_conf").select("v").eq("k", "ret").maybeSingle();
+  try { const j = JSON.parse(data?.v || "[]"); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+async function retPut(L: Ret[]) {
+  const open = L.filter((x) => !x.done), done = L.filter((x) => x.done).slice(0, 150);
+  const r = await sb.from("lw_conf").upsert({ k: "ret", v: JSON.stringify([...open, ...done]) });
+  if (r.error) throw r.error;
+}
+async function retAdd(pl: string, key: string, n: string, why: string, d: Rec | null) {
+  const L = await retGet();
+  if (L.some((x) => !x.done && x.pl === pl && x.key === key)) return false;
+  const v = String(d?.vest?.[key] || "").trim(), k = String(d?.ky?.[key] || "").trim(), at = new Date().toISOString();
+  L.unshift({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl, key, n, why, at, due: isoDay(new Date(Date.now() + 2 * 864e5)), v: v && v !== "‼️" ? v : undefined, k: k || undefined });
+  await retPut(L); return true;
+}
+const RET_WHY: Record<string, string> = { zakaz: "🚫 Zakaz від координатора", fired: "👋 Звільнення", del: "🗑 Видалено зі списку" };
 // Мінімум — для кожного розміру окремо (або для позиції без розмірів)
 async function invLowCheck(it: InvIt, before: number, size = "") {
   const nm = esc(it.n) + (size ? " · розмір " + esc(size) : ""), now = size && it.sz ? it.sz[size] ?? 0 : it.q;
@@ -777,7 +796,28 @@ async function coApi(body: Rec) {
       const sent = note ? await notifyPlaces([p.id], `👤 <b>Координатор</b> · ${esc(p.name)}\n${esc(note)}`) : 0;
       return json({ ok: true, sent });
     }
-    case "co_inv": return json({ ...(await invGet()), held: await invHeld() });
+    case "co_inv": return json({ ...(await invGet()), held: await invHeld(), ret: (await retGet()).slice(0, 60) });
+    case "co_zk": {
+      // Zakaz: людині заборонено на магазин з дати — зникає зі списків магазину, лідер забирає речі
+      const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120), from = String(body.from || ""), del = !!body.del;
+      const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => GRP_NAME[x]);
+      if (!key || !DAY.test(from) || !ids.length) return json({ error: "Обери людину, дату й магазин" }, 400);
+      const last = isoDay(new Date(new Date(from + "T00:00:00Z").getTime() - 864e5));
+      for (const id of ids) {
+        const after = await placeMod(placeOf(id)!, (d, co) => {
+          co.zk = co.zk && typeof co.zk === "object" ? co.zk : {};
+          d.ls = d.ls && typeof d.ls === "object" ? d.ls : {};
+          if (del) { delete co.zk[key]; if (d.ls[key] === last) delete d.ls[key]; }
+          else { co.zk[key] = from; if (!d.ls[key] || d.ls[key] > last) d.ls[key] = last; }
+        });
+        if (!del) await retAdd(id, key, name, "zakaz", after);
+        else { const L = await retGet(); const r = L.find((x) => !x.done && x.pl === id && x.key === key && x.why === "zakaz"); if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (zakaz скасовано)"; await retPut(L); } }
+      }
+      const sent = await notifyPlaces(ids, del
+        ? `✅ <b>Координатор зняв zakaz</b>\n${esc(name)} — знову може працювати на магазині. Додай у список, якщо треба.`
+        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: Працівники → «Здача речей».`);
+      return json({ ok: true, places: ids, sent });
+    }
     case "co_inv_item": {
       const X = await invGet(), id = String(body.id || ""), at = new Date().toISOString();
       if (body.del) { const it = X.items.find((x) => x.id === id); X.items = X.items.filter((x) => x.id !== id); if (it) X.log.unshift({ at, kind: "del", it: id, n: it.n, q: it.q, by: "Координатор" }); await invPut(X); return json(X); }
@@ -1217,6 +1257,48 @@ Deno.serve(async (req) => {
         const tk = await bufTaken();
         for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
         return json({ buf });
+      }
+      case "ret": {
+        const a = await account(s.acc), L = await retGet();
+        const my = a?.role === "co" ? null : a?.grp || s.acc;
+        return json({ ret: L.filter((x) => !x.done && (!my || x.pl === my)) });
+      }
+      case "ret_new": {
+        const a = await account(s.acc);
+        if (!a?.grp || !GRP_NAME[a.grp]) return json({ error: "Лише для лідерів магазину" }, 403);
+        const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").trim().slice(0, 120), why = body.why === "fired" ? "fired" : "del";
+        if (!key || !name) return json({ error: "bad data" }, 400);
+        const d = { vest: { [key]: String(body.v || "").slice(0, 20) }, ky: { [key]: String(body.k || "").slice(0, 20) } };
+        return json({ ok: true, added: await retAdd(a.grp, key, name, why, d) });
+      }
+      case "ret_done": {
+        // Лідер відмітив, що людина все здала (або «не треба»): склад +1, пост у «Inwentaryzacja», координатору в бот
+        const a = await account(s.acc), L = await retGet(), r = L.find((x) => x.id === String(body.id || "") && !x.done);
+        if (!a || !r) return json({ error: "Вже закрито — онови" }, 400);
+        if (a.role !== "co" && a.grp !== r.pl) return json({ error: "Не твій магазин" }, 403);
+        const pl = GRP_NAME[r.pl] || r.pl, at = new Date().toISOString();
+        r.done = at; r.by = a.label;
+        if (body.skip) { r.skip = true; await retPut(L); return json({ ok: true }); }
+        const got = (Array.isArray(body.got) ? body.got : []).map(String).filter((x: string) => ["h", "v", "k"].includes(x));
+        if (!got.length) return json({ error: "Відміть, що здано" }, 400);
+        r.got = got;
+        const X = await invGet(), lines: string[] = [];
+        const back = (it: InvIt | undefined, label: string, num?: string) => {
+          lines.push(label + (num ? " №" + num : ""));
+          if (!it) return;
+          if (it.t !== "key") { it.q += 1; }
+          X.log.unshift({ at, kind: "ret", it: it.id, n: it.n, q: 1, num: num || undefined, to: r.n, by: a.label, pl, left: it.t === "key" ? undefined : it.q });
+        };
+        if (got.includes("h")) back(X.items.find((x) => !x.t && /каск/i.test(x.n)), "Каска");
+        if (got.includes("v")) back(X.items.find((x) => x.t === "vest"), "Камізелька", r.v && r.v !== "Lider" ? r.v : r.v === "Lider" ? "Лідер" : "");
+        if (got.includes("k")) back(X.items.find((x) => x.t === "key"), "Ключ від шафки", r.k);
+        await invPut(X); await retPut(L);
+        const p = placeOf(r.pl);
+        if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}) }); });
+        const all = got.length === 3, txt = all ? "здав усе" : "здав";
+        await sendViber("inv", `✅ ${r.n} ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nПрийняв: ${a.label} · ${pl}`, null).catch(() => null);
+        await coTg(`✅ <b>${esc(r.n)} ${txt}</b>\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nПрийняв: ${esc(a.label)} · ${esc(pl)}`);
+        return json({ ok: true });
       }
       case "inv": {
         const X = await invGet(), a = await account(s.acc), my = a?.role === "pr" ? "p" : a?.role === "co" ? "" : "m";

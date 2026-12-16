@@ -305,11 +305,11 @@ else if(r.k==='i'){if(!g){g={t:'',i:[]};G.push(g)}g.i.push(r)}
 const WD=wdays(),T7=td(),s7l=[];document.querySelectorAll('#s7m [data-s7m]').forEach(b=>b.classList.toggle('on',(S.s7m==='week'?'week':'run')===b.dataset.s7m));
 $('#wl').innerHTML=G.map(g=>{
 const rs=/запас/i.test(g.t);
-const vis=g.i.filter(r=>{const x=pw(r.x),l=S.ls[x.key];return !(l&&sdv>l)});
+const vis=g.i.filter(r=>{const x=pw(r.x),l=lsOf(x.key);return !(l&&sdv>l)});
 const rows=vis.map(r=>({r,w:pw(r.x)})).sort((a,b)=>{const ia=MAND.indexOf(a.w.key),ib=MAND.indexOf(b.w.key);if(ia>=0||ib>=0)return (ia<0?99:ia)-(ib<0?99:ib);return ((M[b.w.key]||{h:0}).h)-((M[a.w.key]||{h:0}).h)}).map((o,ix)=>{const r=o.r;
 const w=pw(r.x);if(rs)rt++;else tot++;
 const ws7=WD[w.key],c7=before(ws7,T7,w)+(ws7&&ws7.has(T7)?1:0),n7=sdv?before(ws7,sdv,w)+1:0;
-const lsd=S.ls[w.key];if(lsd&&sdv){const n=Math.round((dd(lsd)-dd(sdv))/DAY);if(n>=0&&n<=2)end.push({n:w.name,l:n})}
+const lsd=lsOf(w.key);if(lsd&&sdv){const n=Math.round((dd(lsd)-dd(sdv))/DAY);if(n>=0&&n<=2)end.push({n:w.name,l:n})}
 const O=S.o[w.key]||[],isOff=sd.length===3&&(w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes($('#wd').value));
 if(isOff){off.push(w.name);if(!rs)om++}
 else if(n7>=7)s7l.push(w.name+' ('+n7+'-й)');
@@ -445,7 +445,7 @@ else if(m.dataset.m==='clr')delete S.vest[md.k];
 else if(m.dataset.m==='kok'){if(v)S.ky[md.k]=v;else delete S.ky[md.k]}
 else if(m.dataset.m==='kclr')delete S.ky[md.k];
 else if(m.dataset.m==='nm'){if(v)wk=renW(md.k,v)}
-else if(m.dataset.m==='ls'){const dv=$('#lsd').value;if(dv)S.ls[md.k]=dv}
+else if(m.dataset.m==='ls'){const dv=$('#lsd').value;if(dv){S.ls[md.k]=dv;retNew(md.k,'fired')}}
 else if(m.dataset.m==='lc')delete S.ls[md.k];
 else if(m.dataset.m==='add'){if(!v)return;addW(v,+$('#mg').value,$('#mlz').checked)}
 md=null;save();rmd();rw();window.scrollTo(0,y);
@@ -510,7 +510,7 @@ Object.keys(C).sort().forEach(D=>{
 const A=C[D].filter(x=>[...x.s].some(k=>K.has(k))).sort((a,b)=>a.st-b.st||a.id-b.id);if(!A.length)return;
 const sd=D.split('-').map(Number);
 W.forEach(w=>{
-if((S.ad[w.key]&&D<S.ad[w.key])||(S.ls[w.key]&&D>S.ls[w.key]))return;
+if((S.ad[w.key]&&D<S.ad[w.key])||(lsOf(w.key)&&D>lsOf(w.key)))return;
 if((S.o[w.key]||[]).includes(D)||w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0])))return;
 const mi=A.filter(x=>!x.s.has(w.key));if(mi.length)(R[w.key]=R[w.key]||[]).push({d:D,h:mi.reduce((a,x)=>a+x.h,0),m:mi,a:A});
 });
@@ -575,7 +575,7 @@ if(t.closest('[data-nm]')){md={t:'name',k:wk};rmd(true);return}
 if(t.closest('[data-lm]')){md={t:'last',k:wk};rmd(true);return}
 const dw=t.closest('[data-dw]');
 if(dw){if(!dw.dataset.s){dw.dataset.s=1;dw.textContent='Точно видалити?';setTimeout(()=>{if(dw.isConnected){delete dw.dataset.s;dw.textContent='Видалити працівника'}},3000);return}
-delW(wk);wk=null;save();rw();window.scrollTo(0,wsy);return}
+retNew(wk,'del');delW(wk);wk=null;save();rw();window.scrollTo(0,wsy);return}
 if(t.closest('[data-bk]')){wk=null;sel={a:null,b:null};rw();window.scrollTo(0,wsy);return}
 const dm=t.closest('[data-dm]');if(dm){wmo=shiftM(wmo,+dm.dataset.dm);cmo=wmo;rw();return}
 if(t.dataset.c){const c=t.dataset.c;sel=(!sel.a||sel.b)?{a:c,b:null}:(c<sel.a?{a:c,b:sel.a}:{a:sel.a,b:c});rw();return}
@@ -605,7 +605,7 @@ function gpeople(D){
 const sd=D.split('-').map(Number),out=[],WD=wdays(),PD=dAdd(D,-1);let res=false;
 parse(S.w,1).forEach(r=>{
 if(r.k==='h')res=/запас/i.test(r.x);
-else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(S.ls[w.key]&&D>S.ls[w.key])return;
+else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(lsOf(w.key)&&D>lsOf(w.key))return;
 const c7=before(WD[w.key],D,w)+1;
 out.push({key:w.key,name:w.name,lider:w.lider,res,s7:c7>=7?c7:0,oh:ohOf(w.key,D),off:w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes(D)})}
 });
@@ -731,8 +731,23 @@ b.innerHTML='<div class="sh big"><h3>Нагадування</h3>'
 +(s7.length?'<button class="btn sec full" style="margin-top:14px" data-nf7>Не показувати сьогодні</button>':'')+'<button class="btn full" style="margin-top:'+(s7.length?'8':'14')+'px" data-nf>Зрозуміло</button></div>';
 }
 $('#nf').onclick=e=>{if(e.target.closest('[data-nf7]')){S.s7d=nf7sig;save();$('#nf').hidden=true;return}if(e.target.closest('[data-nf]')||!e.target.closest('.sh'))$('#nf').hidden=true};
+/* Zakaz від координатора (co.zk[людина] = з якої дати): останній день — напередодні */
+function zkL(k){const z=((S.co||{}).zk||{})[k];if(!z)return '';const d=new Date(z+'T12:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function lsOf(k){const a=(S.ls||{})[k]||'',b=zkL(k);return a&&b?(a<b?a:b):a||b}
+/* Здача речей: після zakaz / звільнення людина здає каску, камізельку, ключ — лідер відмічає й підтверджує */
+let RET=[];const RETC={};
+function retLoad(){if(!LW.api)return;LW.api({kind:'ret'}).then(j=>{RET=j.ret||[];rret()}).catch(()=>{})}
+function retNew(key,why){const w=wfind(key);if(!w||!LW.api)return;LW.api({kind:'ret_new',key,name:w.name,why,v:(S.vest||{})[key]||'',k:(S.ky||{})[key]||''}).then(j=>{if(j.added)retLoad()}).catch(()=>{})}
+const RETW={zakaz:'🚫 Zakaz від координатора',fired:'👋 Звільнення',del:'🗑 Видалено зі списку'};
+function rret(){const el=$('#ret');if(!el)return;if(!RET.length){el.innerHTML='';return}const T=td();
+el.innerHTML='<div class="card"><h2>📦 Здача речей<span class="hb">'+RET.length+'</span></h2><div class="pr" style="margin:-4px 0 6px">Забери речі протягом 1–2 днів і відміть галочками.</div>'+RET.map(r=>{const c=RETC[r.id]=RETC[r.id]||{},all=c.h&&c.v&&c.k,late=r.due<T;
+const it=(k,l)=>'<label class="chk" style="margin:6px 0"><input type="checkbox" data-rg="'+esc(r.id)+'|'+k+'"'+(c[k]?' checked':'')+'> '+l+'</label>';
+return '<div style="padding:10px 0;border-top:1px solid var(--bd)"><b>'+esc(r.n)+'</b><div style="font-size:12px;color:var(--mu);margin:2px 0 4px">'+(RETW[r.why]||'')+' · <span style="color:'+(late?'var(--rd)':'var(--yl)')+'">'+(late?'прострочено, було до ':'до ')+esc(fd(r.due))+'</span></div>'
++it('h','🪖 Каска')+it('v','🦺 Камізелька'+(r.v?' '+(r.v==='Lider'?'Лідер':'№'+esc(r.v)):''))+it('k','🔑 Ключ від шафки'+(r.k?' №'+esc(r.k):''))
++'<div class="row" style="margin-top:6px"><button class="btn sec" data-rs="'+esc(r.id)+'" style="flex:1">Не треба</button><button class="btn" data-ro="'+esc(r.id)+'" style="flex:1.6"'+(all?'':' disabled')+'>'+(all?'✓ Підтвердити':'Відміть усе')+'</button></div></div>'}).join('')+'</div>'}
 function lsCheck(){
 const T=td(),gone=[],soon=[];
+Object.keys((S.co||{}).zk||{}).forEach(k=>{const w=wfind(k);if(w&&lsOf(k)<T){gone.push({n:w.name,d:lsOf(k)});delW(k)}});
 Object.keys(S.ls).forEach(k=>{
 const d=S.ls[k],w=wfind(k);
 if(!w){delete S.ls[k];return}
@@ -838,4 +853,12 @@ if(e.target.closest('[data-hs]')){const d=$('#hld').value;if(!d)return;if(hlOld&
 if(e.target.closest('[data-hd]')){delete S.hol[hlOld];save();$('#ntm').hidden=true;rhol();rw()}});
 $('#nf').addEventListener('click',e=>{const y=e.target.closest('[data-hy]'),n=e.target.closest('[data-hn]');if(!y&&!n)return;const d=(y||n).dataset[y?'hy':'hn'];if(S.hol[d]){S.hol[d].st=y?'y':'n';save()}const A=window.nfA||[[],[],[]];nfShow(A[0],A[1],A[2],holDue());rhol();rw()});
 lsCheck();
+retLoad();document.addEventListener('visibilitychange',()=>{if(!document.hidden)retLoad()});
+$('#ret').addEventListener('change',e=>{const g=e.target.dataset&&e.target.dataset.rg;if(!g)return;const[id,k]=g.split('|');(RETC[id]=RETC[id]||{})[k]=e.target.checked;rret()});
+$('#ret').addEventListener('click',async e=>{const o=e.target.closest('[data-ro]'),sk=e.target.closest('[data-rs]');if(!o&&!sk)return;const b=o||sk,id=b.dataset.ro||b.dataset.rs;
+if(sk&&!sk.dataset.s){sk.dataset.s=1;sk.textContent='Точно не треба?';setTimeout(()=>{if(sk.isConnected){delete sk.dataset.s;sk.textContent='Не треба'}},3000);return}
+const c=RETC[id]||{};b.disabled=true;b.textContent='Зберігаю…';
+try{await LW.api(sk?{kind:'ret_done',id,skip:1}:{kind:'ret_done',id,got:['h','v','k'].filter(k=>c[k])});const r=RET.find(x=>x.id===id);
+if(o&&r){if(S.vest&&S.vest[r.key])delete S.vest[r.key];if(S.ky&&S.ky[r.key])delete S.ky[r.key];save()}
+RET=RET.filter(x=>x.id!==id);rret();LW.toast(sk?'Закрито':'✓ Підтверджено · пішло в «Inwentaryzacja»',3000)}catch(err){LW.toast(err.message,4000);retLoad()}});
 rh();rn();rw();rnt();rme();rhol();
