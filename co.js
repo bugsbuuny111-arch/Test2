@@ -22,7 +22,7 @@ let CX={posts:[]},hVer=0,P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=m
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=34')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=35')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;CX={posts:(j.posts||[]).filter(x=>!/\|tpl/.test(x.key))};hVer++;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -306,30 +306,43 @@ if(!confirm('Надіслати повідомлення: '+names+(bot?' + лі�
 busy(b,true,'Надсилаю…');try{const j=await api({kind:'co_bcast',text:t,places:[...csel],bot});
 const ok=Object.values(j.res).filter(r=>r.sent).length,bad=Object.values(j.res).filter(r=>r.error).length;
 LW.toast('✓ Надіслано в '+ok+' чат(и)'+(j.bot?', лідерам у бот: '+j.bot:'')+(bad?' · помилок: '+bad:''),4500);$('#ct').value='';csel.clear()}catch(err){LW.toast(err.message,4500)}busy(b,false);await lc()};
-/* ───── Склад (бета): позиції, залишки, мінімум; видачі лідерів — в історії ───── */
-let INV=null,ied=null;
+/* ───── Інвентар (бета): позиції з розмірами, залишки, мінімум; видачі лідерів — в історії ───── */
+let INV=null,ied=null,isz=null;
 async function li(){try{INV=await api({kind:'co_inv'});ri()}catch(e){$('#sl').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'}}
 const IKL={give:'📦 видано',in:'➕ прихід',out:'➖ списано',set:'✎ залишок',new:'🆕 нова позиція',del:'🗑 видалено'};
+const hasSz=x=>!!(x&&x.sz&&Object.keys(x.sz).length);
+const iLow=(x,v)=>v===0||x.min>0&&v<=x.min;
+function iRead(){const r=[...document.querySelectorAll('#sed [data-szr]')];if(isz)isz=r.map(e=>[e.querySelector('.szk').value.trim(),e.querySelector('.szq').value])}
 function ri(){if(!INV)return;const L=INV.items.slice().sort((a,b)=>a.n.localeCompare(b.n));
-$('#sl').innerHTML=L.length?L.map(x=>{const low=x.min>0&&x.q<=x.min||x.q===0;return '<div class="inv" data-ie="'+esc(x.id)+'"><b>'+esc(x.n)+(x.min?'<small>мінімум '+x.min+' '+esc(x.u)+'</small>':'')+'</b><span class="q'+(low?' low':'')+'">'+x.q+' '+esc(x.u)+(low?' ⚠️':'')+'</span><span class="mu">›</span></div>'}).join(''):'<div class="empty">Ще немає позицій. Додай, що є на складі.</div>';
+$('#sl').innerHTML=L.length?L.map(x=>{const S=hasSz(x)?Object.entries(x.sz):[],low=S.length?S.some(([,v])=>iLow(x,v)):iLow(x,x.q);
+return '<div class="inv" data-ie="'+esc(x.id)+'"><b>'+esc(x.n)+(S.length?'<small>'+S.map(([k,v])=>'<span'+(iLow(x,v)?' class="rd"':'')+'>'+esc(k)+' '+v+'</span>').join(' · ')+'</small>':'')+(x.min?'<small>мінімум '+x.min+(S.length?' на розмір':'')+'</small>':'')+'</b><span class="q'+(low?' low':'')+'">'+x.q+' '+esc(x.u)+(low?' ⚠️':'')+'</span><span class="mu">›</span></div>'}).join(''):'<div class="empty">Ще немає позицій.</div>';
 const it=ied&&ied!=='new'?INV.items.find(x=>x.id===ied):null;
+if(ied&&isz===null)isz=it?(hasSz(it)?Object.entries(it.sz).map(([k,v])=>[k,v]):false):false;
+const SZ=isz||[];
 $('#sed').innerHTML=!ied?'':'<div class="sed"><b>'+(it?esc(it.n):'Нова позиція')+'</b>'
-+'<label style="margin-top:8px">Назва</label><input type="text" id="in_n" value="'+esc(it?it.n:'')+'" placeholder="Напр. Камізелька M" autocomplete="off">'
-+'<div class="row"><div style="flex:1"><label>'+(it?'Залишок':'Кількість')+'</label><input type="number" id="in_q" inputmode="numeric" min="0" value="'+(it?it.q:'')+'"></div><div style="flex:1"><label>Одиниця</label><input type="text" id="in_u" value="'+esc(it?it.u:'шт')+'"></div><div style="flex:1"><label>Мінімум</label><input type="number" id="in_m" inputmode="numeric" min="0" value="'+(it?it.min||'':'')+'" placeholder="0"></div></div>'
-+(it?'<label>Прихід / списання</label><div class="row"><input type="number" id="in_a" inputmode="numeric" placeholder="напр. 20 або -2" style="flex:1"><button class="btn sec" data-iadd>Застосувати</button></div>':'')
++'<label style="margin-top:8px">Назва</label><input type="text" id="in_n" value="'+esc(it?it.n:'')+'" placeholder="Напр. Футболки" autocomplete="off">'
++'<div class="row"><div style="flex:1"><label>Одиниця</label><input type="text" id="in_u" value="'+esc(it?it.u:'шт')+'"></div><div style="flex:1"><label>Мінімум'+(isz?' (на розмір)':'')+'</label><input type="number" id="in_m" inputmode="numeric" min="0" value="'+(it?it.min||'':'')+'" placeholder="0"></div></div>'
++'<label class="chk"><input type="checkbox" id="in_hs"'+(isz?' checked':'')+'> Є розміри</label>'
++(isz?'<div id="szl">'+SZ.map(([k,v],i)=>'<div class="row" data-szr style="align-items:center"><input type="text" class="szk" value="'+esc(k)+'" placeholder="Розмір" style="flex:1"><input type="number" class="szq" inputmode="numeric" min="0" value="'+esc(String(v))+'" placeholder="К-сть" style="flex:1"><button class="btn sec" data-szd="'+i+'" style="width:46px;color:var(--rd)">×</button></div>').join('')+'</div><button class="btn sec full" data-sza style="margin-bottom:8px">➕ Розмір</button>'
+:'<label>'+(it?'Залишок':'Кількість')+'</label><input type="number" id="in_q" inputmode="numeric" min="0" value="'+(it&&!hasSz(it)?it.q:'')+'">')
++(it?'<label>Прихід / списання</label><div class="row">'+(hasSz(it)?'<select id="in_s" style="flex:1">'+Object.keys(it.sz).map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>':'')+'<input type="number" id="in_a" inputmode="numeric" placeholder="+20 або -2" style="flex:1"><button class="btn sec" data-iadd>OK</button></div>':'')
 +'<div class="row" style="margin-top:10px">'+(it?'<button class="btn sec" data-idel style="flex:1;color:var(--rd)">Видалити</button>':'<button class="btn sec" data-ix style="flex:1">Скасувати</button>')+'<button class="btn" data-isv style="flex:1">Зберегти</button></div></div>';
 const G=INV.log.slice(0,60);
-$('#slog').innerHTML=G.length?G.map(g=>'<div class="lg">'+(IKL[g.kind]||g.kind)+' · <b>'+esc(g.n)+'</b>'+(g.kind!=='new'&&g.kind!=='del'&&g.kind!=='set'?' × '+g.q:g.kind==='set'?' → '+g.q:'')+(g.to?' → '+esc(g.to):'')+'<small>'+fdt(g.at)+(g.by?' · '+esc(g.by):'')+(g.pl&&g.pl!==g.by?' · '+esc(g.pl):'')+(g.note?' · '+esc(g.note):'')+(g.left!=null?' · залишок '+g.left:'')+'</small></div>').join(''):'<div class="empty">Ще нічого не видавали.</div>'}
-$('#snew').onclick=()=>{ied='new';ri();const x=$('#in_n');if(x)x.focus()};
-$('#s').addEventListener('click',async e=>{const r=e.target.closest('[data-ie]');if(r){ied=ied===r.dataset.ie?null:r.dataset.ie;ri();$('#sed').scrollIntoView({block:'nearest'});return}
-if(e.target.closest('[data-ix]')){ied=null;ri();return}
+$('#slog').innerHTML=G.length?G.map(g=>'<div class="lg">'+(IKL[g.kind]||g.kind)+' · <b>'+esc(g.n)+(g.size?' ('+esc(g.size)+')':'')+'</b>'+(g.kind!=='new'&&g.kind!=='del'&&g.kind!=='set'?' × '+g.q:g.kind==='set'?' → '+g.q:'')+(g.to?' → '+esc(g.to):'')+'<small>'+fdt(g.at)+(g.by?' · '+esc(g.by):'')+(g.pl&&g.pl!==g.by?' · '+esc(g.pl):'')+(g.note?' · '+esc(g.note):'')+(g.left!=null?' · залишок '+g.left:'')+'</small></div>').join(''):'<div class="empty">Ще нічого не видавали.</div>'}
+$('#snew').onclick=()=>{ied='new';isz=null;ri();const x=$('#in_n');if(x)x.focus()};
+$('#s').addEventListener('change',e=>{if(e.target.id!=='in_hs')return;const keep={n:$('#in_n').value,u:$('#in_u').value,m:$('#in_m').value};iRead();isz=e.target.checked?(isz&&isz.length?isz:[['S',0],['M',0],['L',0],['XL',0]]):false;ri();$('#in_n').value=keep.n;$('#in_u').value=keep.u;$('#in_m').value=keep.m});
+$('#s').addEventListener('click',async e=>{const r=e.target.closest('[data-ie]');if(r){ied=ied===r.dataset.ie?null:r.dataset.ie;isz=null;ri();$('#sed').scrollIntoView({block:'nearest'});return}
+if(e.target.closest('[data-ix]')){ied=null;isz=null;ri();return}
+const za=e.target.closest('[data-sza]'),zd=e.target.closest('[data-szd]');if(za||zd){const keep={n:$('#in_n').value,u:$('#in_u').value,m:$('#in_m').value};iRead();if(za)isz.push(['',0]);else isz.splice(+zd.dataset.szd,1);ri();$('#in_n').value=keep.n;$('#in_u').value=keep.u;$('#in_m').value=keep.m;return}
 const sv=e.target.closest('[data-isv]'),ad=e.target.closest('[data-iadd]'),dl=e.target.closest('[data-idel]');if(!sv&&!ad&&!dl)return;
 const b=sv||ad||dl,id=ied==='new'?'':ied;
-if(dl&&!confirm('Видалити позицію зі складу?'))return;
+if(dl&&!confirm('Видалити позицію з інвентаря?'))return;
 const body={kind:'co_inv_item',id,n:$('#in_n').value.trim(),u:$('#in_u').value.trim(),min:$('#in_m').value};
-if(dl)body.del=1;else if(ad){const v=Math.round(+$('#in_a').value||0);if(!v)return LW.toast('Вкажи кількість');body.add=v}else body.q=$('#in_q').value;
+if(dl)body.del=1;else if(ad){const v=Math.round(+$('#in_a').value||0);if(!v)return LW.toast('Вкажи кількість');body.add=v;const ss=$('#in_s');if(ss)body.size=ss.value}
+else if(isz){iRead();const o={};for(const[k,v]of isz){if(!k)continue;if(k in o)return LW.toast('Розмір «'+k+'» двічі');o[k]=Math.max(0,Math.round(+v||0))}if(!Object.keys(o).length)return LW.toast('Додай хоча б один розмір');body.sz=o}
+else body.q=$('#in_q').value;
 if(!dl&&!body.n)return LW.toast('Напиши назву');
-busy(b,true,'Зберігаю…');try{INV=await api(body);if(dl||sv)ied=null;LW.toast(dl?'Видалено':ad?'✓ Залишок оновлено':'✓ Збережено');ri()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
+busy(b,true,'Зберігаю…');try{INV=await api(body);if(dl||sv){ied=null;isz=null}LW.toast(dl?'Видалено':ad?'✓ Залишок оновлено':'✓ Збережено');ri()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
 function render(){rv();rl();rh()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(()=>{})});
 load().catch(e=>{$('#vlist').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'});

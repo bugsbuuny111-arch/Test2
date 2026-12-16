@@ -187,7 +187,7 @@ async function logout(id: number) {
 // ───────── Група магазину: сюди йдуть списки з генератора ─────────
 const GRP_NAME: Record<string, string> = { m1: "Магазин 1", m2: "Магазин 2" };
 // Куди йдуть списки: магазин — його група (grp), зміна продукції — свій акаунт (Viber-канал зміни)
-const CH_NAME: Record<string, string> = { ...GRP_NAME, "pr-a": "Продукція · A", "pr-b": "Продукція · B", "pr-c": "Продукція · C", info: "Informacja (вихідні, відпустки)", inv: "Inwentaryzacja (склад)" };
+const CH_NAME: Record<string, string> = { ...GRP_NAME, "pr-a": "Продукція · A", "pr-b": "Продукція · B", "pr-c": "Продукція · C", info: "Informacja (вихідні, відпустки)", inv: "Inwentaryzacja (інвентар)" };
 // Канали координатора: підключає координатор командою /viber info|inv ТОКЕН
 const CO_CH = ["info", "inv"];
 const chanOf = (a: Acc | null) => a?.grp && GRP_NAME[a.grp] ? a.grp : a?.role === "pr" && CH_NAME[a.id] ? a.id : null;
@@ -368,8 +368,8 @@ async function coTg(text: string) {
   return n;
 }
 // ───────── Склад (бета): позиції координатора, видачі лідерів, пост у канал «Inwentaryzacja», сповіщення «закінчується» ─────────
-type InvIt = { id: string; n: string; q: number; min: number; u: string };
-type InvLog = { at: string; kind: string; it: string; n: string; q: number; to?: string; by?: string; pl?: string; note?: string; left?: number };
+type InvIt = { id: string; n: string; q: number; min: number; u: string; sz?: Record<string, number> };   // sz — залишок по розмірах (тоді q = сума)
+type InvLog = { at: string; kind: string; it: string; n: string; q: number; size?: string; to?: string; by?: string; pl?: string; note?: string; left?: number };
 async function invGet(): Promise<{ items: InvIt[]; log: InvLog[] }> {
   const { data } = await sb.from("lw_conf").select("v").eq("k", "inv").maybeSingle();
   try { const j = JSON.parse(data?.v || "{}"); return { items: Array.isArray(j.items) ? j.items : [], log: Array.isArray(j.log) ? j.log : [] }; } catch { return { items: [], log: [] }; }
@@ -379,9 +379,13 @@ async function invPut(x: { items: InvIt[]; log: InvLog[] }) {
   if (r.error) throw r.error;
 }
 const invNum = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100000, n)) : 0; };
-async function invLowCheck(it: InvIt, before: number) {
-  if (it.min > 0 && it.q <= it.min && before > it.min) await coTg(`⚠️ <b>Склад: закінчується</b>\n${esc(it.n)} — залишилось <b>${it.q}</b> ${esc(it.u)} (мінімум ${it.min})`);
-  else if (it.q === 0 && before > 0) await coTg(`🚫 <b>Склад: закінчилось</b>\n${esc(it.n)} — 0 ${esc(it.u)}`);
+const invSz = (v: unknown) => { const o: Record<string, number> = {}; if (v && typeof v === "object") for (const [k, n] of Object.entries(v as Rec).slice(0, 30)) { const key = String(k).trim().slice(0, 12); if (key) o[key] = invNum(n); } return o; };
+const invSum = (it: InvIt) => { if (it.sz && Object.keys(it.sz).length) it.q = Object.values(it.sz).reduce((a, b) => a + b, 0); else delete it.sz; };
+// Мінімум — для кожного розміру окремо (або для позиції без розмірів)
+async function invLowCheck(it: InvIt, before: number, size = "") {
+  const nm = esc(it.n) + (size ? " · розмір " + esc(size) : ""), now = size && it.sz ? it.sz[size] ?? 0 : it.q;
+  if (now === 0 && before > 0) await coTg(`🚫 <b>Інвентар: закінчилось</b>\n${nm} — 0 ${esc(it.u)}`);
+  else if (it.min > 0 && now <= it.min && before > it.min) await coTg(`⚠️ <b>Інвентар: закінчується</b>\n${nm} — залишилось <b>${now}</b> ${esc(it.u)} (мінімум ${it.min})`);
 }
 async function notifyPlaces(ids: string[], text: string) {
   if (!TOKEN || !ids.length) return 0;
@@ -742,15 +746,30 @@ async function coApi(body: Rec) {
       const n = String(body.n || "").trim().slice(0, 80), u = String(body.u || "шт").trim().slice(0, 12) || "шт";
       if (!n) return json({ error: "Напиши назву" }, 400);
       let it = X.items.find((x) => x.id === id);
-      if (!it) { it = { id: "i" + Date.now().toString(36), n, q: invNum(body.q), min: invNum(body.min), u }; X.items.push(it); X.log.unshift({ at, kind: "new", it: it.id, n, q: it.q, by: "Координатор", left: it.q }); }
-      else {
-        const before = it.q, add = Math.round(Number(body.add || 0));
-        Object.assign(it, { n, u, min: invNum(body.min) });
-        if (add) { it.q = Math.max(0, it.q + add); X.log.unshift({ at, kind: add > 0 ? "in" : "out", it: it.id, n, q: Math.abs(add), by: "Координатор", left: it.q }); }
-        else if (body.q !== undefined && invNum(body.q) !== it.q) { it.q = invNum(body.q); X.log.unshift({ at, kind: "set", it: it.id, n, q: it.q, by: "Координатор", left: it.q }); }
-        await invPut(X); await invLowCheck(it, before); return json(X);
+      if (!it) {
+        it = { id: "i" + Date.now().toString(36), n, q: invNum(body.q), min: invNum(body.min), u };
+        if (body.sz) it.sz = invSz(body.sz);
+        invSum(it); X.items.push(it); X.log.unshift({ at, kind: "new", it: it.id, n, q: it.q, by: "Координатор", left: it.q });
+        await invPut(X); return json(X);
       }
-      await invPut(X); return json(X);
+      Object.assign(it, { n, u, min: invNum(body.min) });
+      const add = Math.round(Number(body.add || 0)), size = String(body.size || "").trim().slice(0, 12);
+      let lowSize = "", before = it.q;
+      if (add) {
+        if (it.sz && Object.keys(it.sz).length) {
+          if (!size) return json({ error: "Обери розмір" }, 400);
+          before = it.sz[size] ?? 0; it.sz[size] = Math.max(0, before + add); lowSize = size;
+        } else it.q = Math.max(0, it.q + add);
+        invSum(it);
+        X.log.unshift({ at, kind: add > 0 ? "in" : "out", it: it.id, n, q: Math.abs(add), size: size || undefined, by: "Координатор", left: lowSize ? it.sz![lowSize] : it.q });
+      } else if (body.sz !== undefined) {
+        const nz = invSz(body.sz), old = JSON.stringify(it.sz || {});
+        it.sz = nz; invSum(it);
+        if (JSON.stringify(it.sz || {}) !== old) X.log.unshift({ at, kind: "set", it: it.id, n, q: it.q, by: "Координатор", left: it.q });
+      } else if (body.q !== undefined && invNum(body.q) !== it.q) {
+        it.q = invNum(body.q); delete it.sz; X.log.unshift({ at, kind: "set", it: it.id, n, q: it.q, by: "Координатор", left: it.q });
+      }
+      await invPut(X); await invLowCheck(it, before, lowSize); return json(X);
     }
     case "co_chats": {
       // Підключені чати кожного місця: Telegram-група, Viber-канал, лідери в боті; і остання історія розсилок
@@ -799,7 +818,7 @@ async function onMessage(m: any) {
     let g = chanOf(a), arg = text.replace(/^\/(un)?viber(@\w+)?/i, "").trim();
     if (a?.role === "co") {
       const m2 = arg.match(/^(info|inv)\b\s*/i);
-      if (!m2) return show(chat, "Координатор підключає свої канали:\n<code>/viber info ТОКЕН</code> — Informacja (вихідні, відпустки)\n<code>/viber inv ТОКЕН</code> — Inwentaryzacja (склад)\n\nВідключити: <code>/unviber info</code> або <code>/unviber inv</code>");
+      if (!m2) return show(chat, "Координатор підключає свої канали:\n<code>/viber info ТОКЕН</code> — Informacja (вихідні, відпустки)\n<code>/viber inv ТОКЕН</code> — Inwentaryzacja (інвентар)\n\nВідключити: <code>/unviber info</code> або <code>/unviber inv</code>");
       g = m2[1].toLowerCase(); arg = arg.slice(m2[0].length).trim();
     }
     if (!a || !g) return show(chat, "Viber-канал можуть підключити лише лідери магазинів, змін продукції і координатор (спершу увійди в свій акаунт).");
@@ -1160,24 +1179,30 @@ Deno.serve(async (req) => {
       }
       case "inv": {
         const X = await invGet();
-        return json({ items: X.items.map(({ id, n, q, u }) => ({ id, n, q, u })) });
+        return json({ items: X.items.map(({ id, n, q, u, sz }) => ({ id, n, q, u, sz })) });
       }
       case "inv_give": {
-        // Лідер видає людині річ зі складу: склад −q, пост у канал «Inwentaryzacja», координатору — якщо закінчується
+        // Лідер видає людині річ з інвентаря: склад −q, пост у канал «Inwentaryzacja», координатору — якщо закінчується
         const a = await account(s.acc);
         if (!a || !(a.grp && GRP_NAME[a.grp] || a.role === "pr" || a.role === "co")) return json({ error: "Лише для лідерів" }, 403);
         const X = await invGet(), it = X.items.find((x) => x.id === String(body.id || "")), q = invNum(body.q);
         const to = String(body.to || "").trim().slice(0, 120), note = String(body.note || "").trim().slice(0, 200);
         if (!it) return json({ error: "Такої позиції вже немає — онови" }, 400);
         if (!q || !to) return json({ error: "Вкажи кількість і кому" }, 400);
-        if (q > it.q) return json({ error: `На складі лише ${it.q} ${it.u}` }, 400);
-        const before = it.q, pl = a.grp && GRP_NAME[a.grp] ? GRP_NAME[a.grp] : CH_NAME[a.id] || (a.role === "co" ? "Координатор" : a.id);
-        it.q -= q;
-        X.log.unshift({ at: new Date().toISOString(), kind: "give", it: it.id, n: it.n, q, to, by: a.label, pl, note, left: it.q });
+        const hasSz = !!(it.sz && Object.keys(it.sz).length), size = hasSz ? String(body.size || "").trim().slice(0, 12) : "";
+        if (hasSz && !(size in it.sz!)) return json({ error: "Обери розмір" }, 400);
+        const have = hasSz ? it.sz![size] : it.q;
+        if (q > have) return json({ error: `На складі лише ${have} ${it.u}` + (size ? ` розміру ${size}` : "") }, 400);
+        const pl = a.grp && GRP_NAME[a.grp] ? GRP_NAME[a.grp] : CH_NAME[a.id] || (a.role === "co" ? "Координатор" : a.id);
+        if (hasSz) it.sz![size] = have - q; else it.q = have - q;
+        invSum(it);
+        const left = hasSz ? it.sz![size] : it.q, what = it.n + (size ? ` (${size})` : "");
+        X.log.unshift({ at: new Date().toISOString(), kind: "give", it: it.id, n: it.n, q, size: size || undefined, to, by: a.label, pl, note, left });
         await invPut(X);
-        await sendViber("inv", `📦 Видано: ${it.n} × ${q} ${it.u}\nКому: ${to}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null).catch(() => null);
-        await invLowCheck(it, before);
-        return json({ ok: true, left: it.q });
+        await sendViber("inv", `📦 Видано: ${what} × ${q} ${it.u}\nКому: ${to}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null).catch(() => null);
+        await coTg(`📦 <b>Видано з інвентаря</b>\n${esc(what)} × ${q} ${esc(it.u)}\nКому: <b>${esc(to)}</b>\nВидав: ${esc(a.label)} · ${esc(pl)}${note ? "\n" + esc(note) : ""}\n\nЗалишок: ${left} ${esc(it.u)}`);
+        await invLowCheck(it, have, size);
+        return json({ ok: true, left });
       }
       case "buf_take": {
         // Лідер магазину забирає людину з буфера на магазин (або повертає): лідеру зміни продукції й координаторам — у бот
