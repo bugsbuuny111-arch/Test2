@@ -312,12 +312,19 @@ async function li(){try{INV=await api({kind:'co_inv'});ri()}catch(e){$('#sl').in
 const IKL={give:'📦 видано',in:'➕ прихід',out:'➖ списано',set:'✎ залишок',new:'🆕 нова позиція',del:'🗑 видалено'};
 const hasSz=x=>!!(x&&x.sz&&Object.keys(x.sz).length);
 const iLow=(x,v)=>x.t!=='key'&&(v===0||x.min>0&&v<=x.min);
+const iSet=j=>{const h=INV&&INV.held;INV=j;if(!INV.held)INV.held=h};
+const iHL=x=>!INV.held?null:x.t==='key'?INV.held.key:x.t==='vest'?INV.held.vest:null;
+const IPL={m1:'Маг. 1',m2:'Маг. 2',dur:'DUR','pr-a':'Прод. A','pr-b':'Прод. B','pr-c':'Прод. C'};
+function iHeldH(L){if(!L.length)return '<div class="empty" style="padding:10px 0">Ще ні в кого не записано.</div>';
+const cnt={};L.forEach(h=>{if(h.num!=='Lider')cnt[h.pl+'|'+h.num]=(cnt[h.pl+'|'+h.num]||0)+1});
+const nk=v=>v==='Lider'?-1:+v||0,by={};L.forEach(h=>(by[h.pl]=by[h.pl]||[]).push(h));
+return Object.keys(by).sort().map(pl=>'<div class="ial" style="margin-top:10px">'+esc(IPL[pl]||pl)+' · '+by[pl].length+'</div><div class="ihl">'+by[pl].sort((a,b)=>nk(a.num)-nk(b.num)).map(h=>'<div'+(cnt[h.pl+'|'+h.num]>1?' class="dup" title="Цей номер у двох людей"':'')+'><b>'+(h.num==='Lider'?'Лідер':esc(h.num))+'</b>'+esc(h.n)+'</div>').join('')+'</div>').join('')}
 const iRng=x=>{const K=Object.keys(x.sz);return K.length>1?K[0]+'–'+K[K.length-1]:K[0]};
 function iRead(){const r=[...document.querySelectorAll('#sed [data-szr]')];if(isz)isz=r.map(e=>[e.querySelector('.szk').value.trim(),e.querySelector('.szq').value])}
 function iTile(x){const S=hasSz(x)?Object.entries(x.sz):[],low=S.length?S.some(([,v])=>iLow(x,v)):iLow(x,x.q),op=iop===x.id;
-const kn=INV.log.filter(g=>g.kind==='give'&&g.it===x.id).length,sub=x.t==='key'?'лише номер, без залишку':x.t==='vest'?'№ вписують при видачі':S.length?iRng(x)+(x.min?' · мінімум '+x.min:''):x.min?'мінімум '+x.min:'';
+const HL=iHL(x),kn=HL?HL.length:INV.log.filter(g=>g.kind==='give'&&g.it===x.id).length,sub=x.t==='key'?'лише номер, без залишку':x.t==='vest'?(HL?HL.length+' видано · ':'')+'№ при видачі':S.length?iRng(x)+(x.min?' · мінімум '+x.min:''):x.min?'мінімум '+x.min:'';
 return '<div class="itl'+(op?' op':'')+(low?' low':'')+'"><button class="ith" data-io="'+esc(x.id)+'"><b>'+esc(x.n)+'</b><span class="itq">'+(x.t==='key'?kn+' видано':x.q+' '+esc(x.u))+'</span><small>'+esc(sub)+'</small></button>'
-+(!op?'':(S.length?'<div class="szg" style="grid-template-columns:repeat('+Math.min(S.length,7)+',minmax(0,1fr))">'+S.map(([k,v])=>'<div class="szc'+(iLow(x,v)?' low':'')+'"><small>'+esc(k)+'</small>'+v+'</div>').join('')+'</div>':'')
++(!op?'':(HL?iHeldH(HL):'')+(S.length?'<div class="szg" style="grid-template-columns:repeat('+Math.min(S.length,7)+',minmax(0,1fr))">'+S.map(([k,v])=>'<div class="szc'+(iLow(x,v)?' low':'')+'"><small>'+esc(k)+'</small>'+v+'</div>').join('')+'</div>':'')
 +'<div class="row" style="gap:8px;margin-top:10px">'+(x.t==='key'?'':'<button class="btn" data-iad="in|'+esc(x.id)+'" style="flex:1;white-space:nowrap">+ Додати</button><button class="btn sec" data-iad="out|'+esc(x.id)+'" style="flex:1;white-space:nowrap">− Списати</button>')+'<button class="btn sec" data-ise="'+esc(x.id)+'" style="'+(x.t==='key'?'flex:1':'flex:none;width:52px')+'" aria-label="Налаштувати">⚙︎'+(x.t==='key'?' Налаштувати':'')+'</button></div>')+'</div>'}
 function ri(){if(!INV)return;const L=INV.items;
 $('#sl').innerHTML='<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn" data-iad="in|" style="flex:1.3">➕ Додати</button><button class="btn sec" data-ise="new" style="flex:1">Нова позиція</button></div>'
@@ -329,6 +336,7 @@ $('#sed').innerHTML=!ied?'':'<div class="sed"><b>'+(it?'⚙︎ '+esc(it.n):'Но
 +'<label style="margin-top:8px">Назва</label><input type="text" id="in_n" value="'+esc(it?it.n:'')+'" placeholder="Напр. Рукавиці" autocomplete="off">'
 +(it?'':'<label>Тип</label><select id="in_t"><option value="">Звичайна (залишок)</option><option value="vest">Камізелька (№ при видачі в магазині)</option><option value="key">Ключ (лише номер, без залишку)</option></select>')
 +'<div class="row"><div style="flex:1"><label>Одиниця</label><input type="text" id="in_u" value="'+esc(it?it.u:'шт')+'"></div><div style="flex:1"><label>Мінімум'+(isz?' (на розмір)':'')+'</label><input type="number" id="in_m" inputmode="numeric" min="0" value="'+(it?it.min||'':'')+'" placeholder="0"></div></div>'
++'<label>Для кого</label><div class="row" style="gap:14px;margin-bottom:6px"><label class="chk" style="margin:0"><input type="checkbox" id="in_dm"'+(!it||!it.dp||it.dp.includes('m')?' checked':'')+'> Магазин</label><label class="chk" style="margin:0"><input type="checkbox" id="in_dp"'+(!it||!it.dp||it.dp.includes('p')?' checked':'')+'> Продукція</label></div>'
 +(it&&it.t==='key'?'':'<label class="chk"><input type="checkbox" id="in_hs"'+(isz?' checked':'')+'> Є розміри</label>'
 +(isz?'<div id="szl">'+SZ.map(([k,v],i)=>'<div class="row" data-szr style="align-items:center"><input type="text" class="szk" value="'+esc(k)+'" placeholder="Розмір" style="flex:1"><input type="number" class="szq" inputmode="numeric" min="0" value="'+esc(String(v))+'" placeholder="К-сть" style="flex:1"><button class="btn sec" data-szd="'+i+'" style="width:46px;color:var(--rd)">×</button></div>').join('')+'</div><button class="btn sec full" data-sza style="margin-bottom:8px">➕ Розмір</button>'
 :'<label>'+(it?'Залишок':'Кількість')+'</label><input type="number" id="in_q" inputmode="numeric" min="0" value="'+(it&&!hasSz(it)?it.q:'')+'">'))
@@ -341,40 +349,42 @@ function ria(){let el=document.getElementById('iam');if(!iad){if(el)el.hidden=tr
 if(!el){el=document.createElement('div');el.id='iam';el.className='iam';document.body.appendChild(el);el.addEventListener('click',iaClick)}
 el.hidden=false;const P=INV.items.filter(x=>x.t!=='key'),x=P.find(y=>y.id===iad.id),N=+iad.n||0,inm=iad.m==='in';
 const cur=x?(hasSz(x)?(iad.size in x.sz?x.sz[iad.size]:0):x.q):0,nx=Math.max(0,cur+(inm?N:-N)),need=x&&hasSz(x)&&!iad.size;
-el.innerHTML='<div class="sh" style="max-height:94vh;overflow:auto"><div class="seg"><button data-iam="in" class="'+(inm?'on in':'')+'">+ Прихід</button><button data-iam="out" class="'+(!inm?'on out':'')+'">− Списання</button></div>'
+el.innerHTML='<div class="sh" style="max-height:94vh;overflow:auto"><h3 style="margin:0 0 4px">'+(inm?'➕ Додати в інвентар':'− Списати')+'</h3>'
++(iad.done&&iad.done.length?'<div class="iadn">✓ '+iad.done.map(esc).join(' · ')+'</div>':'')
 +'<div class="ial">ПОЗИЦІЯ</div><div class="iac">'+P.map(y=>'<button data-iai="'+esc(y.id)+'" class="'+(y.id===iad.id?'on':'')+'">'+esc(y.n)+'</button>').join('')+'</div>'
 +(x&&hasSz(x)?'<div class="ial">РОЗМІР</div><div class="iac">'+Object.keys(x.sz).map(k=>'<button data-ias="'+esc(k)+'" class="'+(k===iad.size?'on':'')+'">'+esc(k)+'</button>').join('')+(inm?'<button data-ias="+" style="border-style:dashed">+ інший</button>':'')+'</div>':'')
 +'<div class="iad"><span>'+(x?esc(x.n)+(iad.size?' '+esc(iad.size):''):'Обери позицію')+'</span><b class="'+(inm?'in':'out')+'">'+(inm?'+':'−')+N+'</b><span>'+(x?esc(x.u):'')+'</span></div>'
 +'<div class="iaq">'+[1,5,10,20].map(v=>'<button data-iaq="'+v+'">+'+v+'</button>').join('')+'</div>'
 +'<div class="iak">'+['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(k=>'<button data-iak="'+k+'"'+(k==='⌫'?' aria-label="Стерти"':'')+'>'+k+'</button>').join('')+'</div>'
-+'<div class="row" style="gap:8px;margin-top:12px"><button class="btn sec" data-iax style="flex:1">Скасувати</button><button class="btn" data-iago style="flex:2"'+(x&&N&&!need?'':' disabled')+'>'+(!x?'Обери позицію':need?'Обери розмір':(inm?'Додати':'Списати')+' · '+cur+' → '+nx)+'</button></div></div>'}
++'<div class="row" style="gap:8px;margin-top:12px"><button class="btn sec" data-iax style="flex:1">'+(iad.done&&iad.done.length?'Готово':'Закрити')+'</button><button class="btn" data-iago style="flex:2"'+(x&&N&&!need?'':' disabled')+'>'+(!x?'Обери позицію':need?'Обери розмір':(inm?'Додати':'Списати')+' · '+cur+' → '+nx)+'</button></div></div>'}
 async function iaClick(e){const el=document.getElementById('iam'),t=e.target.closest('button');
 if(e.target===el||(t&&t.dataset.iax!==undefined)){iad=null;ria();return}if(!t)return;const d=t.dataset;
 if(d.iam){iad.m=d.iam;iad.n='';}
 else if(d.iai){iad.id=d.iai;iad.size=''}
-else if(d.ias){if(d.ias==='+'){const v=(prompt('Новий розмір (напр. 47)')||'').trim().slice(0,12);if(!v)return;iad.size=v;const x=INV.items.find(y=>y.id===iad.id);if(x&&x.sz&&!(v in x.sz))x.sz[v]=0}else iad.size=d.ias}
+else if(d.ias){if(d.ias==='+'){const x0=INV.items.find(y=>y.id===iad.id),dig=x0&&hasSz(x0)&&Object.keys(x0.sz).every(k=>/^\d+$/.test(k));const v=(prompt(dig?'Новий розмір взуття (напр. 47)':'Новий розмір (напр. XXXL)')||'').trim().toUpperCase().slice(0,12);if(!v)return;if(dig&&!/^\d{2}$/.test(v))return LW.toast('Розмір взуття — лише цифри, напр. 47',3500);iad.size=v;const x=INV.items.find(y=>y.id===iad.id);if(x&&x.sz&&!(v in x.sz))x.sz[v]=0}else iad.size=d.ias}
 else if(d.iaq){iad.n=String((+iad.n||0)+(+d.iaq));iad.qk=1}
 else if(d.iak){const k=d.iak;iad.n=k==='C'?'':k==='⌫'?iad.n.slice(0,-1):((iad.qk?'':iad.n)+k).replace(/^0+/,'').slice(0,5);iad.qk=0}
 else if(d.iago!==undefined){const x=INV.items.find(y=>y.id===iad.id),N=+iad.n||0;if(!x||!N)return;busy(t,true,'Зберігаю…');
-try{INV=await api({kind:'co_inv_item',id:x.id,n:x.n,u:x.u,min:x.min,add:iad.m==='in'?N:-N,size:iad.size||''});LW.toast(iad.m==='in'?'✓ Додано':'✓ Списано');iop=x.id;iad=null;ri()}catch(err){LW.toast(err.message,4000);busy(t,false)}return}
+try{iSet(await api({kind:'co_inv_item',id:x.id,n:x.n,u:x.u,min:x.min,add:iad.m==='in'?N:-N,size:iad.size||''}));LW.toast(iad.m==='in'?'✓ Додано':'✓ Списано',1500);iop=x.id;(iad.done=iad.done||[]).push(x.n+(iad.size?' '+iad.size:'')+' '+(iad.m==='in'?'+':'−')+N);iad.n='';iad.qk=0;ri()}catch(err){LW.toast(err.message,4000);busy(t,false)}return}
 ria()}
-$('#s').addEventListener('change',e=>{if(e.target.id!=='in_hs')return;const keep={n:$('#in_n').value,u:$('#in_u').value,m:$('#in_m').value};iRead();isz=e.target.checked?(isz&&isz.length?isz:[['S',0],['M',0],['L',0],['XL',0],['XXL',0]]):false;ri();$('#in_n').value=keep.n;$('#in_u').value=keep.u;$('#in_m').value=keep.m});
+$('#s').addEventListener('change',e=>{if(e.target.id!=='in_hs')return;const keep={n:$('#in_n').value,u:$('#in_u').value,m:$('#in_m').value,dm:$('#in_dm').checked,dp:$('#in_dp').checked};iRead();isz=e.target.checked?(isz&&isz.length?isz:[['S',0],['M',0],['L',0],['XL',0],['XXL',0]]):false;ri();$('#in_n').value=keep.n;$('#in_u').value=keep.u;$('#in_m').value=keep.m;$('#in_dm').checked=keep.dm;$('#in_dp').checked=keep.dp});
 $('#s').addEventListener('click',async e=>{
 const o=e.target.closest('[data-io]');if(o){iop=iop===o.dataset.io?null:o.dataset.io;ri();return}
 const ad=e.target.closest('[data-iad]');if(ad){const[m,id]=ad.dataset.iad.split('|');const P=INV.items.filter(x=>x.t!=='key');iad={m,id:id||(iop&&P.some(x=>x.id===iop)?iop:(P[0]||{}).id),size:'',n:''};ria();return}
 const se=e.target.closest('[data-ise]');if(se){ied=se.dataset.ise;isz=null;ri();$('#sed').scrollIntoView({block:'nearest'});const x=$('#in_n');if(x&&ied==='new')x.focus();return}
 if(e.target.closest('[data-ix]')){ied=null;isz=null;ri();return}
-const za=e.target.closest('[data-sza]'),zd=e.target.closest('[data-szd]');if(za||zd){const keep={n:$('#in_n').value,u:$('#in_u').value,m:$('#in_m').value};iRead();if(za)isz.push(['',0]);else isz.splice(+zd.dataset.szd,1);ri();$('#in_n').value=keep.n;$('#in_u').value=keep.u;$('#in_m').value=keep.m;return}
+const za=e.target.closest('[data-sza]'),zd=e.target.closest('[data-szd]');if(za||zd){const keep={n:$('#in_n').value,u:$('#in_u').value,m:$('#in_m').value,dm:$('#in_dm').checked,dp:$('#in_dp').checked};iRead();if(za)isz.push(['',0]);else isz.splice(+zd.dataset.szd,1);ri();$('#in_n').value=keep.n;$('#in_u').value=keep.u;$('#in_m').value=keep.m;$('#in_dm').checked=keep.dm;$('#in_dp').checked=keep.dp;return}
 const sv=e.target.closest('[data-isv]'),dl=e.target.closest('[data-idel]');if(!sv&&!dl)return;
 const b=sv||dl,id=ied==='new'?'':ied;
 if(dl&&!confirm('Видалити позицію з інвентаря?'))return;
 const body={kind:'co_inv_item',id,n:$('#in_n').value.trim(),u:$('#in_u').value.trim(),min:$('#in_m').value};
 const tt=$('#in_t');if(tt&&tt.value)body.t=tt.value;
+if(!dl){body.dp=($('#in_dm').checked?'m':'')+($('#in_dp').checked?'p':'');if(!body.dp)return LW.toast('Обери, для кого ця позиція')}
 if(dl)body.del=1;
 else if(isz){iRead();const o2={};for(const[k,v]of isz){if(!k)continue;if(k in o2)return LW.toast('Розмір «'+k+'» двічі');o2[k]=Math.max(0,Math.round(+v||0))}if(!Object.keys(o2).length)return LW.toast('Додай хоча б один розмір');body.sz=o2}
 else if($('#in_q'))body.q=$('#in_q').value;
 if(!dl&&!body.n)return LW.toast('Напиши назву');
-busy(b,true,'Зберігаю…');try{INV=await api(body);ied=null;isz=null;LW.toast(dl?'Видалено':'✓ Збережено');ri()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
+busy(b,true,'Зберігаю…');try{iSet(await api(body));ied=null;isz=null;LW.toast(dl?'Видалено':'✓ Збережено');ri()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
 function render(){rv();rl();rh()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(()=>{})});
 load().catch(e=>{$('#vlist').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'});
