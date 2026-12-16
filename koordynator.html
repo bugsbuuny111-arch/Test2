@@ -154,6 +154,7 @@ select{-webkit-appearance:none;appearance:none}
 .hmsg{white-space:pre-wrap;background:var(--c2);border-radius:14px;padding:12px;font-size:14px;margin-bottom:6px}
 .hpl{margin-bottom:10px}.hb2{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:4px;background:var(--c2);color:var(--mu)}.hb2.z{background:rgba(52,199,89,.2);color:#34c759}.hb2.w{background:rgba(255,77,77,.2);color:#ff4d4d}.hb2.wk{background:rgba(10,132,255,.2);color:#0a84ff}.hb2.l{background:var(--acs);color:var(--ac)}
 #h .ok,#hsh .ok{color:#34c759}#h .yl,#hsh .yl{color:#ffd60a}#h .rd,#hsh .rd{color:#ff4d4d}#h .mu,#hsh .mu{color:var(--mu)}
+.inv{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--bd);cursor:pointer}.inv:first-child{border-top:0}.inv b{flex:1;font-weight:600}.inv .q{font-weight:700;font-size:17px}.inv .q.low{color:var(--rd)}.inv small{display:block;color:var(--mu);font-size:12px;font-weight:400}.sed{margin-top:12px;padding:12px;border:1px solid var(--bd);border-radius:14px}.sed .row{gap:8px}.lg{padding:9px 2px;border-top:1px solid var(--bd);font-size:14px}.lg:first-child{border-top:0}.lg small{color:var(--mu);display:block;font-size:12px}
 </style>
 </head>
 <body data-app="co">
@@ -164,6 +165,7 @@ select{-webkit-appearance:none;appearance:none}
 <button data-t="v"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Вихідні</button>
 <button data-t="l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.6.2 4.6 1.9 5.3 5.4"/></svg>Люди</button>
 <button data-t="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Чати</button>
+<button data-t="s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 12 3l9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>Склад</button>
 </div>
 </header>
 <main>
@@ -193,15 +195,21 @@ select{-webkit-appearance:none;appearance:none}
 <div id="cl"><div class="empty">Завантаження…</div></div>
 <label class="chk" style="margin-top:6px"><input type="checkbox" id="cbot">Також лідерам в особисті повідомлення бота</label>
 <button class="btn full" id="csend">📢 Надіслати</button>
-<p class="hint">Повідомлення піде в Viber-канали та Telegram-групи вибраних місць. Канал підключає лідер командою /viber у боті.</p>
+<p class="hint">Повідомлення піде в Viber-канали та Telegram-групи вибраних місць. Канал місця підключає лідер командою /viber у боті. Свої канали координатор підключає в боті: <b>/viber info ТОКЕН</b> (Informacja — вихідні, відпустки) і <b>/viber inv ТОКЕН</b> (Inwentaryzacja — склад).</p>
 </div>
 <div class="card"><h2>Історія розсилок</h2><div id="ch"></div></div>
+</section>
+<section id="s">
+<div class="card"><h2>📦 Склад <span class="hb">бета</span></h2><div id="sl"><div class="empty">Завантаження…</div></div>
+<button class="btn sec full" id="snew" style="margin-top:10px">➕ Додати позицію</button><div id="sed"></div>
+<p class="hint">Лідери видають речі з картки працівника («📦 Видати зі складу»). Кожна видача йде в канал «Inwentaryzacja», а коли залишок доходить до мінімуму — тобі приходить сповіщення в бот.</p></div>
+<div class="card"><h2>Історія</h2><div id="slog"></div></div>
 </section>
 </main>
 <div id="ntm" hidden></div>
 <div id="hsh" hidden></div>
 <div id="lw-load"><div class="lws"></div><div>Завантаження…</div></div>
 <div id="lw-login" hidden><div class="lgw"><div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 28 32 8l26 20v26H6z"/><path d="M18 54V36h28v18M18 45h28M32 36v18"/></svg><div><b>Lider <span>Work</span></b><small>Вхід в акаунт</small></div></div><div class="lgb"></div></div></div>
-<script src="boot.js?v=73"></script>
+<script src="boot.js?v=74"></script>
 </body>
 </html>

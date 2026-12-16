@@ -552,7 +552,7 @@ R.sh.forEach(x=>{(days[x.d]=days[x.d]||[]).push(x)});
 const stC=Object.entries(R.st),vv=S.vest[key],ini=vv||w.name.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 $('#wdet').innerHTML='<div class="mon"><button data-bk>‹</button><span class="av'+(vv?' v':'')+(ini.length>3?' s':'')+'" data-vk>'+esc(ini)+'</span><b style="text-align:left" data-nm>'+esc(w.name)+(w.lider?' <em class="lb">Lider</em>':'')+'</b><button data-nm>✎</button></div>'
 +'<div class="mon"><button data-dm="-1">‹</button><b>'+mlabel(wmo)+'</b><button data-dm="1">›</button></div>'
-+'<button class="btn full" data-cpi style="margin-bottom:14px">Скопіювати інформацію</button>'+'<div class="card"><button class="btn sec full" data-dw style="color:var(--rd)">Видалити працівника</button></div>'
++'<button class="btn full" data-cpi style="margin-bottom:14px">Скопіювати інформацію</button>'+'<button class="btn sec full" data-inv style="margin-bottom:14px">📦 Видати зі складу</button>'+'<div class="card"><button class="btn sec full" data-dw style="color:var(--rd)">Видалити працівника</button></div>'
 +'<div class="grid g4"><div><b>'+f(R.h)+'</b>годин</div><div><b>'+R.days.size+'</b>змін</div><div><b>'+offs.size+'</b>вихідних</div><div><b class="rd">'+R.ab.length+'</b>не вийшов</div></div>'
 +'<div class="card"><h2>Відоволовування<span class="hb yl">'+DV.length+'</span></h2>'+(DV.length?'<div class="chips">'+DV.map(x=>'<span class="chip yl" data-dvd="'+x.d+'" style="cursor:pointer">'+DL(x.d)+(x.h?' · '+f(x.h)+' год':'')+' ›</span>').join('')+'</div>':'<div class="empty">Немає</div>')+'<div class="pr">'+(DV.length?'Всього '+f(DV.reduce((a,x)=>a+x.h,0))+' год. ':'')+'Рахується, коли людини немає в списку зміни. Вихідні працівника та субота/неділя не рахуються. Тапни на день, щоб побачити списки.</div></div>'+wkCard(key)+'<div class="card"><h2>Становіска</h2>'+(stC.length?'<div class="chips">'+stC.map(([k,v])=>'<span class="chip"><b>'+esc(k)+'</b> '+v.c+' зм · '+f(v.h)+' год</span>').join('')+'</div>':'<div class="empty">Даних немає. У нотатці «Впущання» тапни «—» біля імені й обери становіско (zwr, Skaner, pal, Fg, Продукція).</div>')+'</div>'
 +bhpCard(key)+'<div class="card"><h2 data-so style="cursor:pointer;margin-bottom:'+(wso?'12':'0')+'px">Робочі зміни<span class="hb">'+Object.keys(days).length+'</span><span class="chv'+(wso?' o':'')+'">›</span></h2>'+(!wso?'':Object.keys(days).length?Object.keys(days).sort().reverse().map(d=>{const L=days[d];return '<div class="it"><div>'+DL(d)+'<small>'+L.map(x=>(x.sl||'—')+(x.sp?' · '+esc(x.sp):'')+(x.pt?' · <span style="color:#ff9f0a">'+f(x.h)+'/'+f(x.pt)+'</span>':'')).join(' + ')+'</small></div><div class="r">'+f(L.reduce((a,x)=>a+x.h,0))+' год</div></div>'}).join(''):'<div class="empty">Змін за цей місяць немає</div>')+'</div>'
@@ -564,7 +564,7 @@ if(e.target.closest('.ej')){const k=r.dataset.w,v=S.eje[k];if(v===undefined)S.ej
 if(e.target.closest('.ky')){md={t:'key',k:r.dataset.w};rmd(true);return}
 if(e.target.closest('.av')){md={t:'vest',k:r.dataset.w};rmd(true);return}
 wsy=window.scrollY;wk=r.dataset.w;wso=false;sel={a:null,b:null};cmo=wmo;rw();window.scrollTo(0,0)};
-$('#wdet').onclick=e=>{
+$('#wdet').onclick=e=>{if(e.target.closest('[data-inv]')){const w=wfind(wk);if(w&&LW.inv)LW.inv(w.name);return}
 const t=e.target;
 if(t.closest('[data-bhe]')){md={t:'bhp',k:wk};rmd();return}
 const dv=t.closest('[data-dvd]');if(dv){md={t:'dvd',k:wk,d:dv.dataset.dvd};rmd();return}

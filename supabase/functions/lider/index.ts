@@ -187,7 +187,9 @@ async function logout(id: number) {
 // ───────── Група магазину: сюди йдуть списки з генератора ─────────
 const GRP_NAME: Record<string, string> = { m1: "Магазин 1", m2: "Магазин 2" };
 // Куди йдуть списки: магазин — його група (grp), зміна продукції — свій акаунт (Viber-канал зміни)
-const CH_NAME: Record<string, string> = { ...GRP_NAME, "pr-a": "Продукція · A", "pr-b": "Продукція · B", "pr-c": "Продукція · C" };
+const CH_NAME: Record<string, string> = { ...GRP_NAME, "pr-a": "Продукція · A", "pr-b": "Продукція · B", "pr-c": "Продукція · C", info: "Informacja (вихідні, відпустки)", inv: "Inwentaryzacja (склад)" };
+// Канали координатора: підключає координатор командою /viber info|inv ТОКЕН
+const CO_CH = ["info", "inv"];
 const chanOf = (a: Acc | null) => a?.grp && GRP_NAME[a.grp] ? a.grp : a?.role === "pr" && CH_NAME[a.id] ? a.id : null;
 // deno-lint-ignore no-explicit-any
 async function onGroup(m: any) {
@@ -243,11 +245,11 @@ async function viberConnect(chat: number, a: Acc, g: string, token: string) {
   // deno-lint-ignore no-explicit-any
   const sa = (info.members || []).find((m: any) => m.role === "superadmin") || (info.members || [])[0];
   if (!sa?.id) return show(chat, "❌ Не знайшов суперадміна каналу. Токен має взяти саме суперадмін (творець) каналу.");
-  const t = await vb(token, "post", { from: sa.id, type: "text", text: `✅ Канал підключено до Lider Work (${CH_NAME[g]}). Сюди надходитимуть списки з генератора змін.` });
+  const t = await vb(token, "post", { from: sa.id, type: "text", text: `✅ Канал підключено до Lider Work (${CH_NAME[g]}).` + (CO_CH.includes(g) ? "" : " Сюди надходитимуть списки з генератора змін.") });
   if (t.status !== 0) return show(chat, `❌ Тестове повідомлення не надіслалось (${esc(t.status_message || t.status)}).`);
   const up = await sb.from("lw_viber").upsert({ grp: g, token, from_id: sa.id, name: String(info.name || ""), by_acc: a.id, updated_at: new Date().toISOString() });
   if (up.error) throw up.error;
-  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g]}.\nПісля «Скопіювати» в генераторі змін список піде у Viber.\n\nВідключити: /unviber`);
+  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g]}.\n` + (CO_CH.includes(g) ? `\nВідключити: /unviber ${g}` : `Після «Скопіювати» в генераторі змін список піде у Viber.\n\nВідключити: /unviber`));
 }
 const CHG = "Зміни ‼️";
 type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | null;
@@ -351,6 +353,36 @@ async function placeMod(p: { id: string; shared: boolean }, fn: (d: Rec, co: Rec
   throw new Error("Дані саме змінюються — спробуй ще раз");
 }
 // Повідомлення лідерам місць у чат з ботом
+const fRangeY = (a: string, b: string) => { const f = (d: string) => d.slice(8, 10) + "." + d.slice(5, 7); return a === b ? f(a) : f(a) + "–" + f(b); };
+const plNames = (ids: string[]) => ids.map((id) => placeOf(id)?.name || id).join(", ");
+// Пост у Viber-канал координатора «Informacja» (вихідні, відпустки); не підключено — нічого
+async function infoPost(text: string) { try { await sendViber("info", text, null); } catch (e) { console.error("infoPost", e); } }
+// Telegram усім координаторам
+async function coTg(text: string) {
+  if (!TOKEN) return 0;
+  const cos = (await accounts()).filter((a) => a.role === "co").map((a) => a.id);
+  if (!cos.length) return 0;
+  const { data: ln } = await sb.from("lw_links").select("tg_id").in("acc", cos);
+  let n = 0;
+  for (const id of [...new Set((ln || []).map((l) => l.tg_id))]) { const r = await tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", reply_markup: kb([[{ text: "🗂 Відкрити панель координатора", web_app: { url: appFor("co") } }]]) }); if (r.ok) n++; }
+  return n;
+}
+// ───────── Склад (бета): позиції координатора, видачі лідерів, пост у канал «Inwentaryzacja», сповіщення «закінчується» ─────────
+type InvIt = { id: string; n: string; q: number; min: number; u: string };
+type InvLog = { at: string; kind: string; it: string; n: string; q: number; to?: string; by?: string; pl?: string; note?: string; left?: number };
+async function invGet(): Promise<{ items: InvIt[]; log: InvLog[] }> {
+  const { data } = await sb.from("lw_conf").select("v").eq("k", "inv").maybeSingle();
+  try { const j = JSON.parse(data?.v || "{}"); return { items: Array.isArray(j.items) ? j.items : [], log: Array.isArray(j.log) ? j.log : [] }; } catch { return { items: [], log: [] }; }
+}
+async function invPut(x: { items: InvIt[]; log: InvLog[] }) {
+  const r = await sb.from("lw_conf").upsert({ k: "inv", v: JSON.stringify({ items: x.items, log: x.log.slice(0, 500) }) });
+  if (r.error) throw r.error;
+}
+const invNum = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100000, n)) : 0; };
+async function invLowCheck(it: InvIt, before: number) {
+  if (it.min > 0 && it.q <= it.min && before > it.min) await coTg(`⚠️ <b>Склад: закінчується</b>\n${esc(it.n)} — залишилось <b>${it.q}</b> ${esc(it.u)} (мінімум ${it.min})`);
+  else if (it.q === 0 && before > 0) await coTg(`🚫 <b>Склад: закінчилось</b>\n${esc(it.n)} — 0 ${esc(it.u)}`);
+}
 async function notifyPlaces(ids: string[], text: string) {
   if (!TOKEN || !ids.length) return 0;
   const accs = (await accounts()).filter((a) => ids.includes(a.grp || a.id));
@@ -629,8 +661,12 @@ async function coApi(body: Rec) {
       for (let d = new Date(from + "T00:00:00Z"); isoDay(d) <= to; d = new Date(d.getTime() + 864e5)) { days.push(isoDay(d)); if (days.length > 62) return json({ error: "Не більше 62 днів за раз" }, 400); }
       const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
       if (!ids.length) return json({ error: "Людини немає в жодному списку" }, 400);
-      const del = !!body.del;
+      const del = !!body.del, u = !!body.u;
       for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
+        co.u = co.u && typeof co.u === "object" ? co.u : {};
+        const U = new Set<string>(Array.isArray(co.u[key]) ? co.u[key] : []);
+        days.forEach((x) => { if (del || !u) U.delete(x); else U.add(x); });
+        if (U.size) co.u[key] = [...U].sort(); else delete co.u[key];
         d.o = d.o && typeof d.o === "object" ? d.o : {};
         const O = new Set<string>(Array.isArray(d.o[key]) ? d.o[key] : []), C = new Set<string>(co.o[key] || []);
         co.rm[key] = co.rm[key] || {};
@@ -639,9 +675,11 @@ async function coApi(body: Rec) {
         if (C.size) co.o[key] = [...C].sort(); else delete co.o[key];
         if (!Object.keys(co.rm[key]).length) delete co.rm[key];
       });
+      const what = u ? "відпустку" : "вихідний";
       const sent = await notifyPlaces(ids, del
-        ? `📅 <b>Координатор скасував вихідний</b>\n${esc(name)} — ${fRange(from, to)}\nУ ці дні людина знову доступна.`
-        : `📅 <b>Вихідний від координатора</b>\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
+        ? `📅 <b>Координатор скасував ${what}</b>\n${esc(name)} — ${fRange(from, to)}\nУ ці дні людина знову доступна.`
+        : `${u ? "🏖 <b>Відпустка від координатора</b>" : "📅 <b>Вихідний від координатора</b>"}\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
+      await infoPost(del ? `❌ Скасовано ${what}: ${name} — ${fRangeY(from, to)}` : `${u ? "🏖 Відпустка" : "📅 Вихідний"}: ${name} — ${fRangeY(from, to)}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
     }
     case "co_offh": {
@@ -662,6 +700,7 @@ async function coApi(body: Rec) {
         co.pv = co.pv && typeof co.pv === "object" ? co.pv : {}; co.pv.oh = co.pv.oh || {}; co.pv.oh[key] = next;
       });
       if (del && !had) return json({ ok: true, places: ids, sent: 0 });
+      await infoPost(del ? `❌ Скасовано скорочений день: ${name} — ${fRangeY(from, to)}` : `⏱ Скорочений день −${h} год: ${name} — ${fRangeY(from, to)}\n${h === 4 ? "Працює 8 год, без +4" : "Працює лише 4 год"} · ${plNames(ids)}`);
       const sent = await notifyPlaces(ids, del
         ? `⏱ <b>Координатор скасував скорочений день</b>\n${esc(name)} — ${fRange(from, to)}\nЛюдина знову може працювати повну зміну.`
         : `⏱ <b>Скорочений день від координатора</b>\n${esc(name)} — ${fRange(from, to)}\n` + (h === 4
@@ -696,14 +735,31 @@ async function coApi(body: Rec) {
       const sent = note ? await notifyPlaces([p.id], `👤 <b>Координатор</b> · ${esc(p.name)}\n${esc(note)}`) : 0;
       return json({ ok: true, sent });
     }
+    case "co_inv": return json(await invGet());
+    case "co_inv_item": {
+      const X = await invGet(), id = String(body.id || ""), at = new Date().toISOString();
+      if (body.del) { const it = X.items.find((x) => x.id === id); X.items = X.items.filter((x) => x.id !== id); if (it) X.log.unshift({ at, kind: "del", it: id, n: it.n, q: it.q, by: "Координатор" }); await invPut(X); return json(X); }
+      const n = String(body.n || "").trim().slice(0, 80), u = String(body.u || "шт").trim().slice(0, 12) || "шт";
+      if (!n) return json({ error: "Напиши назву" }, 400);
+      let it = X.items.find((x) => x.id === id);
+      if (!it) { it = { id: "i" + Date.now().toString(36), n, q: invNum(body.q), min: invNum(body.min), u }; X.items.push(it); X.log.unshift({ at, kind: "new", it: it.id, n, q: it.q, by: "Координатор", left: it.q }); }
+      else {
+        const before = it.q, add = Math.round(Number(body.add || 0));
+        Object.assign(it, { n, u, min: invNum(body.min) });
+        if (add) { it.q = Math.max(0, it.q + add); X.log.unshift({ at, kind: add > 0 ? "in" : "out", it: it.id, n, q: Math.abs(add), by: "Координатор", left: it.q }); }
+        else if (body.q !== undefined && invNum(body.q) !== it.q) { it.q = invNum(body.q); X.log.unshift({ at, kind: "set", it: it.id, n, q: it.q, by: "Координатор", left: it.q }); }
+        await invPut(X); await invLowCheck(it, before); return json(X);
+      }
+      await invPut(X); return json(X);
+    }
     case "co_chats": {
       // Підключені чати кожного місця: Telegram-група, Viber-канал, лідери в боті; і остання історія розсилок
       const [g, v, l, accs, h] = await Promise.all([
         sb.from("lw_groups").select("grp, title"), sb.from("lw_viber").select("grp, name"), sb.from("lw_links").select("acc"), accounts(),
         sb.from("lw_bcast").select("id, text, places, res, bot, at").order("at", { ascending: false }).limit(20),
       ]);
-      const chats = CHATS.map((id) => ({
-        id, name: placeOf(id)!.name,
+      const chats = [...CHATS, ...CO_CH].map((id) => ({
+        id, name: placeOf(id)?.name || CH_NAME[id],
         tg: (g.data || []).find((x) => x.grp === id)?.title ?? null,
         vb: (v.data || []).find((x) => x.grp === id)?.name ?? null,
         leaders: (l.data || []).filter((x) => { const a = accs.find((y) => y.id === x.acc); return a && (a.grp || a.id) === id; }).length,
@@ -714,7 +770,7 @@ async function coApi(body: Rec) {
       const text = String(body.text || "").trim();
       if (!text) return json({ error: "Напиши текст повідомлення" }, 400);
       if (text.length > 4000) return json({ error: "Задовгий текст (до 4000 символів)" }, 400);
-      const ids = [...new Set((Array.isArray(body.places) ? body.places : []).map(String))].filter((x) => CHATS.includes(x));
+      const ids = [...new Set((Array.isArray(body.places) ? body.places : []).map(String))].filter((x) => CHATS.includes(x) || CO_CH.includes(x));
       const bot = !!body.bot;
       if (!ids.length) return json({ error: "Обери, куди надіслати" }, 400);
       const res: Rec = {};
@@ -740,10 +796,15 @@ async function onMessage(m: any) {
   if (/^\/(un)?viber\b/i.test(text)) {
     if (text.length > 12) await tg("deleteMessage", { chat_id: chat, message_id: m.message_id });
     const a = await linkOf(chat);
-    const g = chanOf(a);
-    if (!a || !g) return show(chat, "Viber-канал можуть підключити лише лідери магазинів і змін продукції (спершу увійди в свій акаунт).");
+    let g = chanOf(a), arg = text.replace(/^\/(un)?viber(@\w+)?/i, "").trim();
+    if (a?.role === "co") {
+      const m2 = arg.match(/^(info|inv)\b\s*/i);
+      if (!m2) return show(chat, "Координатор підключає свої канали:\n<code>/viber info ТОКЕН</code> — Informacja (вихідні, відпустки)\n<code>/viber inv ТОКЕН</code> — Inwentaryzacja (склад)\n\nВідключити: <code>/unviber info</code> або <code>/unviber inv</code>");
+      g = m2[1].toLowerCase(); arg = arg.slice(m2[0].length).trim();
+    }
+    if (!a || !g) return show(chat, "Viber-канал можуть підключити лише лідери магазинів, змін продукції і координатор (спершу увійди в свій акаунт).");
     if (/^\/unviber/i.test(text)) { await sb.from("lw_viber").delete().eq("grp", g); return show(chat, `Viber-канал відключено від ${CH_NAME[g]}.`); }
-    const token = text.replace(/^\/viber(@\w+)?/i, "").trim();
+    const token = arg;
     if (!token) return show(chat, "Надішли: <code>/viber ТОКЕН</code>\nТокен — у Viber: інформація про канал → «Інструменти розробника» (бачить лише суперадмін). Повідомлення з токеном я одразу видалю.");
     return viberConnect(chat, a, g, token);
   }
@@ -1096,6 +1157,27 @@ Deno.serve(async (req) => {
         const tk = await bufTaken();
         for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
         return json({ buf });
+      }
+      case "inv": {
+        const X = await invGet();
+        return json({ items: X.items.map(({ id, n, q, u }) => ({ id, n, q, u })) });
+      }
+      case "inv_give": {
+        // Лідер видає людині річ зі складу: склад −q, пост у канал «Inwentaryzacja», координатору — якщо закінчується
+        const a = await account(s.acc);
+        if (!a || !(a.grp && GRP_NAME[a.grp] || a.role === "pr" || a.role === "co")) return json({ error: "Лише для лідерів" }, 403);
+        const X = await invGet(), it = X.items.find((x) => x.id === String(body.id || "")), q = invNum(body.q);
+        const to = String(body.to || "").trim().slice(0, 120), note = String(body.note || "").trim().slice(0, 200);
+        if (!it) return json({ error: "Такої позиції вже немає — онови" }, 400);
+        if (!q || !to) return json({ error: "Вкажи кількість і кому" }, 400);
+        if (q > it.q) return json({ error: `На складі лише ${it.q} ${it.u}` }, 400);
+        const before = it.q, pl = a.grp && GRP_NAME[a.grp] ? GRP_NAME[a.grp] : CH_NAME[a.id] || (a.role === "co" ? "Координатор" : a.id);
+        it.q -= q;
+        X.log.unshift({ at: new Date().toISOString(), kind: "give", it: it.id, n: it.n, q, to, by: a.label, pl, note, left: it.q });
+        await invPut(X);
+        await sendViber("inv", `📦 Видано: ${it.n} × ${q} ${it.u}\nКому: ${to}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null).catch(() => null);
+        await invLowCheck(it, before);
+        return json({ ok: true, left: it.q });
       }
       case "buf_take": {
         // Лідер магазину забирає людину з буфера на магазин (або повертає): лідеру зміни продукції й координаторам — у бот

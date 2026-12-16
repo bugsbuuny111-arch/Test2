@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=37';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=38';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
@@ -85,7 +85,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=33':'app.js?v=18';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=34':'app.js?v=19';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -248,5 +248,19 @@ if(e.target.closest('[data-lvd]')){close();o.clear();return}
 const b=e.target.closest('[data-lvw]');if(b){const x=b.dataset.lvw;if(x==='…'){if(!oth){oth=true;w=''}}else{oth=false;w=w===x?'':x}R();return}
 if(e.target.closest('[data-lvs]')){if(!/^\d{2}:\d{2}$/.test(t)){err='Вкажи час';return R()}const h=lvH(o.plan,t,o.hh);if(h!=null&&o.hh&&(h<=0||h>=o.hh)){err='Час має бути всередині зміни '+(o.plan||'');return R()}close();o.save(t,String(w||'').trim(),h)}};
 R()}
-return{api,leave,lvH,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
+/* «📦 Видати зі складу» (бета): лідер видає людині річ; склад зменшується, пост у канал «Inwentaryzacja» */
+async function inv(name){let el=document.getElementById('lvm');if(!el){el=document.createElement('div');el.id='lvm';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(el)}
+const close=()=>{el.hidden=true;el.style.display='none';el.innerHTML=''};el.hidden=false;el.style.display='flex';el.innerHTML='<div class="sh"><h3>📦 Видати зі складу</h3><div class="pr">Завантаження…</div></div>';
+let I=[],sel='',q=1,note='',busy=false;
+const R=()=>{const it=I.find(x=>x.id===sel);el.innerHTML='<div class="sh big"><h3>📦 Видати зі складу</h3><div class="pr">Кому: <b>'+esc(name)+'</b></div>'
++(I.length?'<label style="margin-top:10px">Що</label>'+I.map(x=>'<button class="opt'+(x.id===sel?' on':'')+'" data-ivi="'+esc(x.id)+'"'+(x.q<=0?' disabled style="opacity:.45"':'')+'>'+esc(x.n)+' · <span style="color:var(--mu)">'+x.q+' '+esc(x.u)+'</span></button>').join(''):'<div class="empty">На складі поки нічого немає — координатор додає позиції у вкладці «Склад».</div>')
++(it?'<label style="margin-top:6px">Скільки</label><div class="row" style="align-items:center;gap:10px"><button class="btn sec" data-ivq="-1" style="width:52px">−</button><b style="flex:1;text-align:center;font-size:20px">'+q+' '+esc(it.u)+'</b><button class="btn sec" data-ivq="1" style="width:52px">+</button></div><input type="text" id="ivn" value="'+esc(note)+'" placeholder="Коментар (необовʼязково), напр. розмір" autocomplete="off" style="margin-top:8px">':'')
++'<div class="row" style="margin-top:12px"><button class="btn sec" data-ivc style="flex:1">Скасувати</button><button class="btn" data-ivs style="flex:1"'+(it?'':' disabled')+'>Видати</button></div></div>'};
+el.onclick=async e=>{e.stopPropagation();const ni=document.getElementById('ivn');if(ni)note=ni.value;
+if(e.target===el||e.target.closest('[data-ivc]'))return close();
+const b=e.target.closest('[data-ivi]');if(b){sel=b.dataset.ivi;q=1;R();return}
+const d=e.target.closest('[data-ivq]');if(d){const it=I.find(x=>x.id===sel);q=Math.max(1,Math.min(it?it.q:1,q+(+d.dataset.ivq)));R();return}
+const s=e.target.closest('[data-ivs]');if(s&&sel&&!busy){busy=true;s.disabled=true;s.textContent='Видаю…';try{const j=await api({kind:'inv_give',id:sel,q,to:name,note:note.trim()});close();toast('✓ Видано · на складі залишилось '+j.left,3500)}catch(err){busy=false;toast(err.message,4000);R()}}};
+try{I=(await api({kind:'inv'})).items||[];R()}catch(err){close();toast(err.message,4000)}}
+return{api,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
 })();
