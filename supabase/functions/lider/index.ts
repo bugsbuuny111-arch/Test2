@@ -532,7 +532,7 @@ function coFix(d: Rec, sd: Rec | null | undefined, base: number, full: boolean) 
   }
   return ch;
 }
-const BHPF = ["k", "pc", "dm", "dw", "zm", "wk", "nw", "pa"];   // wk — вікендова зміна (WB/WA), nw — дата додавання (NEW 3 дні)
+const BHPF = ["k", "pc", "dm", "dw", "zm", "wk", "nw", "pa", "wv"];   // wk — вікендова зміна (WB/WA), nw — дата додавання (NEW 3 дні)
 const cleanS = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 // p = {key, vest?, ky?, eje? (1|0|null), bhp?: {k, pc, dm, dw, zm}} — порожнє значення видаляє поле
 function setPerson(d: Rec, co: Rec, next: number, p: Rec) {

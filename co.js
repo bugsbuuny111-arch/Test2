@@ -22,7 +22,7 @@ let CX={posts:[]},hVer=0,P=[],DEFS={},cur='m1',sel=null,mo=td().slice(0,7),cmo=m
 const wOf=p=>p.w!==null?p.w:(DEFS[p.id]||'');
 async function api(b){const j=await LW.api(b);if(j.error)throw new Error(j.error);return j}
 async function load(){
-if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=32')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
+if(!Object.keys(DEFS).length){try{const t=await (await fetch('prod.js?v=33')).text(),m=t.match(/const DEFS=(\{.*?\});\n/);if(m)DEFS=JSON.parse(m[1])}catch(e){}}
 const j=await api({kind:'co_load'});P=j.places;CX={posts:(j.posts||[]).filter(x=>!/\|tpl/.test(x.key))};hVer++;if(sel)sel=people().find(x=>x.key===sel.key)||null;render()}
 /* Усі люди з усіх місць */
 function people(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{let o=M.get(x.key);if(!o){o={key:x.key,name:x.name,pl:[]};M.set(x.key,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})));return[...M.values()].sort((a,b)=>a.name.localeCompare(b.name))}
@@ -342,7 +342,7 @@ function hBufPl(D,k){const pr=P.filter(p=>/^pr-/.test(p.id));const hit=pr.find(p
 /* Одна людина = один рядок за день на місці: частини 8+4 год (18-22 і 22-6) зливаються. Якщо далі є продовження, а людини в ньому немає — пішла додому. */
 const hMn=x=>{const m=String(x||'').match(/^(\d{1,2})(?:[:.](\d{2}))?/);return m?+m[1]*60+(+m[2]||0):null};
 function hMerge(R){const M=new Map(),out=[],st={};R.forEach(r=>{const v=hMn(r.s);if(v!=null)(st[r.pl]=st[r.pl]||new Set).add(v);const g=r.pl+'|'+r.k,o=M.get(g);if(o)o.pt.push(r);else{const c={...r,pt:[r]};M.set(g,c);out.push(c)}});
-out.forEach(o=>{const P=o.pt;if(P.length>1){P.sort((a,b)=>(hMn(a.s)??0)-(hMn(b.s)??0));const a=P[0],z=P[P.length-1],S=P.map(x=>x.st);Object.assign(o,{t:a.t,col:a.col,sd:a.sd||z.sd,s:a.s,e:z.e,h:P.reduce((q,x)=>q+(x.h||0),0),st:S.includes('in')?'in':S.includes('pl')?'pl':S.includes('nx')?'nx':'ab'});if(S.includes('nx'))o.nx=1}
+out.forEach(o=>{const P=o.pt;if(P.length>1){P.sort((a,b)=>(hMn(a.s)??0)-(hMn(b.s)??0));const a=P[0],z=P[P.length-1],S=P.map(x=>x.st);Object.assign(o,{t:a.t,col:a.col,sd:a.sd||z.sd,s:a.s,e:z.e,h:P.reduce((q,x)=>q+(x.h||0),0),st:S.includes('in')?'in':S.includes('ab')?'ab':S.includes('pl')?'pl':'nx'});if(S.includes('nx'))o.nx=1}
 {const q=P.filter(x=>x.lt).pop();if(q){o.lt=q.lt;o.lw=q.lw}}if(P.some(x=>x.t==='e'||x.t==='p'))o.x12=1;const e=hMn(o.e);if(/^m/.test(o.pl)&&e!=null&&st[o.pl]&&st[o.pl].has(e))o.gone=o.e});return out}
 const hE12=r=>!!r.x12,hNX=r=>r.st==='nx'||!!r.nx;
 /* Зараз (лише для сьогодні): хто працює, хто ще має вийти, хто вже пішов */

@@ -313,13 +313,16 @@ S.w=L.join('\n');renum();bset(key,'wk',lab)}
 const paOf=k=>((S.bhp||{})[k]||{}).pa||'';
 function setPair(k,q){const o=paOf(k);if(o&&paOf(o)===k)bset(o,'pa','');
 if(q&&q!==k){const o2=paOf(q);if(o2&&paOf(o2)===q)bset(o2,'pa','');bset(q,'pa',k);bset(k,'pa',q)}else bset(k,'pa','')}
+/* Доступність на вікенд (BHP wv = заблоковані: wd,wn,ud,un), напр. «нічна лише в суботу» = un */
+const WVL={wd:'Сб ранок',wn:'Сб ніч',ud:'Нд ранок',un:'Нд ніч'},wvOf=k=>String(((S.bhp||{})[k]||{}).wv||'').split(',').filter(t=>WVL[t]);
 function wkB(k){return bwk(k)?' <b class="wkb">'+bwk(k)+'</b>':''}
 const bBadges=k=>(paOf(k)?' <em class="lb" title="Пара">👥</em>':'')+(isNew(k)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+wkB(k);
-const bhpCard=key=>{const R=BHPE.map(([f,l])=>[l,f==='eje'?(bget(key,f)===1?'TAK':bget(key,f)===0?'NIE':''):bget(key,f)]);R.push(['📅 Вікенд',bwk(key)||'']);
+const bhpCard=key=>{const R=BHPE.map(([f,l])=>[l,f==='eje'?(bget(key,f)===1?'TAK':bget(key,f)===0?'NIE':''):bget(key,f)]);R.push(['📅 Вікенд',(bwk(key)||'')+(bwk(key)&&wvOf(key).length?' · не: '+wvOf(key).map(t=>WVL[t]).join(', '):'')]);
 return '<div class="card"><h2>BHP'+(isNew(key)?' <em class="lb" style="color:#fff;background:#34c759;border-color:#34c759">NEW</em>':'')+'</h2>'+R.map(r=>'<div class="it"><div>'+r[0]+'</div><div class="r">'+esc(r[1]||'—')+'</div></div>').join('')+''+(bwk(key)?'<button class="btn sec full" data-wkt="" style="margin-top:10px;color:#4da3ff;border-color:#0a84ff">🔵 На вікендовій зміні '+bwk(key)+' · прибрати</button>':'<div class="row" style="margin-top:10px">'+WKO.map(l=>'<button class="btn sec" data-wkt="'+l+'" style="flex:1">➕ На вікенд '+l+'</button>').join('')+'</div>')+'<button class="btn sec full" data-bhe style="margin-top:10px">✎ Заповнити</button>'+(isNew(key)?'<div class="pr">Новий працівник від координатора: '+esc(BHPHINT)+'</div>':'')+'</div>'};
 function bhpModal(k){const w=wfind(k);return '<div class="sh"><h3>BHP'+(w?' · '+esc(w.name):'')+'</h3>'+BHPE.map(([f,l,ph])=>'<label>'+l+'</label>'+(f==='eje'?'<select data-bf="eje" style="margin-bottom:10px"><option value="">—</option><option value="1"'+(bget(k,f)===1?' selected':'')+'>TAK</option><option value="0"'+(bget(k,f)===0?' selected':'')+'>NIE</option></select>':'<input type="text" data-bf="'+f+'" value="'+esc(bget(k,f)||'')+'" placeholder="'+esc(ph||'')+'" style="margin-bottom:10px">')).join('')
-+(WKL?'<label class="chk"><input type="checkbox" data-bwk'+(bwk(k)?' checked':'')+'> Вікендова зміна '+WKL+'</label>':'')+'<div class="row" style="margin-top:6px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="bhs" style="flex:1">Зберегти</button></div></div>'}
++(WKL?'<label class="chk"><input type="checkbox" data-bwk'+(bwk(k)?' checked':'')+'> Вікендова зміна '+WKL+'</label>':'')+(bwk(k)?'<label style="margin-top:8px">Може на вікенд</label>'+Object.keys(WVL).map(t=>'<label class="chk"><input type="checkbox" data-bwv="'+t+'"'+(wvOf(k).includes(t)?'':' checked')+'> '+WVL[t]+'</label>').join(''):'')+'<div class="row" style="margin-top:6px"><button class="btn sec" data-m="x" style="flex:1">Скасувати</button><button class="btn" data-m="bhs" style="flex:1">Зберегти</button></div></div>'}
 function bhpSave(k){document.querySelectorAll('#mdl [data-bf]').forEach(el=>bset(k,el.dataset.bf,el.value.trim()));
+const wv=[...document.querySelectorAll('#mdl [data-bwv]')];if(wv.length)bset(k,'wv',wv.filter(el=>!el.checked).map(el=>el.dataset.bwv).join(','));
 const c=document.querySelector('#mdl [data-bwk]');if(c&&WKL&&c.checked!==!!bwk(k))wkSet(k,c.checked?WKL:'')}
 function delW(key){
 let i=widx(key);
@@ -627,7 +630,7 @@ const dOf=(M,k,x)=>{const a=k&&M.get(cano(k));if(a!==undefined)return a;const b=
 function dsplit(h){const M=duty(ms(h.s),h.t),st=[],nw=[],tr={};h.names.forEach((x,j)=>{const k=h.keys[j],sd=dOf(M,k,x);
 if(sd===undefined)nw.push(x);else if(sd&&sd!==h.side){(tr[sd]=tr[sd]||{n:[],k:[]}).n.push(x);if(k)tr[sd].k.push(k)}else st.push(x)});return{st,nw,tr}}
 const mornK=()=>{const a=duty(ms(TM.z.e[0]),'e'),b=duty(ms(TM.w.e[0]),'e');return new Set([...a.keys(),...b.keys()])};
-const noMo=(p,t)=>!!p.mo&&t!=='m'&&t!=='wd'&&t!=='ud'&&!(t==='e'&&mornK().has(p.key));
+const noMo=(p,t)=>!!p.mo&&t!=='m'&&t!=='wd'&&t!=='ud'&&!(t==='e'&&mornK().has(p.key))||isWkT(t)&&wvOf(p.key).includes(t);
 const ubusy=(U,k,t)=>U.some(u=>u[0]===k&&CHAIN[u[1]]!==t&&wkDay(u[1])===wkDay(t));
 function gpl(){
 const D=S.gen.d,L=S.gen.sh.slice(),U=[];L.forEach(h=>h.keys.forEach(k=>U.push([k,h.t])));
