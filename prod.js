@@ -1,12 +1,9 @@
 /* L produkcja — застосунок лідерів продукції (з артефакту «L produkcja»). Дані: LW.key, синхронізація: LW.push */
 const $=s=>document.querySelector(s);
 const SKEY=LW.key;
-/* Стартові списки для кожної зміни (з таблиці BHP облік) */
-const DEFS={"pr-a": "Зелена сторона 🟩\n1. Barvinok Vira\n2. Barysiuk Raman\n3. Fedko Oleh\n4. Harbuzov Oleksandr\n5. Hrishko Maksym\n6. Kalantaievskyi Maksym\n7. Kudrytska Nadiia\n8. Lomnitska Viktoriia\n9. Pitsel Polina\n10. Priadko Polina\n11. Pukhtiar Liubov\n12. Reshetniak Polina\n13. Satsiuk Dmytro\n14. Satsyk Iryna\n15. Selivanova Alina\n16. Shkliarevska Iryna\n17. Syniuk Anastasiia\n18. Tiutiunnyk Mariana\n19. Vlasenko Daria\n20. Pishta Yana\n21. Pryshchepa Anhelina\n22. Rosokha Oleksandr\n\nЧервона сторона 🟥", "pr-b": "Зелена сторона 🟩\n1. Dikhtiar Dariia - приписка іліг\n2. Filchenko Ilona - приписка еко\n3. Loboda Mariia - приписка іліг\n4. Nikitina Kateryna - приписка іліг\n5. Novosolova Sofiia - приписка бгр\n6. Peshkova Yuliia - приписка бгр\n7. Prykhodchenko Diana - приписка еко\n8. Romaniv Khrystyna - приписка іліг\n9. Shevelkov Valentyn\n10. Ukolov Volodymyr - приписка бгр\n11. Stepanova Veronika\n\nЧервона сторона 🟥\n12. Brahinets Oksana\n13. Starodubets Anastasiia\n14. Svitelska Maria\n15. Hlushchenko Maksym\n16. Kupriienko Tetiana\n17. Romaniuk Anastasiia\n18. Chiepielieva Yelyzaveta - ранкові", "pr-c": "Зелена сторона 🟩\n1. Bodnarchuk Kateryna\n2. Chupryna Anton\n3. Demchenko Ilona\n4. Demkiv Mariia\n5. Haida Viktorii\n6. Hnativ Andrii\n7. Hontar Denys\n8. Khomych Iryna\n9. Kuzmuk Nataliia\n10. Kyryliuk Viktoriia\n11. Ohorodnyk Liliia\n12. Pavliuk Ilona\n13. Pavliuk Yulia\n14. Pokotylova Svitlana\n15. Ponomarenko Daria\n16. Stepanova Mariia\n17. Voron Veronika\n18. Zavodovskyi Maksym\n19. Bylym Yevhenii\n20. Makarenko Anzhelika\n21. Popadiuk Mariia\n\nЧервона сторона 🟥"};
-const DEFW=DEFS[LW.key.replace(/^lprodukcja_/,'')]||DEFS['pr-b'];
 let S={n:[]};
 try{const r=localStorage.getItem(SKEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-if(typeof S.w!=='string')S.w=DEFW;
+if(typeof S.w!=='string')S.w='Зелена сторона 🟩\n\nЧервона сторона 🟥';
 S.n=S.n||[];S.o=S.o||{};S.ad=S.ad||{};S.vest=S.vest||{};S.ls=S.ls||{};S.rot=S.rot||{z:0,w:0};
 const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){};LW.push(S)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -14,7 +11,7 @@ const f=n=>(Math.round(n*100)/100).toLocaleString('uk-UA');
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const td=()=>iso(new Date());
-const fd=s=>{const[y,m,d]=s.split('-');return +d+'.'+m};
+const fd=s=>{const[,m,d]=s.split('-');return +d+'.'+m};
 const MN=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 const mlabel=m=>{const[y,mm]=m.split('-').map(Number);return MN[mm-1]+' '+y};
 const cm=td().slice(0,7);
@@ -88,7 +85,6 @@ const wfind=k=>parse(S.w,1).filter(r=>r.k==='i').map(r=>pw(r.x)).find(x=>x.key==
 const widx=k=>parse(S.w,1).findIndex(r=>r.k==='i'&&pw(r.x).key===k);
 function sidesOf(k){const out=[];let s='';parse(S.w,1).forEach(r=>{if(r.k==='h')s=sideOfH(r.x);else if(r.k==='i'&&s&&pw(r.x).key===k&&!out.includes(s))out.push(s)});return out}
 const sideOfKey=k=>sidesOf(k)[0]||'';
-if(!S.mg3){S.mg3=1;if(!parse(S.w,1).some(r=>r.k==='i'))S.w=DEFW;save()}
 /* Ранкова працівниця, записана в обох сторонах, лишається тільки в червоній */
 if(!S.mg4){S.mg4=1;const ls=S.w.split('\n'),red=new Set();let a='';
 ls.forEach(l=>{const m=l.match(NUM);if(!m){const x=sideOfH(l);if(x)a=x;return}if(a==='w'&&/ранков/i.test(l))red.add(pw(m[2]).key)});
@@ -597,7 +593,6 @@ function gsaveDraft(){
 if(!gd||gd.ei!==undefined)return;
 S.gen.dr=S.gen.dr||{};S.gen.dr[gd.side]={side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.slice(),man:gd.man};S.gen.ds=gd.side;save();
 }
-const gtxt=h=>SIDE[h.side].s+' '+SIDE[h.side].e+' '+SHN[h.t].toLowerCase()+' '+tl(h.s)+'-'+tl(h.e)+'\n'+nl(h).join('\n');
 /* Впущання: одна нотатка на тип зміни. Заголовки чисті («Зелена сторона 🟩»), час зберігається в n.mt */
 function gnotes(){
 const D=S.gen.d,L=S.gen.sh,nid=S.gen.nid=S.gen.nid||{},gr={};
@@ -654,8 +649,6 @@ function dayWord(D){
 const n=Math.round((dd(D)-dd(td()))/DAY);
 return n===0?'Сьогодні':n===1?'Завтра':'';
 }
-function gcnt(){const D=S.gen.d,tk=gtaken(),ppl=gall(D,gd.side).filter(p=>!tk.has(p.key));return gd.pin.filter(k=>ppl.some(p=>p.key===k&&!(p.off||noMo(p,gd.t)))).length}
-const BASE=['m','d','n'];
 const gtype=()=>gd?gd.t:(S.gen.sh.length?S.gen.sh[S.gen.sh.length-1].t:'m');
 const sideSort=(a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s);
 const SDL={z:['зеленій стороні','зелену сторону'],w:['червоній стороні','червону сторону']};
@@ -811,7 +804,7 @@ return '<h3 style="margin-top:16px">↔ Перехід на іншу сторо�
 let trOn=false;
 $('#genwk').onclick=()=>{$('#gen').onclick();if(!gd)return;gd.side='z';gd.t='wd';const T=TM.z.wd;gd.s=T[0];gd.e=T[1];gd.pin=[];gmtSel='wd';rgm(true)};
 $('#gen').onclick=()=>{const D=$('#wd').value||td();if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true);bufLoad()};
-['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='trt'||i==='trm'){const T=trSt();if(i==='trt')T.t=v;else T.m=v;save();const q=$('#trp');if(q)q.textContent=trMsg(T)||'Вибери, хто переходить';return}else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();{const q=$('#gordt');if(q){const o=(S.gen.ord||{})[gd.side]||0,c=gcnt(),m=gd.man.split(/[,;\n]+/).filter(x=>x.trim()).length;q.textContent=ordInfo(o,c+m)}}const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl(),gmtCur())||'Вибери людей — тут з’явиться повідомлення'}));
+['input','change'].forEach(ev=>$('#gm').addEventListener(ev,e=>{if(!gd)return;const i=e.target.id,v=e.target.value;if(i==='gs')gd.s=v;else if(i==='ge')gd.e=v;else if(i==='trt'||i==='trm'){const T=trSt();if(i==='trt')T.t=v;else T.m=v;save();const q=$('#trp');if(q)q.textContent=trMsg(T)||'Вибери, хто переходить';return}else if(i==='gman')gd.man=v;else if(i==='gord'){S.gen.ord=S.gen.ord||{};S.gen.ord[gd.side]=Math.max(0,parseInt(v)||0);save()}gsaveDraft();const pv=$('#gpv');if(pv)pv.textContent=gmsg(gpl(),gmtCur())||'Вибери людей — тут з’явиться повідомлення'}));
 $('#gm').onclick=e=>{
 const t=e.target,b=t.closest('button');
 if(!b){if(!t.closest('.sh')){gd=null;rgm();rhome()}return}
@@ -847,7 +840,7 @@ else if(a('gt')){gd.t=b.dataset.gt;if(isWkT(gd.t))gd.side='z';gmtSel=gd.t;const 
 else if(a('gall')){gd.pin=[...new Set(gpeople(D).filter(p=>p.side===gd.side&&!p.off&&!noMo(p,gd.t)&&!tk.has(p.key)).map(p=>p.key))]}
 else if(a('gnone')){gd.pin=[]}
 else if(a('ge')){const h=L[+b.dataset.ge];gd={side:h.side,t:h.t,s:h.s,e:h.e,pin:h.par.pin.slice(),man:h.par.man,ei:+b.dataset.ge};top=true}
-else if(a('go')&&gd.ei!==undefined){if(!gd.s||!gd.e)return;const o=L[gd.ei],g=gbuild({side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.filter(k=>!tk.has(k)),man:gd.man},D);if(!g.names.length)return;L[gd.ei]=g;gnotes();rn();gd=gdraft();top=true}
+else if(a('go')&&gd.ei!==undefined){if(!gd.s||!gd.e)return;const g=gbuild({side:gd.side,t:gd.t,s:gd.s,e:gd.e,pin:gd.pin.filter(k=>!tk.has(k)),man:gd.man},D);if(!g.names.length)return;L[gd.ei]=g;gnotes();rn();gd=gdraft();top=true}
 else if(a('go')){if(!gd.s||!gd.e)return;const n0=L.length,pt=gd.t;gflush();if(L.length===n0)return;gnotes();rn();gd=gdraft();if(gd.t!==pt&&!(S.gen.dr||{})[gd.side]){const T=TM[gd.side][pt];gd.t=pt;gd.s=T[0];gd.e=T[1];gd.pin=gpre(gd.side,pt)}top=true}
 else if(a('gr')){const o=L[L.length-1],g=gbuild(o.par,D);L[L.length-1]=g;gnotes();rn();gd=gdraft()}
 else if(a('gd')){L.pop();gnotes();rn();gd=gdraft();top=true}

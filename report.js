@@ -86,8 +86,8 @@ for(let i=0;i<=nz.n;i++){const gx=x0+W*i/nz.n;c.beginPath();c.moveTo(gx,top);c.l
 rows.forEach((r,i)=>{
 const ry=top+i*rh;
 c.textAlign='right';c.font='500 9.5px '+RF;c.fillStyle=RC.ink;c.fillText(rpFit(c,r.n,L-10,'500 9.5px '+RF),x0-8,ry+12);
-let cx=x0,tot=0;
-r.segs.forEach((s,j)=>{const last=j===r.segs.length-1,sw=s[0]/nz.mx*W;if(s[0]<=0)return;rpBar(c,cx,ry+3,Math.max(1,sw-(last?0:2)),11,last?4:0,s[1]);cx+=sw;tot+=s[0]});
+let cx=x0;
+r.segs.forEach((s,j)=>{const last=j===r.segs.length-1,sw=s[0]/nz.mx*W;if(s[0]<=0)return;rpBar(c,cx,ry+3,Math.max(1,sw-(last?0:2)),11,last?4:0,s[1]);cx+=sw});
 c.textAlign='left';c.font='700 9px '+RF;c.fillStyle=RC.ink;c.fillText(r.lab,cx+6,ry+12);
 });
 c.strokeStyle=RC.mu2;c.lineWidth=.8;c.beginPath();c.moveTo(x0,top);c.lineTo(x0,bot);c.stroke();
@@ -209,7 +209,6 @@ const H=this.calH(r);this.ens(H+4);const c=this.c,m=RP.m,W=RP.w-2*m,cw=W/7,ch=38
 const col={s:RC.c1,o:RC.c2,a:RC.c3,v:RC.c4};
 c.font='600 8.5px '+RF;c.fillStyle=RC.mu;c.textAlign='center';
 ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].forEach((t,i)=>c.fillText(t,m+i*cw+cw/2-1.5,y0+9));
-const nm=v=>rpNum(v)+' год';
 for(let d=1;d<=cl.n;d++){
 const p=cl.lead+d-1,x=m+(p%7)*cw,y=y0+14+Math.floor(p/7)*(ch+3),st=cl.st[d],hv=cl.h&&cl.h[d],dv=cl.dh&&cl.dh[d],both=st==='s'&&dv!=null;
 c.fillStyle=st?col[st]:RC.sf;rpRR(c,x,y,cw-3,ch,6);c.fill();

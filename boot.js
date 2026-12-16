@@ -69,23 +69,22 @@ if(tok){try{me=await call({kind:'me',token:tok});return start()}catch(e){if(e.st
 loginScreen();
 }catch(e){el('#lw-load').innerHTML='<p class="lge">Немає зʼєднання з сервером.</p><button class="btn" onclick="location.reload()">Спробувати ще раз</button>'}
 }
-function freshState(){return APP==='pr'?{n:[]}:{rate:0,e:[],n:[],w:'',vest:{},o:{},ad:{},ky:{},eje:{},mg2:1,me2:1}}
+function freshState(){return APP==='pr'?{n:[]}:{rate:0,e:[],n:[],w:'',vest:{},o:{},ad:{},ky:{},eje:{},me2:1}}
 /* Лідер продукції — у L produkcja, решта — у Lider Work */
 const pageFor=r=>r==='pr'||r==='co'?r:'lw';
 const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=44';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=45';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
-if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
 if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true;            // незбережені зміни з цього телефона
 if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);srev=j.srev||0}}}
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=40':'app.js?v=25';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=41':'app.js?v=26';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */

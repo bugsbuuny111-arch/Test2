@@ -1,17 +1,16 @@
 const $=s=>document.querySelector(s);
-const DEFW="Magazyn 🫪\n1. Shevchuk Ivan - Lider\n2. Bakun Illia\n3. Yelkin Bogdan\n4. Otsikevych Oleh\n5. Kirilov Maksym\n6. Yakymchuk Dmytro\n7. Litvinov Ivan\n8. Pidhainyi Vadym\n9. Mykytenko Artem\n10. Nekrasov Nazar\n11. Kovalov Ruslan 8.11\n12. Vasyltsev Oleksandr\n\nЗапас\n13. Kalantaievskyi Maksym\n14. Barysiuk Raman\n15. Malikov Oleksandr\n16. Minchuk Ivan\n17. Lunko Nikita";
 let S={rate:0,e:[],n:[]};
 try{const r=localStorage.getItem(LW.key);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-if(typeof S.w!=='string')S.w=DEFW;
+if(typeof S.w!=='string')S.w='';
 S.n=S.n||[];S.e=S.e||[];S.o=S.o||{};S.ad=S.ad||{};S.ky=S.ky||{};S.eje=S.eje||{};
-if(!S.vest){S.vest={'shevchuk ivan':'Lider','yelkin bogdan':'Lider','kovalov ruslan':'13','kalantaievskyi maksym':'129','vasyltsev oleksandr':'90','nekrasov nazar':'26'};S.w=S.w.replace(/(Yelkin Bogdan)(?![^\n]*lider)/i,'$1 - Lider')}
+S.vest=S.vest||{};
 const save=()=>{try{localStorage.setItem(LW.key,JSON.stringify(S))}catch(e){};LW.push(S)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f=n=>(Math.round(n*100)/100).toLocaleString('uk-UA');
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const td=()=>iso(new Date());
-const fd=s=>{const[y,m,d]=s.split('-');return +d+'.'+m};
+const fd=s=>{const[,m,d]=s.split('-');return +d+'.'+m};
 const MN=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 const mlabel=m=>{const[y,mm]=m.split('-').map(Number);return MN[mm-1]+' '+y};
 const cm=td().slice(0,7);
@@ -196,7 +195,6 @@ save();rn();
 const TKW=['Не вистачає людей на магазині','Хтось не вийшов','Більше роботи / велике замовлення'];let tk=null;
 function tkSheet(n,k,back){const r=parse(n.t).find(x=>x.k==='i'&&x.key===k);if(!r)return;tk={n,k,name:pw(r.x).name,st:'',why:'',back};const m=$('#ntm');m.hidden=false;tkR()}
 function tkR(){const m=$('#ntm');if(tk.back){m.innerHTML='<div class="sh"><h3>Повернути у буфер?</h3><div class="pr">'+esc(tk.name)+' знову піде на продукцію (червона сторона, ранкова). Лідер зміни й координатор отримають сповіщення.</div><div class="row" style="margin-top:12px"><button class="btn sec" data-nx style="flex:1">Скасувати</button><button class="btn" data-tkgo style="flex:1">↩ Повернути</button></div></div>';return}
-const ok=tk.st&&(tk.why&&tk.why!=='…'||($('#tkw')&&$('#tkw').value.trim()));
 m.innerHTML='<div class="sh big"><h3>🏪 Забрати на магазин</h3><div class="pr"><b>'+esc(tk.name)+'</b> — з буфера продукції на магазин</div>'
 +'<label style="margin-top:10px">Становісько</label><div class="chips">'+ST.filter(x=>x!=='Продукція').map(x=>'<button class="gp'+(tk.st===x?' on':'')+'" data-tks="'+x+'">'+x+'</button>').join('')+'</div>'
 +'<label style="margin-top:10px">Причина</label>'+TKW.concat(['…']).map(x=>'<button class="opt'+(tk.why===x?' on':'')+'" data-tkr="'+esc(x)+'">'+(x==='…'?'Інше…':esc(x))+'</button>').join('')
@@ -336,16 +334,6 @@ function before(set,D,w){if(S.s7m!=='week')return streak(set,dAdd(D,-1));let c=0
 const wfind=k=>parse(S.w,1).filter(r=>r.k==='i').map(r=>pw(r.x)).find(x=>x.key===k);
 const widx=k=>parse(S.w,1).findIndex(r=>r.k==='i'&&pw(r.x).key===k);
 function renum(){let c=0;S.w=S.w.split('\n').map(l=>{const m=l.match(NUM);return m?(++c)+'. '+m[2]:l}).join('\n')}
-(function(){
-if(S.mg2)return;S.mg2=1;
-const mv=['minchuk ivan','lunko nikita'],mvl=[];
-const L=S.w.split('\n').filter(l=>{const m=l.match(NUM);if(m&&mv.includes(pw(m[2]).key)){mvl.push('0. '+m[2].trim());return false}return true});
-let zi=L.findIndex(l=>!NUM.test(l)&&/^\s*запас/i.test(l));
-if(zi<0){if(mvl.length){L.push('','Запас');zi=L.length-1}}
-else if(zi>0&&L[zi-1].trim()!==''){L.splice(zi,0,'');zi++}
-if(zi>=0){let j=zi+1,last=zi;while(j<L.length&&L[j].trim()!==''){last=j;j++}L.splice(last+1,0,...mvl)}
-S.w=L.join('\n');renum();save();
-})();
 function addW(name,gi,lider){
 const nw=pw(name),txt=nw.name+(lider?' - Lider':'');
 if(!nw.name)return;
@@ -602,7 +590,7 @@ const ohOf=(k,D)=>((S.oh||{})[k]||{})[D]||0,durH=(s,e)=>{const t=x=>{const[h,m]=
 /* Лідер може поставити людину з вихідним або скороченим днем — після підтвердження (S.gen.ov) */
 const OVs=()=>new Set(S.gen.ov||[]),ovOn=p=>OVs().has(p.key),offB=p=>p.off&&!ovOn(p);
 function gpeople(D){
-const sd=D.split('-').map(Number),out=[],WD=wdays(),PD=dAdd(D,-1);let res=false;
+const sd=D.split('-').map(Number),out=[],WD=wdays();let res=false;
 parse(S.w,1).forEach(r=>{
 if(r.k==='h')res=/запас/i.test(r.x);
 else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(lsOf(w.key)&&D>lsOf(w.key)||krOn(w.key,D))return;
@@ -694,9 +682,8 @@ else if(a('gd')){L.pop();save();gd=gdraft();top=true}
 else if(a('gz')){S.gen={d:S.gen.d,c:td(),sh:[]};save();gd=gdraft();top=true}
 rgm(top);
 };
-/* Вікенд — окреме вікно «Генератор вікенду» (wkgen.html); старі дані старого генератора прибираємо */
+/* Вікенд — окреме вікно «Генератор вікенду» (wkgen.html) */
 $('#genw').onclick=()=>LW.wkgen();
-if(S.wes||S.we){delete S.wes;delete S.we;save()}
 /* Wikend у впущанні: усі нотатки на сб/нд */
 const isWkD=D=>{const g=new Date(D+'T00:00').getDay();return g===0||g===6};
 const isWk=n=>isWkD(nd(n));
@@ -759,7 +746,7 @@ if(gone.length)save();
 nfShow(gone,soon,s7List(),holDue());
 }
 let nf7sig='';
-function s7List(){const T=td(),Y=dAdd(T,-1),WD=wdays(),L=[];parse(S.w,1).forEach(r=>{if(r.k!=='i')return;const w=pw(r.x),s=WD[w.key],t=!!(s&&s.has(T)),c=before(s,T,w)+(t?1:0);if(c>=6)L.push({n:w.name,c,t})});nf7sig=T+(S.s7m||'')+'|'+L.map(x=>x.n+x.c+x.t).join(',');return S.s7d===nf7sig?[]:L}
+function s7List(){const T=td(),WD=wdays(),L=[];parse(S.w,1).forEach(r=>{if(r.k!=='i')return;const w=pw(r.x),s=WD[w.key],t=!!(s&&s.has(T)),c=before(s,T,w)+(t?1:0);if(c>=6)L.push({n:w.name,c,t})});nf7sig=T+(S.s7m||'')+'|'+L.map(x=>x.n+x.c+x.t).join(',');return S.s7d===nf7sig?[]:L}
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!$('#nf').hidden)return;const L=s7List(),H=holDue();if(L.length||H.length)nfShow([],[],L,H)});
 /* Нотатки: вікно #ntm (вибір «хто ти», закриття) */
 S.nt=S.nt||'';if(S.ntP===undefined)S.ntP=false;
