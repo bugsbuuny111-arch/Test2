@@ -599,6 +599,8 @@ let gd=null;
 const tl=v=>{const[h,m]=v.split(':').map(Number);return m?h+':'+pad(m):''+h};
 /* Скорочений день від координатора (S.oh[людина][дата] = 4|8 год вихідних): −4 — не ставимо на 4-годинну частину й на 12 год; −8 — лише на зміну до 4 год */
 const ohOf=(k,D)=>((S.oh||{})[k]||{})[D]||0,durH=(s,e)=>{const t=x=>{const[h,m]=String(x).split(':').map(Number);return h*60+(m||0)};return(((t(e)-t(s))+1440)%1440||1440)/60},ohX=(h,dur)=>!!h&&(dur>8||(h===4&&dur<=4)||(h===8&&dur>4));
+/* Лідер може поставити людину з вихідним або скороченим днем — після підтвердження (S.gen.ov) */
+const OVs=()=>new Set(S.gen.ov||[]),ovOn=p=>OVs().has(p.key),offB=p=>p.off&&!ovOn(p);
 function gpeople(D){
 const sd=D.split('-').map(Number),out=[],WD=wdays(),PD=dAdd(D,-1);let res=false;
 parse(S.w,1).forEach(r=>{
@@ -613,10 +615,10 @@ return out.sort((a,b)=>mq(a.key)-mq(b.key)||hv(b.key)-hv(a.key));
 function gbuild(par,D){
 const ppl=gpeople(D),mi=k=>{const i=MAND.indexOf(k);return i<0?99:i};
 const PK=par.pk||[];
-const dur=durH(par.s,par.e),ox=p=>ohX(p.oh,dur);
-const pin=ppl.filter(p=>par.pin.includes(p.key)&&!PK.includes(p.key)&&!p.off&&!ox(p)).sort((a,b)=>mi(a.key)-mi(b.key));
+const dur=durH(par.s,par.e),ox=p=>ohX(p.oh,dur)&&!ovOn(p);
+const pin=ppl.filter(p=>par.pin.includes(p.key)&&!PK.includes(p.key)&&!offB(p)&&!ox(p)).sort((a,b)=>mi(a.key)-mi(b.key));
 const prd=ppl.filter(p=>PK.includes(p.key)&&!p.off&&!ohX(p.oh,8)),pm=(par.pm||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
-const offp=ppl.filter(p=>(par.pin.includes(p.key)||PK.includes(p.key))&&p.off).map(p=>p.name).concat(ppl.filter(p=>!p.off&&(par.pin.includes(p.key)&&!PK.includes(p.key)&&ox(p)||PK.includes(p.key)&&ohX(p.oh,8))).map(p=>p.name+' (−'+p.oh+' год)'));
+const offp=ppl.filter(p=>(par.pin.includes(p.key)&&!PK.includes(p.key)&&offB(p))||PK.includes(p.key)&&p.off).map(p=>p.name).concat(ppl.filter(p=>!p.off&&(par.pin.includes(p.key)&&!PK.includes(p.key)&&ox(p)||PK.includes(p.key)&&ohX(p.oh,8))).map(p=>p.name+' (−'+p.oh+' год)'));
 const man=par.man.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
 const R=pin;
 return{s:par.s,e:par.e,n:R.length+man.length,par,keys:R.map(p=>p.key),man,names:R.map(p=>p.name+(p.lider?' -Lider':'')).concat(man),pkeys:prd.map(p=>p.key),pn:prd.map(p=>p.name).concat(pm),miss:0,over:0,offp};
@@ -650,8 +652,9 @@ const gens=h=>{if(!h.nid||!S.n.some(x=>x.id===h.nid))h.nid=gsync(h)};
 function rgm(top){
 const b=$('#gm');b.hidden=!gd;if(!gd)return;
 const o=b.firstChild?b.firstChild.scrollTop:0,D=S.gen.d,L=S.gen.sh,ppl=gpeople(D),first=!L.length,last=L.length-1,ed=gd.ei!==undefined;
-const ch=r=>ppl.filter(p=>p.res===r).map(p=>'<button class="gp'+(gd.pin.includes(p.key)&&!p.off?' on':'')+(p.off?' x':'')+(p.s7&&!p.off?' r7':'')+'" data-gk="'+esc(p.key)+'"'+(p.off?' disabled':'')+'>'+(gd.cf==='g:'+p.key?'⚠ Точно? '+esc(p.name)+' — '+p.s7+'-й день '+S7W()+' · тапни ще раз':esc(p.name)+(p.lider?' · Lider':'')+(p.s7&&!p.off?' · '+p.s7+'-й день':''))+'</button>').join('');
-const w7=ppl.filter(p=>p.s7&&!p.off&&(gd.pin.includes(p.key)||gd.pk.includes(p.key))),cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!p.off)).length;
+const ovL=p=>(p.off?'вихідний':'')+(p.off&&p.oh?', ':'')+(p.oh?'−'+p.oh+' год від координатора':'');
+const ch=r=>ppl.filter(p=>p.res===r).map(p=>'<button class="gp'+(gd.pin.includes(p.key)&&!offB(p)?' on':'')+(offB(p)?' x':'')+(p.s7&&!p.off?' r7':'')+'" data-gk="'+esc(p.key)+'"'+(offB(p)?' style="pointer-events:auto"':'')+'>'+(gd.cf==='o:'+p.key?'⚠ Точно викликати? '+esc(p.name)+' — '+ovL(p)+' · тапни ще раз':(p.off||p.oh)&&!ovOn(p)?esc(p.name)+(p.lider?' · Lider':'')+' · '+(p.off?'🚫 вихідний':'−'+p.oh+' год'):(p.off||p.oh)&&ovOn(p)?esc(p.name)+(p.lider?' · Lider':'')+' · ✓ '+ovL(p):gd.cf==='g:'+p.key?'⚠ Точно? '+esc(p.name)+' — '+p.s7+'-й день '+S7W()+' · тапни ще раз':esc(p.name)+(p.lider?' · Lider':'')+(p.s7&&!p.off?' · '+p.s7+'-й день':''))+'</button>').join('');
+const w7=ppl.filter(p=>p.s7&&!p.off&&(gd.pin.includes(p.key)||gd.pk.includes(p.key))),cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!offB(p))).length;
 const chp=ppl.filter(p=>!gd.pin.includes(p.key)).map(p=>'<button class="gp'+(gd.pk.includes(p.key)&&!p.off?' on':'')+(p.off?' x':'')+(p.s7&&!p.off?' r7':'')+'" data-gpk="'+esc(p.key)+'"'+(p.off?' disabled':'')+'>'+(gd.cf==='p:'+p.key?'⚠ Точно? '+esc(p.name)+' — '+p.s7+'-й день '+S7W()+' · тапни ще раз':esc(p.name)+(p.s7&&!p.off?' · '+p.s7+'-й день':''))+'</button>').join('');
 const pc=gd.pk.filter(k=>ppl.some(p=>p.key===k&&!p.off)).length,pt=pc+(gd.pm||'').split(/[,;\n]+/).filter(x=>x.trim()).length;
 const cards=L.map((h,i)=>'<div class="card"><h2>Magazyn '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+'</span></h2>'+gdh(i)+(i?'<div class="hd" style="margin-top:8px">Список зміни</div>':'')+h.names.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join('')+(h.pn&&h.pn.length?'<div class="hd" style="margin-top:8px">Продукція 🟥<span class="hb">'+h.pn.length+'</span></div>'+h.pn.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join(''):'')+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">Скопіювати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
@@ -677,7 +680,9 @@ const a=n=>b.hasAttribute('data-'+n),L=S.gen.sh;let top=false;const pcf=gd.cf;gd
 if(a('gx')){gd=null;rgm();return}
 if(a('gc')){const h=L[+b.dataset.gc];gens(h);save();rn();const t=gcopy(h,+b.dataset.gc);cpBtn(b,t,'Скопіювати');if(LW.gsend)LW.gsend(t,(S.gen.d||td())+'|'+b.dataset.gc);return}
 if(a('gca')){L.forEach(h=>gens(h));save();rn();const t=L.map((h,i)=>gcopy(h,i)).join('\n\n');cpBtn(b,t,'Весь день');if(LW.gsend)LW.gsend(t,(S.gen.d||td())+'|all');return}
-if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k);if(i<0&&b.classList.contains('r7')&&pcf!=='g:'+k){gd.cf='g:'+k;rgm();return}if(i<0){gd.pin.push(k);const j=gd.pk.indexOf(k);if(j>=0)gd.pk.splice(j,1)}else gd.pin.splice(i,1)}
+if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k),pp=gpeople(S.gen.d).find(p=>p.key===k);
+if(i<0&&pp&&(pp.off||ohX(pp.oh,durH(gd.s,gd.e)))&&!ovOn(pp)){if(pcf!=='o:'+k){gd.cf='o:'+k;rgm();return}S.gen.ov=[...OVs(),k];save()}
+if(i>=0&&S.gen.ov&&S.gen.ov.includes(k)){S.gen.ov=S.gen.ov.filter(x=>x!==k);save()}if(i<0&&b.classList.contains('r7')&&pcf!=='g:'+k){gd.cf='g:'+k;rgm();return}if(i<0){gd.pin.push(k);const j=gd.pk.indexOf(k);if(j>=0)gd.pk.splice(j,1)}else gd.pin.splice(i,1)}
 else if(a('gpk')){const k=b.dataset.gpk,i=gd.pk.indexOf(k);if(i<0&&b.classList.contains('r7')&&pcf!=='p:'+k){gd.cf='p:'+k;rgm();return}if(i<0){gd.pk.push(k);const j=gd.pin.indexOf(k);if(j>=0)gd.pin.splice(j,1)}else gd.pk.splice(i,1)}
 else if(a('gpo')){gd.po=!gd.po}
 else if(a('gm')){const l=L[L.length-1],c=b.dataset.gm==='carry';gd.mode=b.dataset.gm;const ab=gabs(l);gd.pin=c?l.keys.filter(k=>!ab.has(k)):MAND.slice();gd.man=c?l.man.filter(x=>!ab.has(gnm(x))).join(', '):'';gd.pk=c?(l.pkeys||[]).filter(k=>!ab.has(k)):[];gd.pm=c?((l.par&&l.par.pm)||''):'';gd.po=!!(gd.pk.length||gd.pm)}
