@@ -447,6 +447,20 @@ async function karaPut(L: Kara[]) {
   const r = await sb.from("lw_conf").upsert({ k: "kara", v: JSON.stringify(L.filter((x) => !x.to || x.to >= old)) });
   if (r.error) throw r.error;
 }
+// Ключ людини в списку магазину — як у застосунку (без номера, дат, станції, -Lider)
+const skey = (x: string) => x.replace(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[-–—]\s*lider\b/i, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+const plToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
+// Прибрати людину зі списку магазину одразу (як «Видалити працівника»), з перенумерацією
+function shopDrop(d: Rec, co: Rec, next: number, key: string) {
+  if (typeof d.w !== "string") return false;
+  const L = d.w.split("\n"), out = L.filter((l: string) => { const m = l.match(NUMR); return !(m && skey(m[2]) === key); });
+  if (out.length === L.length) return false;
+  let c = 0; d.w = out.map((l: string) => { const m = l.match(NUMR); return m ? (++c) + ". " + m[2] : l; }).join("\n");
+  co.wrev = next;
+  for (const f of ["o", "ad", "ls"]) if (d[f] && typeof d[f] === "object") delete d[f][key];
+  setPerson(d, co, next, { key, vest: "", ky: "" });
+  return true;
+}
 const PR_NAME: Record<string, string> = { "pr-a": "Зміна A", "pr-b": "Зміна B", "pr-c": "Зміна C" };
 const RET_WHY: Record<string, string> = { zakaz: "🚫 Zakaz від координатора", fired: "👋 Звільнення", del: "🗑 Видалено зі списку" };
 // Мінімум — для кожного розміру окремо (або для позиції без розмірів)
@@ -816,13 +830,16 @@ async function coApi(body: Rec) {
       if (!key || !DAY.test(from) || !ids.length) return json({ error: "Обери людину, дату й магазин" }, 400);
       const last = isoDay(new Date(new Date(from + "T00:00:00Z").getTime() - 864e5));
       for (const id of ids) {
-        const after = await placeMod(placeOf(id)!, (d, co) => {
+        let snap: Rec | null = null;
+        const after = await placeMod(placeOf(id)!, (d, co, next) => {
+          snap = { vest: { [key]: d.vest?.[key] || "" }, ky: { [key]: d.ky?.[key] || "" } };
+          if (!del && from <= plToday()) shopDrop(d, co, next, key);
           co.zk = co.zk && typeof co.zk === "object" ? co.zk : {};
           d.ls = d.ls && typeof d.ls === "object" ? d.ls : {};
           if (del) { delete co.zk[key]; if (d.ls[key] === last) delete d.ls[key]; }
           else { co.zk[key] = from; if (!d.ls[key] || d.ls[key] > last) d.ls[key] = last; }
         });
-        if (!del) await retAdd(id, key, name, "zakaz", after);
+        if (!del) await retAdd(id, key, name, "zakaz", snap || after);
         else { const L = await retGet(); const r = L.find((x) => !x.done && x.pl === id && x.key === key && x.why === "zakaz"); if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (zakaz скасовано)"; await retPut(L); } }
         const K = (await karaGet()).filter((x) => !(x.zk && x.key === key && x.shop === id));
         if (!del && PR_NAME[String(body.pr)]) K.push({ id: "k" + Date.now().toString(36), key, n: name, shop: id, pr: String(body.pr), from, to: "", zk: true });
