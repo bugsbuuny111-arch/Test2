@@ -368,8 +368,8 @@ async function coTg(text: string) {
   return n;
 }
 // ───────── Склад (бета): позиції координатора, видачі лідерів, пост у канал «Inwentaryzacja», сповіщення «закінчується» ─────────
-type InvIt = { id: string; n: string; q: number; min: number; u: string; sz?: Record<string, number> };   // sz — залишок по розмірах (тоді q = сума)
-type InvLog = { at: string; kind: string; it: string; n: string; q: number; size?: string; to?: string; by?: string; pl?: string; note?: string; left?: number };
+type InvIt = { id: string; n: string; q: number; min: number; u: string; sz?: Record<string, number>; t?: string };   // t: "key" — ключ (без залишку, лише номер), "vest" — камізелька (номер при видачі в магазині)   // sz — залишок по розмірах (тоді q = сума)
+type InvLog = { at: string; kind: string; it: string; n: string; q: number; size?: string; num?: string; to?: string; by?: string; pl?: string; note?: string; left?: number };
 async function invGet(): Promise<{ items: InvIt[]; log: InvLog[] }> {
   const { data } = await sb.from("lw_conf").select("v").eq("k", "inv").maybeSingle();
   try { const j = JSON.parse(data?.v || "{}"); return { items: Array.isArray(j.items) ? j.items : [], log: Array.isArray(j.log) ? j.log : [] }; } catch { return { items: [], log: [] }; }
@@ -748,6 +748,7 @@ async function coApi(body: Rec) {
       let it = X.items.find((x) => x.id === id);
       if (!it) {
         it = { id: "i" + Date.now().toString(36), n, q: invNum(body.q), min: invNum(body.min), u };
+        if (body.t === "key" || body.t === "vest") it.t = body.t;
         if (body.sz) it.sz = invSz(body.sz);
         invSum(it); X.items.push(it); X.log.unshift({ at, kind: "new", it: it.id, n, q: it.q, by: "Координатор", left: it.q });
         await invPut(X); return json(X);
@@ -1179,30 +1180,41 @@ Deno.serve(async (req) => {
       }
       case "inv": {
         const X = await invGet();
-        return json({ items: X.items.map(({ id, n, q, u, sz }) => ({ id, n, q, u, sz })) });
+        return json({ items: X.items.map(({ id, n, q, u, sz, t }) => ({ id, n, q, u, sz, t })) });
       }
       case "inv_give": {
-        // Лідер видає людині річ з інвентаря: склад −q, пост у канал «Inwentaryzacja», координатору — якщо закінчується
+        // Лідер видає людині одну або кілька речей за раз: склад −q, один пост у канал «Inwentaryzacja», координатору в бот
         const a = await account(s.acc);
         if (!a || !(a.grp && GRP_NAME[a.grp] || a.role === "pr" || a.role === "co")) return json({ error: "Лише для лідерів" }, 403);
-        const X = await invGet(), it = X.items.find((x) => x.id === String(body.id || "")), q = invNum(body.q);
-        const to = String(body.to || "").trim().slice(0, 120), note = String(body.note || "").trim().slice(0, 200);
-        if (!it) return json({ error: "Такої позиції вже немає — онови" }, 400);
-        if (!q || !to) return json({ error: "Вкажи кількість і кому" }, 400);
-        const hasSz = !!(it.sz && Object.keys(it.sz).length), size = hasSz ? String(body.size || "").trim().slice(0, 12) : "";
-        if (hasSz && !(size in it.sz!)) return json({ error: "Обери розмір" }, 400);
-        const have = hasSz ? it.sz![size] : it.q;
-        if (q > have) return json({ error: `На складі лише ${have} ${it.u}` + (size ? ` розміру ${size}` : "") }, 400);
-        const pl = a.grp && GRP_NAME[a.grp] ? GRP_NAME[a.grp] : CH_NAME[a.id] || (a.role === "co" ? "Координатор" : a.id);
-        if (hasSz) it.sz![size] = have - q; else it.q = have - q;
-        invSum(it);
-        const left = hasSz ? it.sz![size] : it.q, what = it.n + (size ? ` (${size})` : "");
-        X.log.unshift({ at: new Date().toISOString(), kind: "give", it: it.id, n: it.n, q, size: size || undefined, to, by: a.label, pl, note, left });
+        const X = await invGet(), to = String(body.to || "").trim().slice(0, 120), note = String(body.note || "").trim().slice(0, 200);
+        const raw = Array.isArray(body.lines) ? body.lines.slice(0, 20) : [{ id: body.id, size: body.size, q: body.q, num: body.num }];
+        if (!to || !raw.length) return json({ error: "Обери, що видати" }, 400);
+        const L: { it: InvIt; size: string; q: number; num: string; have: number }[] = [];
+        for (const r of raw) {
+          const it = X.items.find((x) => x.id === String(r?.id || ""));
+          if (!it) return json({ error: "Якоїсь позиції вже немає — онови" }, 400);
+          const num = String(r?.num || "").trim().slice(0, 20);
+          if (it.t === "key") { if (!num) return json({ error: "Впиши номер ключа" }, 400); L.push({ it, size: "", q: 1, num, have: 0 }); continue; }
+          const q = invNum(r?.q || 1), hasSz = !!(it.sz && Object.keys(it.sz).length), size = hasSz ? String(r?.size || "").trim().slice(0, 12) : "";
+          if (!q) return json({ error: "Вкажи кількість" }, 400);
+          if (hasSz && !(size in it.sz!)) return json({ error: `${it.n}: обери розмір` }, 400);
+          const have = (hasSz ? it.sz![size] : it.q) - L.filter((x) => x.it === it && x.size === size).reduce((s2, x) => s2 + x.q, 0);
+          if (q > have) return json({ error: `${it.n}${size ? " " + size : ""}: на складі лише ${have} ${it.u}` }, 400);
+          L.push({ it, size, q, num, have });
+        }
+        const pl = a.grp && GRP_NAME[a.grp] ? GRP_NAME[a.grp] : CH_NAME[a.id] || (a.role === "co" ? "Координатор" : a.id), at = new Date().toISOString();
+        const low: [InvIt, number, string][] = [];
+        for (const x of L) {
+          if (x.it.t !== "key") { if (x.size) x.it.sz![x.size] -= x.q; else x.it.q -= x.q; invSum(x.it); low.push([x.it, x.have, x.size]); }
+          X.log.unshift({ at, kind: "give", it: x.it.id, n: x.it.n, q: x.q, size: x.size || undefined, num: x.num || undefined, to, by: a.label, pl, note, left: x.it.t === "key" ? undefined : x.size ? x.it.sz![x.size] : x.it.q });
+        }
         await invPut(X);
-        await sendViber("inv", `📦 Видано: ${what} × ${q} ${it.u}\nКому: ${to}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null).catch(() => null);
-        await coTg(`📦 <b>Видано з інвентаря</b>\n${esc(what)} × ${q} ${esc(it.u)}\nКому: <b>${esc(to)}</b>\nВидав: ${esc(a.label)} · ${esc(pl)}${note ? "\n" + esc(note) : ""}\n\nЗалишок: ${left} ${esc(it.u)}`);
-        await invLowCheck(it, have, size);
-        return json({ ok: true, left });
+        const line = (x: typeof L[number]) => x.it.n + (x.size ? " " + x.size : "") + (x.num ? " №" + x.num : "") + (x.it.t === "key" || x.q === 1 ? "" : " × " + x.q);
+        const list = L.map(line);
+        await sendViber("inv", `📦 Видано: ${to}\n${list.map((t) => "• " + t).join("\n")}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null).catch(() => null);
+        await coTg(`📦 <b>Видано з інвентаря</b>\nКому: <b>${esc(to)}</b>\n${L.map((x) => "• " + esc(line(x)) + (x.it.t === "key" ? "" : ` <i>(залишок ${x.size ? x.it.sz![x.size] : x.it.q})</i>`)).join("\n")}\nВидав: ${esc(a.label)} · ${esc(pl)}${note ? "\n" + esc(note) : ""}`);
+        for (const [it, before, size] of low) await invLowCheck(it, before, size);
+        return json({ ok: true, n: L.length, vest: L.find((x) => x.it.t === "vest" && x.num)?.num || "", key: L.find((x) => x.it.t === "key")?.num || "" });
       }
       case "buf_take": {
         // Лідер магазину забирає людину з буфера на магазин (або повертає): лідеру зміни продукції й координаторам — у бот

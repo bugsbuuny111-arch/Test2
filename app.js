@@ -564,7 +564,7 @@ if(e.target.closest('.ej')){const k=r.dataset.w,v=S.eje[k];if(v===undefined)S.ej
 if(e.target.closest('.ky')){md={t:'key',k:r.dataset.w};rmd(true);return}
 if(e.target.closest('.av')){md={t:'vest',k:r.dataset.w};rmd(true);return}
 wsy=window.scrollY;wk=r.dataset.w;wso=false;sel={a:null,b:null};cmo=wmo;rw();window.scrollTo(0,0)};
-$('#wdet').onclick=e=>{if(e.target.closest('[data-inv]')){const w=wfind(wk);if(w&&LW.inv)LW.inv(w.name);return}
+$('#wdet').onclick=e=>{if(e.target.closest('[data-inv]')){const w=wfind(wk),k=wk;if(w&&LW.inv)LW.inv(w.name,{done:j=>{if(j.vest){S.vest=S.vest||{};S.vest[k]=j.vest}if(j.key){S.ky=S.ky||{};S.ky[k]=j.key}if(j.vest||j.key){save();rw()}}});return}
 const t=e.target;
 if(t.closest('[data-bhe]')){md={t:'bhp',k:wk};rmd();return}
 const dv=t.closest('[data-dvd]');if(dv){md={t:'dvd',k:wk,d:dv.dataset.dvd};rmd();return}

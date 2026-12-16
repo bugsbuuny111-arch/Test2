@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=39';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=40';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 if(APP==='pr'&&j.data&&'rate' in j.data&&!('rot' in j.data))j.data=null;   // старий порожній стан Lider Work
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
@@ -85,7 +85,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=35':'app.js?v=20';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=36':'app.js?v=21';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -248,22 +248,36 @@ if(e.target.closest('[data-lvd]')){close();o.clear();return}
 const b=e.target.closest('[data-lvw]');if(b){const x=b.dataset.lvw;if(x==='…'){if(!oth){oth=true;w=''}}else{oth=false;w=w===x?'':x}R();return}
 if(e.target.closest('[data-lvs]')){if(!/^\d{2}:\d{2}$/.test(t)){err='Вкажи час';return R()}const h=lvH(o.plan,t,o.hh);if(h!=null&&o.hh&&(h<=0||h>=o.hh)){err='Час має бути всередині зміни '+(o.plan||'');return R()}close();o.save(t,String(w||'').trim(),h)}};
 R()}
-/* «📦 Видати з інвентаря» (бета): лідер видає людині річ (з розміром); координатор отримує в бот, пост у канал «Inwentaryzacja» */
-async function inv(name){let el=document.getElementById('lvm');if(!el){el=document.createElement('div');el.id='lvm';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(el)}
+/* «📦 Видати з інвентаря» (бета): лідер відмічає кілька речей одразу (розмір, кількість, № камізельки / ключа) і видає одним натиском.
+   Координатор отримує в бот, у канал «Inwentaryzacja» — один пост. o.done({vest,key}) — записати номери в картку */
+async function inv(name,o){o=o||{};const shop=isShop();let el=document.getElementById('lvm');if(!el){el=document.createElement('div');el.id='lvm';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(el)}
 const close=()=>{el.hidden=true;el.style.display='none';el.innerHTML=''};el.hidden=false;el.style.display='flex';el.innerHTML='<div class="sh"><h3>📦 Видати з інвентаря</h3><div class="pr">Завантаження…</div></div>';
-let I=[],sel='',sz='',q=1,note='',busy=false;
-const hs=x=>!!(x&&x.sz&&Object.keys(x.sz).length),have=it=>!it?0:hs(it)?(sz in it.sz?it.sz[sz]:0):it.q;
-const R=()=>{const it=I.find(x=>x.id===sel),ok=it&&(!hs(it)||sz)&&have(it)>0;el.innerHTML='<div class="sh big"><h3>📦 Видати з інвентаря</h3><div class="pr">Кому: <b>'+esc(name)+'</b></div>'
-+(I.length?'<label style="margin-top:10px">Що</label>'+I.map(x=>'<button class="opt'+(x.id===sel?' on':'')+'" data-ivi="'+esc(x.id)+'"'+(x.q<=0?' disabled style="opacity:.45"':'')+'>'+esc(x.n)+' · <span style="color:var(--mu)">'+x.q+' '+esc(x.u)+'</span></button>').join(''):'<div class="empty">В інвентарі поки нічого немає — координатор додає позиції у вкладці «Інвентар».</div>')
-+(it&&hs(it)?'<label style="margin-top:6px">Розмір</label><div class="row" style="flex-wrap:wrap;gap:8px">'+Object.entries(it.sz).map(([k,v])=>'<button class="btn sec" data-ivz="'+esc(k)+'"'+(v<=0?' disabled style="opacity:.4"':'')+(k===sz?' style="border-color:var(--ac);color:var(--ac)"':'')+'>'+esc(k)+' <small style="color:var(--mu)">'+v+'</small></button>').join('')+'</div>':'')
-+(ok?'<label style="margin-top:8px">Скільки</label><div class="row" style="align-items:center;gap:10px"><button class="btn sec" data-ivq="-1" style="width:52px">−</button><b style="flex:1;text-align:center;font-size:20px">'+q+' '+esc(it.u)+'</b><button class="btn sec" data-ivq="1" style="width:52px">+</button></div><input type="text" id="ivn" value="'+esc(note)+'" placeholder="Коментар (необовʼязково)" autocomplete="off" style="margin-top:8px">':'')
-+'<div class="row" style="margin-top:12px"><button class="btn sec" data-ivc style="flex:1">Скасувати</button><button class="btn" data-ivs style="flex:1"'+(ok?'':' disabled')+'>Видати</button></div></div>'};
-el.onclick=async e=>{e.stopPropagation();const ni=document.getElementById('ivn');if(ni)note=ni.value;
-if(e.target===el||e.target.closest('[data-ivc]'))return close();
-const b=e.target.closest('[data-ivi]');if(b){sel=b.dataset.ivi;sz='';q=1;R();return}
-const z=e.target.closest('[data-ivz]');if(z){sz=z.dataset.ivz;q=1;R();return}
-const d=e.target.closest('[data-ivq]');if(d){const it=I.find(x=>x.id===sel);q=Math.max(1,Math.min(have(it)||1,q+(+d.dataset.ivq)));R();return}
-const s=e.target.closest('[data-ivs]');if(s&&sel&&!busy){busy=true;s.disabled=true;s.textContent='Видаю…';try{const j=await api({kind:'inv_give',id:sel,size:sz,q,to:name,note:note.trim()});close();toast('✓ Видано · залишилось '+j.left,3500)}catch(err){busy=false;toast(err.message,4000);R()}}};
-try{I=(await api({kind:'inv'})).items||[];R()}catch(err){close();toast(err.message,4000)}}
+let I=[],C={},busy=false;/* C[id]={size,q,num} — відмічені */
+const hs=x=>!!(x&&x.sz&&Object.keys(x.sz).length),numOf=x=>x.t==='key'||x.t==='vest'&&shop;
+const left=(x,c)=>x.t==='key'?99:hs(x)?(c.size in x.sz?x.sz[c.size]:0):x.q;
+const okC=(x,c)=>x.t==='key'?!!c.num:numOf(x)&&!c.num?false:hs(x)?!!c.size&&left(x,c)>0:x.q>0;
+const lab=(x,c)=>x.n+(c.size?' '+c.size:'')+(c.num?' №'+c.num:'')+(c.q>1?' × '+c.q:'');
+const chip='height:38px;min-width:42px;padding:0 9px;border-radius:10px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:600 14px inherit;font-family:inherit';
+const btnT=n=>'Видати'+(n?' '+n+' '+(n===1?'річ':n<5?'речі':'речей'):'');
+const R=()=>{const sel=I.filter(x=>C[x.id]),ok=sel.filter(x=>okC(x,C[x.id]));
+el.innerHTML='<div class="sh big" style="max-height:92vh;overflow:auto"><h3>📦 Видати з інвентаря</h3><div class="pr">Кому: <b>'+esc(name)+'</b></div>'
++(I.length?I.map(x=>{const c=C[x.id],dis=x.t!=='key'&&x.q<=0;return '<div style="padding:11px 0;border-top:1px solid var(--bd)'+(dis?';opacity:.45':'')+'"><label style="display:flex;align-items:center;gap:10px;font-weight:600;margin:0;cursor:pointer"><input type="checkbox" data-ivc="'+esc(x.id)+'"'+(c?' checked':'')+(dis?' disabled':'')+' style="width:22px;height:22px;accent-color:var(--ac)">'+esc(x.n)+'<span style="margin-left:auto;font-size:12px;color:var(--mu);font-weight:400">'+(x.t==='key'?'№ ключа':x.q+' '+esc(x.u))+'</span></label>'
++(!c?'':'<div style="padding:8px 0 0 32px;display:flex;flex-direction:column;gap:8px">'
++(hs(x)?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+Object.entries(x.sz).map(([k,v])=>'<button data-ivz="'+esc(x.id)+'|'+esc(k)+'"'+(v<=0?' disabled':'')+' style="'+chip+(k===c.size?';border-color:var(--ac);color:var(--ac)':'')+(v<=0?';opacity:.35':'')+'">'+esc(k)+'</button>').join('')+'</div>':'')
++(numOf(x)?'<input type="text" inputmode="numeric" data-ivn="'+esc(x.id)+'" value="'+esc(c.num||'')+'" placeholder="'+(x.t==='key'?'Номер ключа':'Номер камізельки')+'" autocomplete="off" style="margin:0;max-width:180px">':'')
++(!numOf(x)&&(!hs(x)||c.size)?'<div style="display:flex;align-items:center;gap:8px"><button data-ivq="'+esc(x.id)+'|-1" style="'+chip+'" aria-label="Менше">−</button><b style="min-width:54px;text-align:center">'+c.q+' '+esc(x.u)+'</b><button data-ivq="'+esc(x.id)+'|1" style="'+chip+'" aria-label="Більше">+</button><span style="font-size:12px;color:var(--mu)">є '+left(x,c)+'</span></div>':'')
++'</div>')+'</div>'}).join(''):'<div class="empty">В інвентарі поки нічого немає — координатор додає позиції у вкладці «Інвентар».</div>')
++'<div class="pr" data-ivsum style="margin-top:10px;line-height:1.45">'+ok.map(x=>esc(lab(x,C[x.id]))).join(' · ')+'</div>'
++(sel.length>ok.length?'<div class="pr" style="color:var(--yl);margin-top:6px">Обери розмір'+(sel.some(x=>numOf(x))?' або впиши номер':'')+' у відмічених</div>':'')
++'<div class="row" style="margin-top:12px"><button class="btn sec" data-ivx style="flex:1">Скасувати</button><button class="btn" data-ivs style="flex:1.4"'+(ok.length&&ok.length===sel.length?'':' disabled')+'>'+btnT(ok.length)+'</button></div></div>'};
+const keepNum=()=>el.querySelectorAll('[data-ivn]').forEach(i=>{if(C[i.dataset.ivn])C[i.dataset.ivn].num=i.value.trim()});
+el.oninput=e=>{const n=e.target.dataset&&e.target.dataset.ivn;if(n&&C[n]){C[n].num=e.target.value.trim();const b=el.querySelector('[data-ivs]'),sel=I.filter(x=>C[x.id]),ok=sel.filter(x=>okC(x,C[x.id]));if(b){b.disabled=!(ok.length&&ok.length===sel.length);b.textContent=btnT(ok.length)}const sm=el.querySelector('[data-ivsum]');if(sm)sm.textContent=ok.map(x=>lab(x,C[x.id])).join(' · ')}};
+el.onchange=e=>{const id=e.target.dataset&&e.target.dataset.ivc;if(!id)return;keepNum();if(e.target.checked)C[id]={size:'',q:1,num:''};else delete C[id];R()};
+el.onclick=async e=>{e.stopPropagation();if(e.target===el||e.target.closest('[data-ivx]'))return close();
+const z=e.target.closest('[data-ivz]');if(z){keepNum();const[id,k]=z.dataset.ivz.split('|');C[id].size=k;C[id].q=1;R();return}
+const d=e.target.closest('[data-ivq]');if(d){keepNum();const[id,v]=d.dataset.ivq.split('|'),x=I.find(y=>y.id===id);C[id].q=Math.max(1,Math.min(left(x,C[id])||1,C[id].q+(+v)));R();return}
+const s=e.target.closest('[data-ivs]');if(s&&!busy){keepNum();const L=I.filter(x=>C[x.id]).map(x=>({id:x.id,size:C[x.id].size,q:C[x.id].q,num:C[x.id].num}));busy=true;s.disabled=true;s.textContent='Видаю…';
+try{const j=await api({kind:'inv_give',to:name,lines:L});close();toast('✓ Видано '+j.n+' · координатора повідомлено',3500);if(o.done)o.done(j)}catch(err){busy=false;toast(err.message,4000);R()}}};
+try{I=(await api({kind:'inv'})).items||[];if(!shop)I=I.map(x=>x);R()}catch(err){close();toast(err.message,4000)}}
 return{api,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
 })();
