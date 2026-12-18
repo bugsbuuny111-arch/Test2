@@ -729,12 +729,13 @@ let RET=[];const RETC={};
 function retLoad(){if(!LW.api)return;LW.api({kind:'ret'}).then(j=>{RET=j.ret||[];rret()}).catch(()=>{})}
 function retNew(key,why){const w=wfind(key);if(!w||!LW.api)return;LW.api({kind:'ret_new',key,name:w.name,why,v:(S.vest||{})[key]||'',k:(S.ky||{})[key]||''}).then(j=>{if(j.added)retLoad()}).catch(()=>{})}
 const RETW={zakaz:'🚫 Zakaz від координатора',fired:'👋 Звільнення',del:'🗑 Видалено зі списку'};
-function rret(){const el=$('#ret');if(!el)return;if(!RET.length){el.innerHTML='';return}const T=td();
-el.innerHTML='<div class="card"><h2>📦 Здача речей<span class="hb">'+RET.length+'</span></h2><div class="pr" style="margin:-4px 0 6px">Забери речі протягом 1–2 днів і відміть галочками.</div>'+RET.map(r=>{const c=RETC[r.id]=RETC[r.id]||{},all=c.h&&c.v&&c.k,late=r.due<T;
+let retOpen=false;
+function rret(){const el=$('#ret');if(!el)return;if(!RET.length){el.innerHTML='';return}const T=td(),nl=RET.filter(r=>r.due<T).length,nx=RET.map(r=>r.due).sort()[0];
+el.innerHTML='<div class="card"><h2 data-rtt style="margin-bottom:'+(retOpen?6:0)+'px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap">📦 Здача речей<span class="hb" style="margin-left:0">'+RET.length+'</span>'+(!retOpen?'<small style="font-weight:500;font-size:14px;color:'+(nl?'var(--rd)':'var(--mu)')+'">'+(nl?nl+' прострочено':'до '+esc(fd(nx)))+'</small>':'')+'<span class="chv" style="margin-left:auto;transition:transform .2s;transform:rotate('+(retOpen?90:0)+'deg)">›</span></h2>'+(!retOpen?'</div>':'<div class="pr" style="margin:-4px 0 6px">Забери речі протягом 1–2 днів і відміть галочками.</div>'+RET.map(r=>{const c=RETC[r.id]=RETC[r.id]||{},all=c.h&&c.v&&c.k,late=r.due<T;
 const it=(k,l)=>'<label class="chk" style="margin:6px 0"><input type="checkbox" data-rg="'+esc(r.id)+'|'+k+'"'+(c[k]?' checked':'')+'> '+l+'</label>';
 return '<div style="padding:10px 0;border-top:1px solid var(--bd)"><b>'+esc(r.n)+'</b><div style="font-size:12px;color:var(--mu);margin:2px 0 4px">'+(RETW[r.why]||'')+' · <span style="color:'+(late?'var(--rd)':'var(--yl)')+'">'+(late?'прострочено, було до ':'до ')+esc(fd(r.due))+'</span></div>'
 +it('h','🪖 Каска')+it('v','🦺 Камізелька'+(r.v?' '+(r.v==='Lider'?'Лідер':'№'+esc(r.v)):''))+it('k','🔑 Ключ від шафки'+(r.k?' №'+esc(r.k):''))
-+'<div class="row" style="margin-top:6px"><button class="btn sec" data-rs="'+esc(r.id)+'" style="flex:1">Не треба</button><button class="btn" data-ro="'+esc(r.id)+'" style="flex:1.6"'+(all?'':' disabled')+'>'+(all?'✓ Підтвердити':'Відміть усе')+'</button></div></div>'}).join('')+'</div>'}
++'<div class="row" style="margin-top:6px"><button class="btn sec" data-rs="'+esc(r.id)+'" style="flex:1">Не треба</button><button class="btn" data-ro="'+esc(r.id)+'" style="flex:1.6"'+(all?'':' disabled')+'>'+(all?'✓ Підтвердити':'Відміть усе')+'</button></div></div>'}).join('')+'</div>')}
 function lsCheck(){
 const T=td(),gone=[],soon=[];
 Object.keys((S.co||{}).zk||{}).forEach(k=>{const w=wfind(k);if(w&&lsOf(k)<T){gone.push({n:w.name,d:lsOf(k)});delW(k)}});
@@ -845,7 +846,7 @@ $('#nf').addEventListener('click',e=>{const y=e.target.closest('[data-hy]'),n=e.
 lsCheck();
 retLoad();document.addEventListener('visibilitychange',()=>{if(!document.hidden)retLoad()});
 $('#ret').addEventListener('change',e=>{const g=e.target.dataset&&e.target.dataset.rg;if(!g)return;const[id,k]=g.split('|');(RETC[id]=RETC[id]||{})[k]=e.target.checked;rret()});
-$('#ret').addEventListener('click',async e=>{const o=e.target.closest('[data-ro]'),sk=e.target.closest('[data-rs]');if(!o&&!sk)return;const b=o||sk,id=b.dataset.ro||b.dataset.rs;
+$('#ret').addEventListener('click',async e=>{if(e.target.closest('[data-rtt]')){retOpen=!retOpen;rret();return}const o=e.target.closest('[data-ro]'),sk=e.target.closest('[data-rs]');if(!o&&!sk)return;const b=o||sk,id=b.dataset.ro||b.dataset.rs;
 if(sk&&!sk.dataset.s){sk.dataset.s=1;sk.textContent='Точно не треба?';setTimeout(()=>{if(sk.isConnected){delete sk.dataset.s;sk.textContent='Не треба'}},3000);return}
 const c=RETC[id]||{};b.disabled=true;b.textContent='Зберігаю…';
 try{await LW.api(sk?{kind:'ret_done',id,skip:1}:{kind:'ret_done',id,got:['h','v','k'].filter(k=>c[k])});const r=RET.find(x=>x.id===id);
