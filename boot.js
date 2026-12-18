@@ -210,7 +210,7 @@ if(!isShop())return;
 let o=el('#lwmwo');
 if(!o){o=document.createElement('div');o.id='lwmwo';o.innerHTML='<div class="bar"><button class="btn sec" type="button" id="lwmwx" style="padding:10px 14px">← Назад</button><b>Генератор вікенду</b></div><iframe title="Генератор вікенду" allow="clipboard-write"></iframe>';document.body.appendChild(o);
 el('#lwmwx').onclick=closeWeekend}
-o.hidden=false;o.querySelector('iframe').src='wkgen.html?v=8';
+o.hidden=false;o.querySelector('iframe').src='wkgen.html?v=9';
 if(TG&&TG.BackButton){TG.BackButton.show();TG.BackButton.onClick(closeWeekend)}
 }
 function closeWeekend(){const o=el('#lwmwo');if(!o)return;const f=o.querySelector('iframe');try{const w=f.contentWindow;w.WG&&w.WG.flush(true)}catch(e){}
