@@ -624,9 +624,11 @@ const gtxt=h=>(h.hd||'Magazyn')+' '+tl(h.s)+'-'+tl(h.e)+'\n'+h.names.map((x,i)=>
 const gnm=x=>x.replace(/\s*-\s*Lider\s*$/i,'').trim().toLowerCase();
 /* люди, яких у впущанні позначено «не вийшов» ★ на попередній зміні */
 function gabs(h){const s=new Set(),n=h&&h.nid&&S.n.find(x=>x.id===h.nid);if(!n)return s;const A=n.a||{};parse(n.t).forEach(r=>{if(r.k==='i'&&A[r.key]&&!n.c[r.key])s.add(gnm(r.x))});return s}
+/* хто цього дня вже пішов раніше (🏠 у впущанні) — їм «Додому йдуть» не пишемо */
+function gleft(i){const s=new Set(),D=S.gen.d,ids=new Set(S.gen.sh.slice(0,i).map(h=>h.nid).filter(Boolean));S.n.forEach(n=>{if(n.l&&(ids.has(n.id)||nd(n)===D))Object.keys(n.l).forEach(k=>s.add(k.split("|").pop()))});return s}
 function gdf(i){const L=S.gen.sh,h=L[i],p=L[i-1];if(!h||!p)return{home:[],come:[]};
 const hp=h.names.concat(h.pn||[]),pp=p.names.concat(p.pn||[]),cur=new Set(hp.map(gnm)),prv=new Set(pp.map(gnm));
-const ab=gabs(p);return{home:pp.filter(x=>!cur.has(gnm(x))&&!ab.has(gnm(x))),come:hp.filter(x=>!prv.has(gnm(x))||ab.has(gnm(x)))}}
+const ab=gabs(p),lf=gleft(i);return{home:pp.filter(x=>!cur.has(gnm(x))&&!ab.has(gnm(x))&&!lf.has(pw(x).key)),come:hp.filter(x=>!prv.has(gnm(x))||ab.has(gnm(x)))}}
 function gcopy(h,i){const t=gtxt(h),d=gdf(i),a=[],ls=x=>x.map((q,j)=>(j+1)+'. '+q).join('\n');
 if(d.home.length)a.push('Додому йдуть:\n'+ls(d.home));
 if(d.come.length)a.push('На роботу виходять:\n'+ls(d.come));
