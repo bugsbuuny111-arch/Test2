@@ -436,6 +436,13 @@ async function retAdd(pl: string, key: string, n: string, why: string, d: Rec | 
   L.unshift({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl, key, n, why, at, due: isoDay(new Date(Date.now() + 2 * 864e5)), v: v && v !== "‼️" ? v : undefined, k: k || undefined });
   await retPut(L); return true;
 }
+// Час, коли координатор додав запис (для сортування «спочатку нові»): co.at["o|ключ|день"] = ms
+function coStamp(co: Rec, k: string, on: boolean) {
+  co.at = co.at && typeof co.at === "object" ? co.at : {};
+  if (on) co.at[k] = Date.now(); else delete co.at[k];
+  const lim = Date.now() - 120 * 864e5;
+  for (const [x, t] of Object.entries(co.at)) if (typeof t !== "number" || t < lim) delete co.at[x];
+}
 // ───────── Kara / zakaz: людина з магазину працює на продукції (червона сторона, позначка -mag) ─────────
 type Kara = { id: string; key: string; n: string; shop: string; pr: string; from: string; to: string; zk?: boolean };
 async function karaGet(): Promise<Kara[]> {
@@ -756,7 +763,7 @@ async function coApi(body: Rec) {
         d.o = d.o && typeof d.o === "object" ? d.o : {};
         const O = new Set<string>(Array.isArray(d.o[key]) ? d.o[key] : []), C = new Set<string>(co.o[key] || []);
         co.rm[key] = co.rm[key] || {};
-        days.forEach((x) => { if (del) { O.delete(x); C.delete(x); co.rm[key][x] = next; } else { O.add(x); C.add(x); delete co.rm[key][x]; } });
+        days.forEach((x) => { if (del) { O.delete(x); C.delete(x); co.rm[key][x] = next; } else { O.add(x); C.add(x); delete co.rm[key][x]; } coStamp(co, "o|" + key + "|" + x, !del); });
         if (O.size) d.o[key] = [...O].sort(); else delete d.o[key];
         if (C.size) co.o[key] = [...C].sort(); else delete co.o[key];
         if (!Object.keys(co.rm[key]).length) delete co.rm[key];
@@ -781,7 +788,7 @@ async function coApi(body: Rec) {
       for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
         d.oh = d.oh && typeof d.oh === "object" ? d.oh : {};
         const M: Rec = { ...(d.oh[key] || {}) };
-        days.forEach((x) => { if (M[x]) had = true; if (del) delete M[x]; else M[x] = h; });
+        days.forEach((x) => { if (M[x]) had = true; if (del) delete M[x]; else M[x] = h; coStamp(co, "h|" + key + "|" + x, !del); });
         if (Object.keys(M).length) d.oh[key] = M; else delete d.oh[key];
         co.pv = co.pv && typeof co.pv === "object" ? co.pv : {}; co.pv.oh = co.pv.oh || {}; co.pv.oh[key] = next;
       });
@@ -838,6 +845,7 @@ async function coApi(body: Rec) {
           d.ls = d.ls && typeof d.ls === "object" ? d.ls : {};
           if (del) { delete co.zk[key]; if (d.ls[key] === last) delete d.ls[key]; }
           else { co.zk[key] = from; if (!d.ls[key] || d.ls[key] > last) d.ls[key] = last; }
+          coStamp(co, "z|" + key, !del);
         });
         if (!del) await retAdd(id, key, name, "zakaz", snap || after);
         else { const L = await retGet(); const r = L.find((x) => !x.done && x.pl === id && x.key === key && x.why === "zakaz"); if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (zakaz скасовано)"; await retPut(L); } }
@@ -861,6 +869,7 @@ async function coApi(body: Rec) {
       for (const id of ids) await placeMod(placeOf(id)!, (_d, co) => {
         co.kr = co.kr && typeof co.kr === "object" ? co.kr : {};
         if (del) delete co.kr[key]; else co.kr[key] = { f: from, t: to, pr };
+        coStamp(co, "k|" + key, !del);
       });
       const K = (await karaGet()).filter((x) => !(!x.zk && x.key === key));
       if (!del) for (const id of ids) K.push({ id: "k" + Date.now().toString(36) + id, key, n: name, shop: id, pr, from, to });
