@@ -629,9 +629,9 @@ function gleft(i){const s=new Set(),D=S.gen.d,ids=new Set(S.gen.sh.slice(0,i).ma
 function gdf(i){const L=S.gen.sh,h=L[i],p=L[i-1];if(!h||!p)return{home:[],come:[]};
 const hp=h.names.concat(h.pn||[]),pp=p.names.concat(p.pn||[]),cur=new Set(hp.map(gnm)),prv=new Set(pp.map(gnm));
 const ab=gabs(p),lf=gleft(i);return{home:pp.filter(x=>!cur.has(gnm(x))&&!ab.has(gnm(x))&&!lf.has(pw(x).key)),come:hp.filter(x=>!prv.has(gnm(x))||ab.has(gnm(x)))}}
-function gcopy(h,i){const t=gtxt(h),d=gdf(i),a=[],ls=x=>x.map((q,j)=>(j+1)+'. '+q).join('\n');
-if(d.home.length)a.push('Додому йдуть:\n'+ls(d.home));
-if(d.come.length)a.push('На роботу виходять:\n'+ls(d.come));
+function gcopy(h,i){const t=gtxt(h).replace('\n\nПродукція червона сторона 🟥\n','\n\nПродукція червона сторона / Produkcja czerwona strona 🟥\n'),d=gdf(i),a=[],ls=x=>x.map((q,j)=>(j+1)+'. '+q).join('\n');
+if(d.home.length)a.push('Додому йдуть / Idą do domu:\n'+ls(d.home));
+if(d.come.length)a.push('На роботу виходять / Do pracy przychodzą:\n'+ls(d.come));
 return a.length?a.join('\n\n')+'\n\n'+t:t}
 function gdh(i){const d=gdf(i),f=(t,a)=>a.length?'<div class="hd" style="margin-top:8px">'+t+'<span class="hb">'+a.length+'</span></div>'+a.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join(''):'';return f('Додому йдуть',d.home)+f('На роботу виходять',d.come)}
 function gsync(g,nid,D){D=D||S.gen.d;

@@ -578,7 +578,7 @@ return{side:par.side,t:par.t,s:par.s,e:par.e,par,keys:pin.map(p=>p.key),man,buf,
 }
 /* Вікендові люди — завжди в кінці списку, під рядком «Вікенд WB/WA» (нумерація продовжується) */
 function nl(h,hd=true){const W=h.wk||[],o=[];let pw='';
-h.names.map((x,i)=>({x,i,w:W[i]||''})).sort((a,b)=>(a.w?1:0)-(b.w?1:0)||a.w.localeCompare(b.w)||a.i-b.i).forEach((z,j)=>{if(hd&&z.w&&z.w!==pw)o.push('','Вікенд '+z.w,'');pw=z.w;o.push((j+1)+'. '+z.x)});
+h.names.map((x,i)=>({x,i,w:W[i]||''})).sort((a,b)=>(a.w?1:0)-(b.w?1:0)||a.w.localeCompare(b.w)||a.i-b.i).forEach((z,j)=>{if(hd&&z.w&&z.w!==pw)o.push('','Вікенд / Weekend '+z.w,'');pw=z.w;o.push((j+1)+'. '+z.x)});
 return o;
 }
 /* Чернетка зберігається окремо для кожної сторони, перемикання Z/W нічого не губить */
@@ -656,9 +656,12 @@ return n===0?'Сьогодні':n===1?'Завтра':'';
 const gtype=()=>gd?gd.t:(S.gen.sh.length?S.gen.sh[S.gen.sh.length-1].t:'m');
 const sideSort=(a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s);
 const SDL={z:['зеленій стороні','зелену сторону'],w:['червоній стороні','червону сторону']};
+/* Польська для повідомлень у групу: заголовки двома мовами (UA / PL) */
+const SDLp={z:['zielonej stronie','zieloną stronę'],w:['czerwonej stronie','czerwoną stronę']},SDGp={z:'zielonej strony',w:'czerwonej strony'},SIDEp={z:'Zielona strona',w:'Czerwona strona'},SHNp={m:'poranna',d:'popołudniowa',n:'nocna',e:'do 12 godz.',p:'12 godz. do nocnej'};
+const bi=(u,p)=>{const e=u.endsWith(':')&&p.endsWith(':');return (u+p).length<=56?(e?u.slice(0,-1):u)+' / '+p:u+'\n'+p};
 /* Перехід зі сторони на сторону: «З зеленої сторони 🟩 на червону сторону 🟥 о 22:00 переходять:» */
 const SDG={z:'зеленої сторони',w:'червоної сторони'},oSd=s=>s==='z'?'w':'z';
-const trText=(fr,tm,N)=>N.length?'З '+SDG[fr]+' '+SIDE[fr].e+' на '+SDL[oSd(fr)][1]+' '+SIDE[oSd(fr)].e+' о '+hmf(ms(tm))+' '+(N.length>1?'переходять':'переходить')+':\n\n'+N.map((n,j)=>(j+1)+'. '+n).join('\n'):'';
+const trText=(fr,tm,N)=>N.length?bi('З '+SDG[fr]+' '+SIDE[fr].e+' на '+SDL[oSd(fr)][1]+' '+SIDE[oSd(fr)].e+' о '+hmf(ms(tm))+' '+(N.length>1?'переходять':'переходить')+':','Z '+SDGp[fr]+' '+SIDE[fr].e+' na '+SDLp[oSd(fr)][1]+' '+SIDE[oSd(fr)].e+' o '+hmf(ms(tm))+' '+(N.length>1?'przechodzą':'przechodzi')+':')+'\n\n'+N.map((n,j)=>(j+1)+'. '+n).join('\n'):'';
 /* Автоматично: ранкова на одній стороні → «До 12 год» на іншій; «12 год до нічної» на одній → нічна на іншій */
 function trAuto(L){const out={};
 (L||[]).forEach(h=>{if(!['e','n','p'].includes(h.t))return;const R=dsplit(h);Object.keys(R.tr).forEach(fr=>{const o=out[fr+h.t]||(out[fr+h.t]={fr,tm:h.s,t:h.t,n:[],k:[]});o.n.push(...R.tr[fr].n);o.k.push(...R.tr[fr].k)})});
@@ -667,43 +670,44 @@ const numL=a=>a.map((x,j)=>(j+1)+'. '+x);
 const plV=(a,one,many)=>a.length>1?many:one;
 /* Вікенд — як пишуть лідери: «Субота 06:00-18:00 … Видача айді до 05:35‼️» */
 function wkMsg(L,t){const hs=L.filter(h=>h.t===t&&h.names.length);if(!hs.length)return '';const dn=wkDay(t)==='u'?'Неділя':'Субота';
-return hs.map(h=>dn+' '+h.s+'-'+h.e+'\n\n'+numL(h.names).join('\n')+'\n\nВидача айді до '+hmf((ms(h.s)-25+1440)%1440).padStart(5,'0')+'‼️').join('\n\n')}
+const dp=wkDay(t)==='u'?'Niedziela':'Sobota';return hs.map(h=>{const g=hmf((ms(h.s)-25+1440)%1440).padStart(5,'0');return dn+' / '+dp+' '+h.s+'-'+h.e+'\n\n'+numL(h.names).join('\n')+'\n\nВидача айді до '+g+' / Wydawanie ID do '+g+'‼️'}).join('\n\n')}
+const stH=(h,a)=>bi('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+plV(a,'залишається','залишаються')+':','Do '+hmf(ms(h.e))+' na '+SDLp[h.side][0]+' '+SIDE[h.side].e+' '+plV(a,'zostaje','zostają')+':');
 function gmsg(L,t){t=t||gtype();if(isWkT(t))return wkMsg(L,t);
 if(t==='e'){const hs=L.filter(h=>h.t==='e'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=[];
 hs.forEach(h=>{const R=dsplit(h);
-if(R.st.length){o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+plV(R.st,'залишається','залишаються')+':','');o.push(...numL(R.st));o.push('')}
-if(R.nw.length){o.push('З '+hmf(ms(h.s))+' до '+hmf(ms(h.e))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' на роботу '+plV(R.nw,'виходить','виходять')+':','');o.push(...numL(R.nw));o.push('')}});
-o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.');const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));return o.join('\n')+(tx.length?'\n\n'+tx.join('\n\n'):'')}
-if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня',''];let first=true;
+if(R.st.length){o.push(stH(h,R.st),'');o.push(...numL(R.st));o.push('')}
+if(R.nw.length){o.push(bi('З '+hmf(ms(h.s))+' до '+hmf(ms(h.e))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' на роботу '+plV(R.nw,'виходить','виходять')+':','Od '+hmf(ms(h.s))+' do '+hmf(ms(h.e))+' na '+SDLp[h.side][1]+' '+SIDE[h.side].e+' do pracy '+plV(R.nw,'przychodzi','przychodzą')+':'),'');o.push(...numL(R.nw));o.push('')}});
+o.push('Решта може йти додому о '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+'.','Pozostali mogą iść do domu o '+hmf(ms(TM.z.m[1]))+' i '+hmf(ms(TM.w.m[1]))+'.');const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));return o.join('\n')+(tx.length?'\n\n'+tx.join('\n\n'):'')}
+if(t==='p'){const hs=L.filter(h=>h.t==='p'&&h.names.length).sort(sideSort);if(!hs.length)return '';const o=['Доброго дня / Dzień dobry',''];let first=true;
 hs.forEach(h=>{const R=dsplit(h);
-if(R.nw.length){o.push(first?'До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' '+plV(R.nw,'виходить','виходять')+':':SIDE[h.side].n+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');first=false;o.push(...numL(R.nw));o.push('')}
-if(R.st.length){o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+plV(R.st,'залишається','залишаються')+':','');o.push(...numL(R.st));o.push('')}});
+if(R.nw.length){o.push(first?bi('До праці з '+hmf(ms(h.s))+' на '+SDL[h.side][1]+' '+SIDE[h.side].e+' '+plV(R.nw,'виходить','виходять')+':','Do pracy od '+hmf(ms(h.s))+' na '+SDLp[h.side][1]+' '+SIDE[h.side].e+' '+plV(R.nw,'przychodzi','przychodzą')+':'):SIDE[h.side].n+' / '+SIDEp[h.side]+' '+SIDE[h.side].e+' '+hmf(ms(h.s)),'');first=false;o.push(...numL(R.nw));o.push('')}
+if(R.st.length){o.push(stH(h,R.st),'');o.push(...numL(R.st));o.push('')}});
 const tx=trAuto(hs).map(x=>trText(x.fr,x.tm,x.n));if(tx.length)o.push(...tx.join('\n\n').split('\n'),'');
-o.push('Видача айді до '+hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE)+'‼️');return o.join('\n')}
+{const g=hmf(Math.min(...hs.map(h=>ms(h.s)))-GIVE);o.push('Видача айді до '+g+' / Wydawanie ID do '+g+'‼️')}return o.join('\n')}
 if(t!=='n')return gmsg0(L.filter(h=>h.t===t));
 /* Нічна: хто вже на роботі (напр. «12 год до нічної») — залишається / переходить, решта — виходить */
 const NS=L.filter(h=>h.t==='n'&&h.names.length),SP={},sub=(h,keep)=>{const I=h.names.map((x,i)=>i).filter(i=>keep.has(h.names[i]));return Object.assign({},h,{names:I.map(i=>h.names[i]),keys:I.map(i=>h.keys[i]).filter(Boolean),wk:I.map(i=>(h.wk||[])[i]||'')})};
 NS.forEach(h=>SP[L.indexOf(h)]=dsplit(h));
 const base=gmsg0(L.map((h,i)=>SP[i]?sub(h,new Set(SP[i].nw)):h).filter(h=>h.t==='n'&&h.names.length));
-const o=[];if(base)o.push(base);else if(NS.length)o.push('Добрий день!');
-NS.sort(sideSort).forEach(h=>{const st=SP[L.indexOf(h)].st;if(st.length)o.push('До '+hmf(ms(h.e))+' на '+SDL[h.side][0]+' '+SIDE[h.side].e+' '+plV(st,'залишається','залишаються')+':\n\n'+nl(sub(h,new Set(st))).join('\n'))});
+const o=[];if(base)o.push(base);else if(NS.length)o.push('Добрий день! / Dzień dobry!');
+NS.sort(sideSort).forEach(h=>{const st=SP[L.indexOf(h)].st;if(st.length)o.push(stH(h,st)+'\n\n'+nl(sub(h,new Set(st))).join('\n'))});
 o.push(...trAuto(NS).map(x=>trText(x.fr,x.tm,x.n)));
 return NS.length||base?o.join('\n\n'):''}
 function gmsg0(L){
 const D=S.gen.d,hs=L.filter(h=>h.names.length).sort((a,b)=>(a.side===b.side?0:a.side==='z'?-1:1)||ms(a.s)-ms(b.s));
 if(!hs.length)return '';
 const same=hs.every(h=>h.t===hs[0].t),rg=h=>hmf(ms(h.s))+'-'+hmf(ms(h.e));
-const GR={m:'Добрий вечір!',d:'Доброго ранку!',n:'Добрий день!'};
-const o=[GR[hs[0].t]||'Добрий вечір!','',(dayWord(D)?dayWord(D)+' на роботу ':'На роботу ')+(same?rg(hs[0])+' ':'')+'виходять:',''];
+const GR={m:'Добрий вечір! / Dobry wieczór!',d:'Доброго ранку! / Dzień dobry!',n:'Добрий день! / Dzień dobry!'},DWp={'Сьогодні':'Dziś','Завтра':'Jutro'};
+const o=[GR[hs[0].t]||GR.m,'',bi((dayWord(D)?dayWord(D)+' на роботу ':'На роботу ')+(same?rg(hs[0])+' ':'')+'виходять:',(dayWord(D)?DWp[dayWord(D)]+' do pracy ':'Do pracy ')+(same?rg(hs[0])+' ':'')+'przychodzą:'),''];
 hs.forEach((h,i)=>{
-o.push(SIDE[h.side].n+' '+SIDE[h.side].e+(i===0&&same?'':' '+rg(h))+':','');
+o.push(SIDE[h.side].n+' / '+SIDEp[h.side]+' '+SIDE[h.side].e+(i===0&&same?'':' '+rg(h))+':','');
 o.push(...nl(h));o.push('');
 });
 /* Видача айді — фіксовано за типом зміни, незалежно від сторони */
 const IDT={m:'05:10',d:'13:10',n:'21:10'},idt=h=>IDT[h.t]?ms(IDT[h.t]):Math.min(...hs.filter(x=>x.t===h.t).map(x=>ms(x.s)))-GIVE;
 const tys=[...new Set(hs.map(h=>h.t))];
-if(tys.length===1)o.push('📍Видача айді до '+hmf(idt(hs[0])));
-else tys.forEach(t=>{const h=hs.find(x=>x.t===t);o.push('📍Видача айді ('+SHN[t].toLowerCase()+') до '+hmf(idt(h)))});
+if(tys.length===1)o.push('📍Видача айді до '+hmf(idt(hs[0]))+' / Wydawanie ID do '+hmf(idt(hs[0])));
+else tys.forEach(t=>{const h=hs.find(x=>x.t===t);o.push('📍Видача айді ('+SHN[t].toLowerCase()+') до '+hmf(idt(h))+' / Wydawanie ID ('+(SHNp[t]||t)+') do '+hmf(idt(h)))});
 return o.join('\n');
 }
 /* Збирає чернетки обох сторін у зміни, якщо їх ще не згенеровано */
@@ -720,12 +724,12 @@ S.gen.ds='';save();
 }
 /* Заготовлені тексти для групи: питання про 12-годинну зміну і «ніхто не залишається». Лідер може змінити текст — зберігається в S.tpl */
 const TPL=[
-['q_m','☀️ Ранкова · хто залишається на 12 год',()=>'Доброго ранку\n\nХто хотів би сьогодні залишитися на 12-годинну робочу зміну попрошу вподобати (лайкнути) це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 11:30!'],
-['no_m','☀️ Ранкова · на 12 год ніхто не залишається',()=>'На 12 год ніхто не залишається. З '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+' всі можуть йти додому. Список на роботу буде до 19:00'],
-['q_n','🌙 Нічна · хто виходить на 12 год',()=>'Добрий ранок\nХто хотів би сьогодні вийти на 12-годинну робочу зміну попрошу вподобати це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 15:00‼️'],
-['no_n','🌙 Нічна · на 12 год ніхто не виходить',()=>'На 12 год ніхто не виходить. На роботу як завжди з '+hmf(ms(TM.z.n[0]))+' і '+hmf(ms(TM.w.n[0]))+'.'],
+['q_m','☀️ Ранкова · хто залишається на 12 год',()=>'Доброго ранку\n\nХто хотів би сьогодні залишитися на 12-годинну робочу зміну попрошу вподобати (лайкнути) це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 11:30!\n\n🇵🇱 Dzień dobry\n\nKto chciałby dziś zostać na 12-godzinną zmianę, proszę polubić (dać lajka) tę wiadomość.\n\nJeśli będzie praca na 12 godz., lista do pracy będzie do 11:30!'],
+['no_m','☀️ Ранкова · на 12 год ніхто не залишається',()=>'На 12 год ніхто не залишається. З '+hmf(ms(TM.z.m[1]))+' і '+hmf(ms(TM.w.m[1]))+' всі можуть йти додому. Список на роботу буде до 19:00\n\n🇵🇱 Na 12 godz. nikt nie zostaje. Od '+hmf(ms(TM.z.m[1]))+' i '+hmf(ms(TM.w.m[1]))+' wszyscy mogą iść do domu. Lista do pracy będzie do 19:00'],
+['q_n','🌙 Нічна · хто виходить на 12 год',()=>'Добрий ранок\nХто хотів би сьогодні вийти на 12-годинну робочу зміну попрошу вподобати це повідомлення.\n\nЯкщо буде робота на 12 год, то очікуйте список на роботу до 15:00‼️\n\n🇵🇱 Dzień dobry\nKto chciałby dziś przyjść na 12-godzinną zmianę, proszę polubić tę wiadomość.\n\nJeśli będzie praca na 12 godz., lista do pracy będzie do 15:00‼️'],
+['no_n','🌙 Нічна · на 12 год ніхто не виходить',()=>'На 12 год ніхто не виходить. На роботу як завжди з '+hmf(ms(TM.z.n[0]))+' і '+hmf(ms(TM.w.n[0]))+'.\n\n🇵🇱 Na 12 godz. nikt nie przychodzi. Do pracy jak zawsze od '+hmf(ms(TM.z.n[0]))+' i '+hmf(ms(TM.w.n[0]))+'.'],
 /* Перед вікендом: з понеділка — яка зміна і коли список */
-...[['m','☀️','ранкову','у неділю о 19:00'],['d','🌤','полудневу','у понеділок о 11:00'],['n','🌙','нічну','у понеділок о 15:00']].map(([t,e,w,when])=>['wk_'+t,'🔵 Перед вікендом · з понеділка '+w.replace(/у$/,'а'),()=>'Доброго ранку\nЗ понеділка працюємо у '+w+' зміну '+hmf(ms(TM.z[t][0]))+'-'+hmf(ms(TM.z[t][1]))+' ('+hmf(ms(TM.w[t][0]))+'-'+hmf(ms(TM.w[t][1]))+') список на роботу буде '+when+'.\nВсім гарних вихідних ☺️'])];
+...[['m','☀️','ранкову','у неділю о 19:00','porannej','w niedzielę o 19:00'],['d','🌤','полудневу','у понеділок о 11:00','popołudniowej','w poniedziałek o 11:00'],['n','🌙','нічну','у понеділок о 15:00','nocnej','w poniedziałek o 15:00']].map(([t,e,w,when,wp,whp])=>['wk_'+t,'🔵 Перед вікендом · з понеділка '+w.replace(/у$/,'а'),()=>'Доброго ранку\nЗ понеділка працюємо у '+w+' зміну '+hmf(ms(TM.z[t][0]))+'-'+hmf(ms(TM.z[t][1]))+' ('+hmf(ms(TM.w[t][0]))+'-'+hmf(ms(TM.w[t][1]))+') список на роботу буде '+when+'.\nВсім гарних вихідних ☺️\n\n🇵🇱 Dzień dobry\nOd poniedziałku pracujemy na zmianie '+wp+' '+hmf(ms(TM.z[t][0]))+'-'+hmf(ms(TM.z[t][1]))+' ('+hmf(ms(TM.w[t][0]))+'-'+hmf(ms(TM.w[t][1]))+'), lista do pracy będzie '+whp+'.\nWszystkim udanego weekendu ☺️'])];
 S.tpl=S.tpl||{};S.ctpl=Array.isArray(S.ctpl)?S.ctpl:[];   // ctpl — власні тексти лідера: {k, t (заголовок), x (текст)}
 const ctOf=k=>S.ctpl.find(y=>y.k===k);
 const tplT=k=>{const c=ctOf(k);if(c)return c.x;const x=TPL.find(y=>y[0]===k);return S.tpl[k]!=null?S.tpl[k]:x?x[2]():''};
@@ -794,7 +798,7 @@ function trMsg(T){const tm=trTime(T),M=duty(ms(tm),''),C=trCand(T),go=[],nw=[];
 T.k.forEach(k=>{const c=C.find(c=>c.key===k);if(!c)return;(dOf(M,k,c.name)!==undefined?go:nw).push(c.name)});
 T.m.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>(dOf(M,'',x)!==undefined?go:nw).push(x));
 const to=oSd(T.f),o=[];if(go.length)o.push(trText(T.f,tm,go));
-if(nw.length)o.push('О '+hmf(ms(tm))+' на '+SDL[to][1]+' '+SIDE[to].e+' на роботу '+plV(nw,'виходить','виходять')+':\n\n'+numL(nw).join('\n'));return o.join('\n\n')}
+if(nw.length)o.push(bi('О '+hmf(ms(tm))+' на '+SDL[to][1]+' '+SIDE[to].e+' на роботу '+plV(nw,'виходить','виходять')+':','O '+hmf(ms(tm))+' na '+SDLp[to][1]+' '+SIDE[to].e+' do pracy '+plV(nw,'przychodzi','przychodzą')+':')+'\n\n'+numL(nw).join('\n'));return o.join('\n\n')}
 function trUI(){if(!trOn)return '<button class="btn sec full" style="margin-top:12px" data-tro>↔ Перехід на іншу сторону</button>';
 const T=trSt(),C=trCand(T),tdy=C.filter(c=>c.today),rest=C.filter(c=>!c.today),ch=c=>'<button class="gp'+(T.k.includes(c.key)?' on':'')+'" data-trk="'+esc(c.key)+'">'+esc(c.name)+(paOf(c.key)?' 👥':'')+wkB(c.key)+'</button>';
 return '<h3 style="margin-top:16px">↔ Перехід на іншу сторону</h3><div class="pr">Хто залишається або виходить на 12 год і переходить на іншу сторону.</div>'
