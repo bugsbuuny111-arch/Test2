@@ -12,6 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  у lw_state акаунта — лише «Мої години» (ключі PERS). save: data — особисте, sp — зміни спільного.
 //  {kind:'group'|'gsend', token, text}    — Telegram-група магазину (/group у групі): назва / надіслати список
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
+//  {kind:'prl', token}                    — магазин: люди всіх змін продукції (для групи «Запас»); buf віддає продукції ще й zap — дні її людей на магазині
 //  Координатор (роль co, koordynator.html): co_load — люди (з впущанням для статистики) і вихідні всіх магазинів і змін;
 //  co_off / co_w / co_p — вихідний людини, склад людей місця, дані людини (камізелька, шафка, EJE, BHP). Записує прямо в дані
 //  лідерів (o, w) і тримає свої записи в data.co, щоб старий телефон лідера їх не затер.
@@ -553,6 +554,27 @@ async function abNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | unde
       await sb.from("lw_conf").upsert({ k: ck, v: JSON.stringify(M) });
     }
   } catch (e) { console.error("abNotify", e); }
+}
+// Запас магазину з продукції: data.zp = {ключ: {g: 'pr-a', n, s}}, data.zd = {ключ: {D: годин}} (рахує магазин)
+const prName = (x: string) => String(x || "").replace(/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g, " ").replace(/[-–—]\s*(lider|mag)\b/ig, " ").replace(/[-–—]\s*ранков\S*/i, " ").replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+// Для продукції: у які дні її люди на магазині (із впущання — з годинами, з генератора магазину — ще без годин)
+function zapOf(acc: string, rows: Rec[]) {
+  const out: Rec = {}, now = new Date(), from = isoDay(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))), y = isoDay(new Date(Date.now() - 864e5));
+  for (const r of rows) {
+    const d = r.data || {}, zp = (d.zp && typeof d.zp === "object" ? d.zp : {}) as Rec, zd = (d.zd && typeof d.zd === "object" ? d.zd : {}) as Rec;
+    const ks = Object.keys(zp).filter((k) => zp[k]?.g === acc), lab = GRP_NAME[r.grp] || r.grp;
+    if (!ks.length) continue;
+    const add = (D: string, k: string, h: number) => {
+      const L = out[D] = out[D] || [], ex = L.find((x: Rec) => x.k === k);
+      if (ex) ex.h = Math.max(ex.h, h); else L.push({ k, n: String(zp[k].n || k), g: lab, h });
+    };
+    for (const k of ks) for (const [D, h] of Object.entries((zd[k] || {}) as Rec)) if (DAY.test(D) && D >= from) add(D, k, Math.max(0, Math.min(24, Number(h) || 0)));
+    for (const g of [d.gen, ...Object.values(d.gh || {})] as Rec[]) {
+      if (!g || typeof g !== "object" || !DAY.test(String(g.d || "")) || g.d < y || !Array.isArray(g.sh)) continue;
+      for (const h of g.sh) for (const nm of Array.isArray(h?.names) ? h.names : []) { const k = prName(String(nm || "")).toLowerCase(); if (ks.includes(k)) add(g.d, k, 0); }
+    }
+  }
+  return out;
 }
 // Буфер, забраний магазином: lw_conf buftk = {D: {ім'я: {g, st, why}}}
 async function bufTaken(): Promise<Rec> {
@@ -1330,7 +1352,27 @@ Deno.serve(async (req) => {
         }
         const tk = await bufTaken();
         for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
-        return json({ buf });
+        return json({ buf, zap: zapOf(s.acc, rows || []) });
+      }
+      case "prl": {
+        // Магазин бере людей з продукції в групу «Запас»: список усіх змін продукції
+        const a = await account(s.acc);
+        if (!a?.grp) return json({ ppl: [] });
+        const { data: rows } = await sb.from("lw_state").select("acc, data").like("acc", "pr-%");
+        const T = isoDay(new Date()), ppl: Rec[] = [];
+        for (const r of rows || []) {
+          const d = r.data || {}, ls = (d.ls && typeof d.ls === "object" ? d.ls : {}) as Rec;
+          let side = "";
+          for (const raw of String(d.w || "").split("\n")) {
+            const l = raw.trim(); if (!l) continue;
+            const m = l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/);
+            if (!m) { side = /зелен|🟩/i.test(l) ? "z" : /червон|🟥/i.test(l) ? "w" : side; continue; }
+            const n = prName(m[2]), k = n.toLowerCase();
+            if (!n || (ls[k] && T > ls[k]) || ppl.some((x) => x.k === k)) continue;
+            ppl.push({ k, n, s: side, g: r.acc, gl: CH_NAME[r.acc] || r.acc });
+          }
+        }
+        return json({ ppl });
       }
       case "ret": {
         const a = await account(s.acc), L = await retGet();

@@ -197,6 +197,8 @@ const k=cano(pw(r.x).key),o=M[k]||(M[k]={h:0,s:0,a:0,d:{},x:{},n:pw(r.x).name}),
 if(n.c[r.key]){const hv=lh(n,r);if(!(dy in o.d))o.s++;o.h+=hv;o.d[dy]=(o.d[dy]||0)+hv}else if(A[r.key]){o.a++;o.x[dy]=1}
 });
 });
+/* години на магазині (група «Запас») теж рахуються продукції */
+Object.keys(ZAP).forEach(D=>{if(D.slice(0,7)!==m)return;const dy=+D.slice(8);ZAP[D].forEach(x=>{if(!(x.h>0))return;const k=cano(x.k),o=M[k]||(M[k]={h:0,s:0,a:0,d:{},x:{},n:x.n});if(!(dy in o.d))o.s++;o.h+=x.h;o.d[dy]=(o.d[dy]||0)+x.h;(o.mg=o.mg||{})[dy]=x.g})});
 return M;
 }
 const gic=t=>sideOfH(t)?SIDE[sideOfH(t)].e:'💼';
@@ -537,8 +539,9 @@ if(r.k==='h')side=sideOfH(r.x);
 else if(r.k==='i'){const w=pw(r.x),O=S.o[w.key]||[];if(S.ls[w.key]&&D>S.ls[w.key])return;
 const x={key:w.key,name:w.name,lider:w.lider,mo:w.mo,side,oh:ohOf(w.key,D),off:w.dates.some(d=>d.d===sd[2]&&d.m===sd[1]&&(!d.y||d.y===sd[0]))||O.includes(D)};
 const lt=LVM[cano(w.key)];if(lt&&T!=null&&ms(lt)<=T){x.lvt=lt;x.off=true}
+const zm=zapOn(D,w.key);if(zm){x.mg=zm.g;x.off=true}
 /* лідер підтвердив: ставимо попри вихідний / скорочений день / те, що вже пішов */
-if((x.off||x.oh)&&OV.includes(x.key)){x.ovl=(x.lvt?'пішов о '+x.lvt:x.off?'вихідний':'')+(x.off&&x.oh?', ':'')+(x.oh?'−'+x.oh+' год':'');x.off=false;x.oh=0}
+if((x.off||x.oh)&&OV.includes(x.key)){x.ovl=(x.mg?'на магазині':x.lvt?'пішов о '+x.lvt:x.off?'вихідний':'')+(x.off&&x.oh?', ':'')+(x.oh?'−'+x.oh+' год':'');x.off=false;x.oh=0}
 out.push(x)}
 });
 const SM=wstats(D.slice(0,7)),hv=k=>(SM[k]||{h:0}).h;
@@ -558,9 +561,10 @@ a.filter(p=>p.side===side).concat(a.filter(p=>p.side!==side)).forEach(p=>{if(!se
 return out;
 }
 /* Буфор з магазину: люди, яких магазин відправив на червону сторону 🟥 — автоматично в ранкову зміну червоної сторони, забрати не можна */
-let BUF={};
+let BUF={},ZAP={};
+const zapOn=(D,k)=>(ZAP[D]||[]).find(x=>cano(x.k)===cano(k));
 const bufOf=(side,t,D)=>side!=='w'?[]:(BUF[D]||[]).filter(x=>!x.tk&&(x.kr?t===shOf(D,'w'):t==='m')).map(x=>x.n+(x.kr?' -mag':'')),bufTk=D=>(BUF[D]||[]).filter(x=>x.tk);
-function bufLoad(){LW.api({kind:'buf'}).then(j=>{const o=JSON.stringify(BUF);BUF=j.buf||{};if(JSON.stringify(BUF)!==o&&gd){if(S.gen.sh.some(h=>h.side==='w')){S.gen.sh=S.gen.sh.map(h=>h.side==='w'?Object.assign(gbuild(h.par,S.gen.d),{nid:h.nid}):h);gnotes();rn()}rgm()}}).catch(()=>{})}
+function bufLoad(){LW.api({kind:'buf'}).then(j=>{const o=JSON.stringify(BUF),oz=JSON.stringify(ZAP);BUF=j.buf||{};ZAP=j.zap||{};if(JSON.stringify(ZAP)!==oz){rhome();rw();if(gd)rgm()}if(JSON.stringify(BUF)!==o&&gd){if(S.gen.sh.some(h=>h.side==='w')){S.gen.sh=S.gen.sh.map(h=>h.side==='w'?Object.assign(gbuild(h.par,S.gen.d),{nid:h.nid}):h);gnotes();rn()}rgm()}}).catch(()=>{})}
 /* Є буфор, а червону ранкову ще не складали — додаємо її сама (лише буфор) */
 function bufDr(dr,D,L){if(dr.w||L.some(h=>h.side==='w'))return;const t=shOf(D,'w'),T=TM.w[t];if(!T||!(BUF[D]||[]).some(x=>!x.tk&&(x.kr||t==='m')))return;dr.w={side:'w',t,s:T[0],e:T[1],pin:[],man:''}}
 function gbuild(par,D){
@@ -763,7 +767,7 @@ const dis=p=>p.off||noMo(p,gd.t),hard=p=>noMo(p,gd.t);
 const wkm=isWkT(gd.t),bt=shOf(D,gd.side),mts=gmts(),mt=gmtCur();
 const mk=D.slice(0,7),SM=wstats(mk),DVm=dvAll(mk),cand=ppl.filter(p=>!dis(p)),avg=cand.length?cand.reduce((a,p)=>a+((SM[p.key]||{h:0}).h),0)/cand.length:0;
 const hl=p=>!dis(p)&&((DVm[p.key]||[]).length>0||((SM[p.key]||{h:0}).h<avg-0.01));
-const chp=p=>{const on=gd.pin.includes(p.key)&&!dis(p);return '<button class="gp'+(on?' on':'')+(bwk(p.key)?' wk':'')+(!on&&!bwk(p.key)&&hl(p)?' hl':'')+(dis(p)?' x':'')+'" data-gk="'+esc(p.key)+'"'+(hard(p)?' disabled':'')+'>'+(gd.cf==='o:'+p.key?'⚠ Точно викликати? '+esc(p.name)+' — '+(p.lvt?'вже пішов о '+esc(p.lvt):p.off?'вихідний':'−'+p.oh+' год від координатора')+' · тапни ще раз':esc(p.name)+(p.lvt&&p.off?' · 🏠 пішов о '+esc(p.lvt):p.off?' · 🚫 вихідний':p.oh?' · −'+p.oh+' год':p.ovl?' · ✓ '+esc(p.ovl):'')+wkB(p.key)+(paOf(p.key)?' 👥':'')+(p.lider?' · Lider':'')+(p.mo?' · ранкові':'')+' · '+f((SM[p.key]||{h:0}).h)+' год')+'</button>'};
+const chp=p=>{const on=gd.pin.includes(p.key)&&!dis(p);return '<button class="gp'+(on?' on':'')+(bwk(p.key)?' wk':'')+(!on&&!bwk(p.key)&&hl(p)?' hl':'')+(dis(p)?' x':'')+'" data-gk="'+esc(p.key)+'"'+(hard(p)?' disabled':'')+'>'+(gd.cf==='o:'+p.key?'⚠ Точно викликати? '+esc(p.name)+' — '+(p.mg?'він на магазині ('+esc(p.mg)+')':p.lvt?'вже пішов о '+esc(p.lvt):p.off?'вихідний':'−'+p.oh+' год від координатора')+' · тапни ще раз':esc(p.name)+(p.mg&&p.off?' · 🏪 '+esc(p.mg):p.lvt&&p.off?' · 🏠 пішов о '+esc(p.lvt):p.off?' · 🚫 вихідний':p.oh?' · −'+p.oh+' год':p.ovl?' · ✓ '+esc(p.ovl):'')+wkB(p.key)+(paOf(p.key)?' 👥':'')+(p.lider?' · Lider':'')+(p.mo?' · ранкові':'')+' · '+f((SM[p.key]||{h:0}).h)+' год')+'</button>'};
 const chips=own.length?own.map(chp).join(''):'<div class="empty">'+(hid?'Усіх уже вибрано':'У цій стороні немає працівників')+'</div>';
 const chipsO=oth.map(chp).join(''),chipsW=wkp.map(chp).join('');
 const cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!dis(p))).length;
@@ -924,4 +928,4 @@ $('#hdt').onchange=()=>{hsel.clear();rhome()};
 $('#htd').onclick=()=>{$('#hdt').value=td();hsel.clear();rhome()};
 if(!$('#hdt').value)$('#hdt').value=td();
 lsCheck();
-rhome();rn();rw();
+rhome();rn();rw();bufLoad();
