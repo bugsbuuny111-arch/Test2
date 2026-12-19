@@ -107,6 +107,8 @@ const sib=D=>S.n.filter(n=>nd(n)===D).sort((a,b)=>startOf(a)-startOf(b)||a.id-b.
 function noteSide(n){if(n.mt){const ks=Object.keys(n.mt);if(ks.length===1)return ks[0]}const m=title(n).match(/^\s*([zw])\b/i);if(m)return m[1].toLowerCase();for(const r of pn(n)){if(r.k==='i'){const ss=sidesOf(cano(pw(r.x).key));if(ss.length===1)return ss[0]}}return ''}
 const plabel=n=>{if(n.mt){const ks=['z','w'].filter(k=>n.mt[k]);return ks.map(k=>SIDE[k].e).join('')+' '+[...new Set(ks.map(k=>n.mt[k].t))].map(t=>SHN[t]).join('/')}const m=title(n).match(RGX),r=m?m[0].replace(/\s+/g,''):title(n),s=noteSide(n);return (s?SIDE[s].s+' ':'')+r};
 function rn(){
+/* нотатку щойно видалили (інший акаунт / синхронізація) — повертаємось до списку */
+if(cur!==null&&!note()){cur=null;ed=false}
 $('#nl').hidden=cur!==null;$('#nv').hidden=cur===null;
 if(cur===null){
 const D=[...new Set(S.n.map(nd))].sort().reverse();
@@ -140,9 +142,9 @@ if(b.dataset.p==='+'){const n={id:Date.now(),t:'',c:{},a:{},d:nd(note())};S.n.pu
 cur=+b.dataset.p;ed=false;rn()};
 const backNote=()=>{cur=null;ed=false;rn();rw();window.scrollTo(0,nsy)};
 $('#bk').onclick=backNote;
-$('#ed').onclick=()=>{ed=!ed;if(ed)$('#ta').value=note().t;rn();if(ed)$('#ta').focus();else rw()};
-$('#ta').oninput=e=>{note().t=e.target.value;save()};
-$('#nd').onchange=e=>{if(e.target.value){note().d=e.target.value;save();rn()}};
+$('#ed').onclick=()=>{if(!note()){cur=null;ed=false;rn();return}ed=!ed;if(ed)$('#ta').value=note().t;rn();if(ed)$('#ta').focus();else rw()};
+$('#ta').oninput=e=>{(note()||{}).t=e.target.value;save()};
+$('#nd').onchange=e=>{if(e.target.value){(note()||{}).d=e.target.value;save();rn()}};
 $('#nb').onclick=e=>{
 const o=e.target.closest('.ni');if(!o)return;
 const n=note(),k=o.dataset.k;
@@ -772,7 +774,7 @@ const chips=own.length?own.map(chp).join(''):'<div class="empty">'+(hid?'Усі�
 const chipsO=oth.map(chp).join(''),chipsW=wkp.map(chp).join('');
 const cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!dis(p))).length;
 const leg='<div class="pr"><span style="color:var(--ac)">●</span> Оранжеве — варто викликати: менше годин за місяць, ніж у середньому, або є відоволовування.'+(hid?' Приховано '+hid+': вже вибрані на іншу сторону чи зміну.':'')+'</div>';
-const cards=L.map((h,i)=>'<div class="card"><h2>'+(isWkT(h.t)?'🔵 ':SIDE[h.side].e+' '+SIDE[h.side].s+' · ')+esc(SHN[h.t])+' '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+(((S.gen.ord||{})[h.side])?' з '+S.gen.ord[h.side]:'')+'</span></h2>'+(()=>{let iw=false;return nl(h).filter(Boolean).map(x=>{const hd=!/^\d+\. /.test(x);if(hd)iw=true;return '<div class="it" style="padding:7px 0"><div'+(hd?' class="wkt"':iw?' class="wkn"':'')+'>'+esc(x)+'</div></div>'}).join('')})()+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+(h.mop&&h.mop.length?'<div class="empty rd">Тільки ранкові, не додано: '+h.mop.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">📤 Опублікувати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
+const cards=L.map((h,i)=>'<div class="card"><h2>'+(isWkT(h.t)?'🔵 ':SIDE[h.side].e+' '+SIDE[h.side].s+' · ')+esc(SHN[h.t])+' '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+(((S.gen.ord||{})[h.side])?' з '+S.gen.ord[h.side]:'')+'</span></h2>'+(()=>{let iw=false;return nl(h).filter(Boolean).map(x=>{const hd=!/^\d+\. /.test(x);if(hd)iw=true;return '<div class="it" style="padding:7px 0"><div'+(hd?' class="wkt"':iw?' class="wkn"':'')+'>'+esc(x)+'</div></div>'}).join('')})()+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+((()=>{const z=(h.keys||[]).map(k=>zapOn(D,k)).filter(Boolean);return z.length?'<div class="empty rd">🏪 Цього дня на магазині: '+z.map(x=>esc(x.n)+' ('+esc(x.g)+')').join(', ')+' — тапни ↻ або ✎, щоб прибрати</div>':''})())+(h.mop&&h.mop.length?'<div class="empty rd">Тільки ранкові, не додано: '+h.mop.map(esc).join(', ')+'</div>':'')+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">📤 Опублікувати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
 b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Зміна · '+fd(D)+'</b><button data-gx>×</button></div>'+cards
 +'<h3>'+(ed?'Редагувати зміну':L.length?'Ще одна зміна':'Нова зміна')+'</h3>'
 +(wkm?'<div class="sg">'+WKT.map(t=>'<button data-gt="'+t+'"'+(gd.t===t?' class="on"':'')+'>'+(wkDay(t)==='s'?'Сб':'Нд')+' '+(t[1]==='d'?'☀️ ранок':'🌙 ніч')+'</button>').join('')+'</div><div class="pr">🔵 Вікенд '+fd(wkSat(D))+'–'+fd(wdAdd(wkSat(D),1))+' · '+esc(SHN[gd.t])+' '+gd.s+'–'+gd.e+'. Сторона не потрібна — один список.</div>'

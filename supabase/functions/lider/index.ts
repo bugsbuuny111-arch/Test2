@@ -560,11 +560,11 @@ async function abNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | unde
 const FXR = /\(\s*(\d{1,2}(?::\d{2})?)\s*[-–]\s*(\d{1,2}(?::\d{2})?)\s*\)/;
 const prName = (x: string) => String(x || "").replace(FXR, " ").replace(/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g, " ").replace(/[-–—]\s*(lider|mag)\b/ig, " ").replace(/[-–—]\s*ранков\S*/i, " ").replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 // Для продукції: у які дні її люди на магазині (із впущання — з годинами, з генератора магазину — ще без годин)
-function zapOf(acc: string, rows: Rec[]) {
+function zapOf(acc: string, rows: Rec[], own?: Set<string>) {
   const out: Rec = {}, now = new Date(), from = isoDay(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))), y = isoDay(new Date(Date.now() - 864e5));
   for (const r of rows) {
     const d = r.data || {}, zp = (d.zp && typeof d.zp === "object" ? d.zp : {}) as Rec, zd = (d.zd && typeof d.zd === "object" ? d.zd : {}) as Rec;
-    const ks = Object.keys(zp).filter((k) => zp[k]?.g === acc), lab = GRP_NAME[r.grp] || r.grp;
+    const ks = Object.keys(zp).filter((k) => own ? own.has(k) : zp[k]?.g === acc), lab = GRP_NAME[r.grp] || r.grp;
     if (!ks.length) continue;
     const add = (D: string, k: string, h: number) => {
       const L = out[D] = out[D] || [], ex = L.find((x: Rec) => x.k === k);
@@ -606,14 +606,46 @@ function fxHand(d: Rec | null | undefined, grp: string) {
   }
   return out;
 }
+const gensOf = (d: Rec | null | undefined) => (d ? [d.gen, ...Object.values(d.gh || {})] : []).filter((g: Rec) => g && typeof g === "object" && DAY.test(String(g.d || "")) && Array.isArray(g.sh)) as Rec[];
+// Магазин ставить людину з продукції (група «Запас») на зміну — лідеру тієї зміни продукції сповіщення
+function zpShifts(d: Rec | null | undefined) {
+  const out: Rec[] = [], zp = (d?.zp && typeof d.zp === "object" ? d.zp : {}) as Rec, T = isoDay(new Date());
+  if (!Object.keys(zp).length) return out;
+  for (const g of gensOf(d)) {
+    if (g.d < T) continue;
+    for (const h of g.sh) for (const nm of Array.isArray(h?.names) ? h.names : []) {
+      const k = prName(String(nm || "")).toLowerCase();
+      if (zp[k]?.g && !out.some((x) => x.d === g.d && x.k === k)) out.push({ d: g.d, k, n: String(zp[k].n || k), s: String(h.s || ""), e: String(h.e || ""), pr: zp[k].g });
+    }
+  }
+  return out;
+}
+async function zpNotify(grp: string, before: Rec | null | undefined, after: Rec | null | undefined) {
+  try {
+    const id = (x: Rec) => x.d + "|" + x.k, A = zpShifts(before), B = zpShifts(after), days = new Set(gensOf(after).map((g) => g.d));
+    const wa = new Set(A.map(id)), no = new Set(B.map(id));
+    const hm = (t: string) => t.replace(/^0/, "").replace(/:00$/, "");
+    for (const pr of new Set([...A, ...B].map((x) => x.pr as string))) {
+      const nw = B.filter((x) => x.pr === pr && !wa.has(id(x))), gone = A.filter((x) => x.pr === pr && !no.has(id(x)) && days.has(x.d));
+      if (!nw.length && !gone.length) continue;
+      const t = (nw.length ? `🏪 <b>${esc(GRP_NAME[grp] || grp)}</b> бере з продукції на запас:\n${nw.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, ${hm(x.s)}–${hm(x.e)}`).join("\n")}\nУ генераторі продукції на цей день він позначений 🏪; якщо вже стоїть у твоєму списку — прибери.` : "")
+        + (gone.length ? (nw.length ? "\n\n" : "") + `↩ <b>${esc(GRP_NAME[grp] || grp)}</b> вже не бере:\n${gone.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}`).join("\n")}` : "");
+      await notifyPlaces([pr], t);
+    }
+  } catch (e) { console.error("zpNotify", e); }
+}
 async function fxNotify(grp: string, before: Rec | null | undefined, after: Rec | null | undefined) {
   try {
     const to = OTHER[grp];
     if (!to) return;
-    const was = new Set(fxHand(before, grp).map((x) => x.d + "|" + x.k + "|" + x.s)), nw = fxHand(after, grp).filter((x) => !was.has(x.d + "|" + x.k + "|" + x.s));
-    if (!nw.length) return;
-    const L = nw.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, у тебе ${x.s.replace(/^0/, "")}–${x.e.replace(/^0/, "")}`);
-    await notifyPlaces([to], `🔁 <b>${esc(GRP_NAME[grp] || grp)}</b> поставив на зміну людей з годинами до кінця дня:\n${L.join("\n")}\nВони автоматично будуть у твоєму списку на цю зміну.`);
+    const id = (x: Rec) => x.d + "|" + x.k + "|" + x.s, A = fxHand(before, grp), B = fxHand(after, grp);
+    const was = new Set(A.map(id)), now = new Set(B.map(id)), days = new Set(gensOf(after).map((g) => g.d));
+    const nw = B.filter((x) => !was.has(id(x))), gone = A.filter((x) => !now.has(id(x)) && days.has(x.d) && x.d >= isoDay(new Date()));
+    const hm = (t: string) => t.replace(/^0/, "").replace(/:00$/, "");
+    const L = nw.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, у тебе ${hm(x.s)}–${hm(x.e)}`), G = gone.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, ${hm(x.s)}–${hm(x.e)}`);
+    const t = (L.length ? `🔁 <b>${esc(GRP_NAME[grp] || grp)}</b> поставив на зміну людей з годинами до кінця дня:\n${L.join("\n")}\nВони автоматично будуть у твоєму списку на цю зміну (якщо список уже готовий — бот додасть їх сам).` : "")
+      + (G.length ? (L.length ? "\n\n" : "") + `❌ <b>${esc(GRP_NAME[grp] || grp)}</b> зняв зі зміни — у тебе їх більше не буде:\n${G.join("\n")}` : "");
+    if (t) await notifyPlaces([to], t);
   } catch (e) { console.error("fxNotify", e); }
 }
 // Буфер, забраний магазином: lw_conf buftk = {D: {ім'я: {g, st, why}}}
@@ -1326,7 +1358,7 @@ Deno.serve(async (req) => {
       if (empty) return json({ rev: rev + 1, srev, sprev: srev, reload: fix || undefined });
       const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
       if (error) throw error;
-      if (sp.set && ("gen" in sp.set || "gh" in sp.set)) await fxNotify(grp, sh?.data, { ...(sh?.data || {}), ...sp.set });
+      if (sp.set && ("gen" in sp.set || "gh" in sp.set)) { const nd = { ...(sh?.data || {}), ...sp.set }; await fxNotify(grp, sh?.data, nd); await zpNotify(grp, sh?.data, nd); }
       const nN = Array.isArray(sp.nu) ? sp.nu : Array.isArray(sp.set?.n) ? sp.set.n : null;
       if (nN) { await abNotify(grp, sh?.data?.n, nN); await leftNotify(grp, sh?.data?.n, nN); }
       const x = Array.isArray(r) ? r[0] : r;
@@ -1393,7 +1425,10 @@ Deno.serve(async (req) => {
         }
         const tk = await bufTaken();
         for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
-        return json({ buf, zap: zapOf(s.acc, rows || []) });
+        // людину рахуємо тій зміні продукції, у чиєму списку вона зараз (могла перейти в іншу зміну)
+        const { data: me } = await sb.from("lw_state").select("data").eq("acc", s.acc).maybeSingle();
+        const own = new Set(String(me?.data?.w || "").split("\n").map((l) => l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/)).filter(Boolean).map((m) => prName(m![2]).toLowerCase()));
+        return json({ buf, zap: zapOf(s.acc, rows || [], own) });
       }
       case "fxh": {
         // Хто з іншого магазину переходить до мене (14-18 там → 18-22 у мене)
