@@ -671,8 +671,10 @@ const man=par.man.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).concat(hoM).
 const R=pin;
 return{s:par.s,e:par.e,n:R.length+man.length,par,ho:HK.map(x=>x.k),keys:R.map(p=>p.key),man,names:R.map(p=>p.name+(p.fx?' ('+p.fx+')':'')+(p.lider?' -Lider':'')).concat(man),pkeys:prd.map(p=>p.key),pn:prd.map(p=>p.name).concat(pm),miss:0,over:0,offp};
 }
-/* Чергування по тижнях (пн–нд): тиждень 9.11.2026 = 18-22 → 22-6, наступний = 6-14 → 14-18, і так далі */
-const wkp=D=>{const[y,m,d]=D.split('-').map(Number);const n=Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2026,10,9))/864e5/7);return((n%2)+2)%2===0?[['18:00','22:00'],['22:00','06:00']]:[['06:00','14:00'],['14:00','18:00']]};
+/* Чергування по тижнях (пн–нд), Магазин 1: тиждень 9.11.2026 = 18-22 → 22-6, наступний = 6-14 → 14-18, і так далі */
+/* Магазин 2 — навпаки: коли Магазин 1 у нічну (з 21.12.2026), Магазин 2 — 6-14 → 14-18 */
+const isM2=()=>!!(LW.me&&/^m2/.test(String(LW.me.acc||LW.me.role||'')));
+const wkp=D=>{const[y,m,d]=D.split('-').map(Number);const n=Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2026,10,9))/864e5/7)+(isM2()?1:0);return((n%2)+2)%2===0?[['18:00','22:00'],['22:00','06:00']]:[['06:00','14:00'],['14:00','18:00']]};
 function gdraft(){
 const L=S.gen.sh,l=L[L.length-1],P=S.gen.d?wkp(S.gen.d):[['06:00','14:00'],['14:00','18:00']];
 if(!l)return{s:P[0][0],e:P[0][1],mode:'carry',pin:MAND.slice(),man:'',pk:[],pm:'',po:false};
