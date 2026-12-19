@@ -12,6 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 //  у lw_state акаунта — лише «Мої години» (ключі PERS). save: data — особисте, sp — зміни спільного.
 //  {kind:'group'|'gsend', token, text}    — Telegram-група магазину (/group у групі): назва / надіслати список
 //  {kind:'pdf', token, name, b64}          — надіслати PDF-звіт у чат з ботом
+//  {kind:'fxh'|'fx_add', token}          — люди з фіксованими годинами «(14-22)»: перехід з 14-18 одного магазину в 18-22 іншого
 //  {kind:'prl', token}                    — магазин: люди всіх змін продукції (для групи «Запас»); buf віддає продукції ще й zap — дні її людей на магазині
 //  Координатор (роль co, koordynator.html): co_load — люди (з впущанням для статистики) і вихідні всіх магазинів і змін;
 //  co_off / co_w / co_p — вихідний людини, склад людей місця, дані людини (камізелька, шафка, EJE, BHP). Записує прямо в дані
@@ -556,7 +557,8 @@ async function abNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | unde
   } catch (e) { console.error("abNotify", e); }
 }
 // Запас магазину з продукції: data.zp = {ключ: {g: 'pr-a', n, s}}, data.zd = {ключ: {D: годин}} (рахує магазин)
-const prName = (x: string) => String(x || "").replace(/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g, " ").replace(/[-–—]\s*(lider|mag)\b/ig, " ").replace(/[-–—]\s*ранков\S*/i, " ").replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+const FXR = /\(\s*(\d{1,2}(?::\d{2})?)\s*[-–]\s*(\d{1,2}(?::\d{2})?)\s*\)/;
+const prName = (x: string) => String(x || "").replace(FXR, " ").replace(/\b\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\b/g, " ").replace(/[-–—]\s*(lider|mag)\b/ig, " ").replace(/[-–—]\s*ранков\S*/i, " ").replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
 // Для продукції: у які дні її люди на магазині (із впущання — з годинами, з генератора магазину — ще без годин)
 function zapOf(acc: string, rows: Rec[]) {
   const out: Rec = {}, now = new Date(), from = isoDay(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))), y = isoDay(new Date(Date.now() - 864e5));
@@ -575,6 +577,44 @@ function zapOf(acc: string, rows: Rec[]) {
     }
   }
   return out;
+}
+// Люди з фіксованими годинами, напр. «Ivanov Petro (14-22)»: магазин ставить на 14-18 — далі 18-22 в іншому магазині
+const fxMin = (t: string) => { const [h, m] = t.split(":").map(Number); return ((h || 0) % 24) * 60 + (m || 0); };
+const fxT = (t: string) => { const m = fxMin(t); return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const OTHER: Rec = { m1: "m2", m2: "m1" };
+function fxHand(d: Rec | null | undefined, grp: string) {
+  const out: Rec[] = [], y = isoDay(new Date(Date.now() - 864e5));
+  if (!d) return out;
+  for (const g of [d.gen, ...Object.values(d.gh || {})] as Rec[]) {
+    if (!g || typeof g !== "object" || !DAY.test(String(g.d || "")) || g.d < y || !Array.isArray(g.sh)) continue;
+    for (const h of g.sh) {
+      if (!h || typeof h.s !== "string" || typeof h.e !== "string") continue;
+      for (const nm of Array.isArray(h.names) ? h.names : []) {
+        const m = String(nm || "").match(FXR);
+        if (!m) continue;
+        const a = fxMin(m[1]), b0 = fxMin(m[2]), b = b0 <= a ? b0 + 1440 : b0;
+        let s0 = fxMin(h.s), e0 = fxMin(h.e);
+        if (s0 < a) s0 += 1440;
+        if (e0 <= s0) e0 += 1440;
+        if (s0 < a || s0 >= b || e0 >= b) continue;
+        const e = fxT(h.e);
+        if (g.sh.some((x: Rec) => x !== h && fxT(String(x?.s || "0")) === e && (x.names || []).some((q: string) => prName(q).toLowerCase() === prName(nm).toLowerCase()))) continue;
+        const k = prName(nm).toLowerCase(), n = String(nm).replace(/\s*[-–—]\s*lider\s*$/i, "").trim().slice(0, 140);
+        if (!out.some((x) => x.d === g.d && x.k === k)) out.push({ d: g.d, k, n, from: fxT(h.s), s: e, e: fxT(m[2]), g: GRP_NAME[grp] || grp });
+      }
+    }
+  }
+  return out;
+}
+async function fxNotify(grp: string, before: Rec | null | undefined, after: Rec | null | undefined) {
+  try {
+    const to = OTHER[grp];
+    if (!to) return;
+    const was = new Set(fxHand(before, grp).map((x) => x.d + "|" + x.k + "|" + x.s)), nw = fxHand(after, grp).filter((x) => !was.has(x.d + "|" + x.k + "|" + x.s));
+    if (!nw.length) return;
+    const L = nw.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, у тебе ${x.s.replace(/^0/, "")}–${x.e.replace(/^0/, "")}`);
+    await notifyPlaces([to], `🔁 <b>${esc(GRP_NAME[grp] || grp)}</b> поставив на зміну людей з годинами до кінця дня:\n${L.join("\n")}\nВони автоматично будуть у твоєму списку на цю зміну.`);
+  } catch (e) { console.error("fxNotify", e); }
 }
 // Буфер, забраний магазином: lw_conf buftk = {D: {ім'я: {g, st, why}}}
 async function bufTaken(): Promise<Rec> {
@@ -1286,6 +1326,7 @@ Deno.serve(async (req) => {
       if (empty) return json({ rev: rev + 1, srev, sprev: srev, reload: fix || undefined });
       const { data: r, error } = await sb.rpc("lw_shared_patch", { p_grp: grp, p_patch: sp });
       if (error) throw error;
+      if (sp.set && ("gen" in sp.set || "gh" in sp.set)) await fxNotify(grp, sh?.data, { ...(sh?.data || {}), ...sp.set });
       const nN = Array.isArray(sp.nu) ? sp.nu : Array.isArray(sp.set?.n) ? sp.set.n : null;
       if (nN) { await abNotify(grp, sh?.data?.n, nN); await leftNotify(grp, sh?.data?.n, nN); }
       const x = Array.isArray(r) ? r[0] : r;
@@ -1353,6 +1394,44 @@ Deno.serve(async (req) => {
         const tk = await bufTaken();
         for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
         return json({ buf, zap: zapOf(s.acc, rows || []) });
+      }
+      case "fxh": {
+        // Хто з іншого магазину переходить до мене (14-18 там → 18-22 у мене)
+        const a = await account(s.acc), to = a?.grp ? OTHER[a.grp] : null;
+        if (!to) return json({ ho: {} });
+        const { data: r } = await sb.from("lw_shared").select("data").eq("grp", to).maybeSingle();
+        const ho: Rec = {};
+        for (const x of fxHand(r?.data, to)) (ho[x.d] = ho[x.d] || []).push(x);
+        return json({ ho });
+      }
+      case "fx_add": {
+        // Людина з фіксованими годинами має бути в списках обох магазинів: додати / оновити години в іншому
+        const a = await account(s.acc), to = a?.grp ? OTHER[a.grp] : null, p = to ? placeOf(to) : null;
+        const name = prName(String(body.name || "")), fm = String(body.fx || "").match(/^(\d{1,2}(?::\d{2})?)-(\d{1,2}(?::\d{2})?)$/);
+        if (!p || !name) return json({ error: "bad data" }, 400);
+        const k = name.toLowerCase(), fx = fm ? ` (${fm[1]}-${fm[2]})` : "";
+        let added = false, changed = false;
+        await placeMod(p, (d, co, next) => {
+          const L = String(d.w || "").split("\n");
+          const i = L.findIndex((l) => { const m = l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/); return !!m && prName(m[2]).toLowerCase() === k; });
+          if (i >= 0) {
+            const nl = L[i].replace(FXR, " ").replace(/\s+$/, "").replace(/\s{2,}/g, " ") + fx;
+            if (nl === L[i]) return false;
+            L[i] = nl; changed = true;
+          } else {
+            if (!fx) return false;
+            let ins = L.length, h = -1;
+            for (let j = 0; j < L.length; j++) { const l = L[j].trim(); if (!l) continue; if (/^\s*\d+\s*[.)]/.test(l)) { if (h >= 0) ins = j + 1; } else if (h < 0) h = j; else break; }
+            if (h < 0) ins = L.length;
+            L.splice(ins, 0, "0. " + name + fx);
+            let c = 0; for (let j = 0; j < L.length; j++) { const m = L[j].match(/^\s*(\d+)\s*[.)]\s*(.+)$/); if (m) L[j] = (++c) + ". " + m[2]; }
+            if (!d.ad || typeof d.ad !== "object") d.ad = {};
+            d.ad[k] = isoDay(new Date()); added = true;
+          }
+          d.w = L.join("\n"); co.wrev = next;
+        });
+        if (added || changed) await notifyPlaces([to], `👤 <b>${esc(GRP_NAME[a!.grp!] || "")}</b> ${added ? "додав у твій список" : "змінив години"}: ${esc(name)}${esc(fx) || " (без обмежень)"}`);
+        return json({ ok: true, added, changed });
       }
       case "prl": {
         // Магазин бере людей з продукції в групу «Запас»: список усіх змін продукції

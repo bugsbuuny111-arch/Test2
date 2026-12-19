@@ -6,7 +6,7 @@ const fd=d=>+d.slice(8)+'.'+d.slice(5,7);
 const dAdd=(d,n)=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()+n);return iso(x)};
 const NUM=/^\s*(\d+)\s*[.)]\s*(.+)$/,DRE=/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g;
 /* Ключ людини — такий самий, як у застосунках лідерів (ім’я без дат і позначок, малими літерами) */
-function pw(x){let s=x.replace(DRE,' ');const lider=/[-–—]\s*lider\b/i.test(s);
+function pw(x){let s=x.replace(/\(\s*\d{1,2}(?::\d{2})?\s*[-–]\s*\d{1,2}(?::\d{2})?\s*\)/,' ').replace(DRE,' ');const lider=/[-–—]\s*lider\b/i.test(s);
 s=s.replace(/[-–—]\s*lider\b/i,' ').replace(/[-–—]\s*mag\b/i,' ').replace(/[-–—]\s*ранков\S*/i,' ').replace(/[-–—]\s*(?:приписан|приписк)\S*\s+\S+/i,' ').replace(/\b(zwr|skaner|pal|fg)\b/ig,' ').replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim();
 return{name:s,lider,key:s.toLowerCase()}}
 /* Буфер магазину: рядок у розділі «Продукція…» впущання магазину. Якщо лідер дав йому становісько (skaner, zwr, pal…) — людина лишилась на магазині */

@@ -73,7 +73,7 @@ const pn=n=>parse(n.t,0,n.mt);
 const DRE=/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g;
 function pw(x){
 const dates=[];
-let s=x.replace(DRE,(m,d,mo,y)=>{dates.push({d:+d,m:+mo,y:y?(+y<100?2000+ +y:+y):0,t:d+'.'+mo});return ' '});
+let s=x.replace(/\(\s*\d{1,2}(?::\d{2})?\s*[-–]\s*\d{1,2}(?::\d{2})?\s*\)/,' ').replace(DRE,(m,d,mo,y)=>{dates.push({d:+d,m:+mo,y:y?(+y<100?2000+ +y:+y):0,t:d+'.'+mo});return ' '});
 const lider=/[-–—]\s*lider\b/i.test(s);
 const mo=/[-–—]\s*ранков\S*/i.test(s);
 const tg=s.match(/[-–—]\s*(?:приписан|приписк)\S*\s+(\S+)/i);
