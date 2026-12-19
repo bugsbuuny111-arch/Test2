@@ -255,23 +255,32 @@ async function viberConnect(chat: number, a: Acc, g: string, token: string) {
 }
 const CHG = "Зміни ‼️";
 type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | null;
-async function sendViber(grp: string, text: string, prev: Prev) {
+// Адміни Viber-каналу: від імені будь-кого з них можна публікувати (ім'я й фото в пості — його)
+// deno-lint-ignore no-explicit-any
+async function vAdmins(grp: string): Promise<{ id: string; name: string; role: string }[]> {
+  const { data: v } = await sb.from("lw_viber").select("token").eq("grp", grp).maybeSingle();
+  if (!v) return [];
+  const info = await vb(v.token, "get_account_info", {});
+  // deno-lint-ignore no-explicit-any
+  return info.status === 0 ? (info.members || []).filter((m: any) => m?.id && (m.role === "superadmin" || m.role === "admin")).map((m: any) => ({ id: String(m.id), name: String(m.name || ""), role: String(m.role) })) : [];
+}
+async function sendViber(grp: string, text: string, prev: Prev, from = "") {
   const { data: v } = await sb.from("lw_viber").select("token, from_id, name").eq("grp", grp).maybeSingle();
   if (!v) return null;
   // Viber не дає боту каналу редагувати чи видаляти пости (API вміє лише публікувати) — новий список з позначкою в кінці
-  const r = await vb(v.token, "post", { from: v.from_id, type: "text", text: prev ? text.slice(0, 6980) + "\n\n" + CHG : text.slice(0, 7000) });
+  const r = await vb(v.token, "post", { from: from || v.from_id, type: "text", text: prev ? text.slice(0, 6980) + "\n\n" + CHG : text.slice(0, 7000) });
   return r.status === 0 ? { ok: true } : { error: "Viber: " + (r.status_message || r.status) };
 }
 // key — день і зміна генератора: повторне надсилання того самого списку зі змінами
 // редагує повідомлення в Telegram і відповідає на нього «Зміни ‼️», у Viber — новий пост
-async function sendGroup(grp: string, text: string, key = "") {
+async function sendGroup(grp: string, text: string, key = "", from = "") {
   let prev: Prev = null;
   if (key) {
     const { data } = await sb.from("lw_posts").select("text, tg_chat, tg_msg").eq("grp", grp).eq("key", key).maybeSingle();
     prev = data as Prev;
     if (prev && prev.text === text) return { ok: true, same: true };
   }
-  const [t, v] = await Promise.all([sendTg(grp, text, prev), sendViber(grp, text, prev)]);
+  const [t, v] = await Promise.all([sendTg(grp, text, prev), sendViber(grp, text, prev, from)]);
   if (!t && !v) return { none: true };
   const sent = [t?.ok && "Telegram", v?.ok && "Viber"].filter(Boolean);
   const errs = [t?.error, v?.error].filter(Boolean);
@@ -1596,8 +1605,18 @@ Deno.serve(async (req) => {
         const a = await account(s.acc);
         const g = chanOf(a);
         if (!g) return json({ ch: null, name: "", viber: "", tg: "" });
-        const [{ data: v }, { data: t }] = await Promise.all([sb.from("lw_viber").select("name").eq("grp", g).maybeSingle(), sb.from("lw_groups").select("title").eq("grp", g).maybeSingle()]);
-        return json({ ch: g, name: CH_NAME[g], viber: v ? (v.name || "канал") : "", tg: t ? (t.title || "група") : "" });
+        const [{ data: v }, { data: t }, { data: f }, adm] = await Promise.all([sb.from("lw_viber").select("name, from_id").eq("grp", g).maybeSingle(), sb.from("lw_groups").select("title").eq("grp", g).maybeSingle(), sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).maybeSingle(), vAdmins(g).catch(() => [])]);
+        const cur = f && f.grp === g && adm.some((m) => m.id === f.from_id) ? f.from_id : (v?.from_id || "");
+        return json({ ch: g, name: CH_NAME[g], viber: v ? (v.name || "канал") : "", tg: t ? (t.title || "група") : "", admins: adm.map((m) => ({ id: m.id, name: m.name, sa: m.role === "superadmin" })), from: cur });
+      }
+      case "gfrom": {
+        const a = await account(s.acc);
+        const g = chanOf(a);
+        if (!g) return json({ error: "forbidden" }, 403);
+        const id = String(body.from || ""), m = (await vAdmins(g)).find((x) => x.id === id);
+        if (!m) return json({ error: "Цей обліковий запис не є адміном Viber-каналу" }, 400);
+        await sb.from("lw_vfrom").upsert({ acc: s.acc, grp: g, from_id: id, name: m.name, updated_at: new Date().toISOString() });
+        return json({ ok: true, name: m.name });
       }
       case "gsend": {
         const a = await account(s.acc);
@@ -1607,7 +1626,8 @@ Deno.serve(async (req) => {
         const text = String(body.text || "").trim();
         if (!text) return json({ error: "empty" }, 400);
         if (text.length > 30000) return json({ error: "too big" }, 413);
-        const r = await sendGroup(g, text, String(body.key || "").slice(0, 80));
+        const { data: f } = await sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).maybeSingle();
+        const r = await sendGroup(g, text, String(body.key || "").slice(0, 80), f && f.grp === g ? f.from_id : "");
         return json(r, r.error ? 502 : 200);
       }
       case "pdf": {
