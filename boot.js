@@ -84,7 +84,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=46':'app.js?v=34';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=47':'app.js?v=35';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -227,6 +227,23 @@ if(j.same)toast('Цей список уже надіслано — змін не
 else if(j.none){if(!pr&&!gHint){gHint=true;toast('Групу не привʼязано: додай бота в групу магазину і напиши там /group',4500)}}
 else toast(j.error||'Не вдалося надіслати в групу',4000)}catch(e){toast('Не вдалося надіслати в групу',3000)}}
 
+/* ───── «📤 Опублікувати у Вайбер»: показує, куди піде (лише канал своєї зміни / магазину), текст можна редагувати ───── */
+let DEST=null;
+async function dest(){if(DEST)return DEST;try{DEST=await call({kind:'gdest',token:tok})}catch(e){DEST=null}return DEST}
+function pub(text,key){if(!text)return;let m=el('#lwpub');
+if(!m){m=document.createElement('div');m.id='lwpub';const st=document.createElement('style');st.textContent='#lwpub{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;display:flex;align-items:flex-end;justify-content:center}#lwpub[hidden]{display:none}';document.head.appendChild(st);document.body.appendChild(m);
+m.addEventListener('click',async e=>{const b=e.target.closest('[data-pb]');if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}const v=b.dataset.pb,tx=el('#lwpt').value.trim();
+if(v==='x'){m.hidden=true;return}if(!tx){toast('Текст порожній');return}
+let ok=false;try{await navigator.clipboard.writeText(tx);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=tx;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}
+if(v==='cp'){toast(ok?'📋 Скопійовано':'Не вдалося скопіювати');m.hidden=true;return}
+m.hidden=true;toast('📤 Публікую…');gsend(tx,m.dataset.key)})}
+m.dataset.key=key||'';m.hidden=false;
+const sh=d=>{const has=d&&(d.viber||d.tg);el('#lwpd').innerHTML=!d?'<span style="color:var(--mu)">Перевіряю канал…</span>':'Куди: '+(d.viber?'<b>🟣 Viber «'+esc(d.viber)+'»</b>':'')+(d.tg?(d.viber?' + ':'')+'<b>✈️ Telegram «'+esc(d.tg)+'»</b>':'')+(has?'':'<b style="color:var(--rd)">канал не підключено</b> — текст лише скопіюється. Підключити: у боті <code>/viber ТОКЕН</code>')+'<br><small style="color:var(--mu)">Тільки '+esc(d.name||'')+' — у канали інших змін і магазинів не йде.</small>'};
+m.innerHTML='<div class="sh big"><h3>📤 Опублікувати у Вайбер</h3><div class="pr" id="lwpd"></div><div class="pr">Що публікується (можна редагувати):</div><textarea id="lwpt" rows="10" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;line-height:1.35;background:var(--c2,#242a2e);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:10px;resize:vertical"></textarea>'
++'<div class="pr" style="font-size:12px">Viber не дозволяє змінити вже опублікований пост — якщо цей список уже був, вийде новий пост з позначкою «Зміни ‼️».</div>'
++'<button class="btn full" data-pb="go" style="margin-top:6px">📤 Опублікувати у Вайбер</button><div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1" data-pb="cp">📋 Лише скопіювати</button><button class="btn sec" style="flex:1" data-pb="x">Скасувати</button></div></div>';
+el('#lwpt').value=text;sh(DEST);if(!DEST)dest().then(d=>{if(!m.hidden)sh(d||{name:'', viber:'',tg:''})})}
+
 setTimeout(boot,0);
 async function api(body){return call(Object.assign({token:tok},body))}
 /* «🏠 Пішов раніше о HH:MM»: спільне вікно для магазину й продукції; координатор отримує сповіщення з сервера після збереження */
@@ -280,5 +297,5 @@ const d=e.target.closest('[data-ivq]');if(d){keepNum();const[id,v]=d.dataset.ivq
 const s=e.target.closest('[data-ivs]');if(s&&!busy){keepNum();const rp=I.filter(x=>C[x.id]&&curOf(x)&&C[x.id].num&&C[x.id].num!==curOf(x)).map(x=>(x.t==='key'?'ключ ':'камізельку ')+(curOf(x)==='Lider'?'Лідер':'№'+curOf(x))+' → '+(C[x.id].num==='Lider'?'Лідер':'№'+C[x.id].num));if(rp.length&&!confirm(name+' вже має '+rp.join(', ')+'.\nЗамінити в картці?'))return;const L=I.filter(x=>C[x.id]).map(x=>({id:x.id,size:C[x.id].size,q:C[x.id].q,num:C[x.id].num}));busy=true;s.disabled=true;s.textContent='Видаю…';
 try{const j=await api({kind:'inv_give',to:name,lines:L});close();toast('✓ Видано '+j.n+' · координатора повідомлено',3500);if(o.done)o.done(j)}catch(err){busy=false;toast(err.message,4000);R()}}};
 try{I=(await api({kind:'inv'})).items||[];if(!shop)I=I.map(x=>x);R()}catch(err){close();toast(err.message,4000)}}
-return{api,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend};
+return{api,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend,pub};
 })();

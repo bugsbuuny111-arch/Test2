@@ -251,7 +251,7 @@ async function viberConnect(chat: number, a: Acc, g: string, token: string) {
   if (t.status !== 0) return show(chat, `❌ Тестове повідомлення не надіслалось (${esc(t.status_message || t.status)}).`);
   const up = await sb.from("lw_viber").upsert({ grp: g, token, from_id: sa.id, name: String(info.name || ""), by_acc: a.id, updated_at: new Date().toISOString() });
   if (up.error) throw up.error;
-  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g]}.\n` + (CO_CH.includes(g) ? `\nВідключити: /unviber ${g}` : `Після «Скопіювати» в генераторі змін список піде у Viber.\n\nВідключити: /unviber`));
+  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g]}.\n` + (CO_CH.includes(g) ? `\nВідключити: /unviber ${g}` : `Після «📤 Опублікувати у Вайбер» в генераторі змін список піде у цей канал.\n\nВідключити: /unviber`));
 }
 const CHG = "Зміни ‼️";
 type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | null;
@@ -1591,6 +1591,13 @@ Deno.serve(async (req) => {
         await sb.from("lw_sessions").delete().eq("token_hash", await sha(String(body.token)));
         if (s.tg_id) await sb.from("lw_links").delete().eq("tg_id", s.tg_id).eq("acc", s.acc);
         return json({ ok: true });
+      }
+      case "gdest": {
+        const a = await account(s.acc);
+        const g = chanOf(a);
+        if (!g) return json({ ch: null, name: "", viber: "", tg: "" });
+        const [{ data: v }, { data: t }] = await Promise.all([sb.from("lw_viber").select("name").eq("grp", g).maybeSingle(), sb.from("lw_groups").select("title").eq("grp", g).maybeSingle()]);
+        return json({ ch: g, name: CH_NAME[g], viber: v ? (v.name || "канал") : "", tg: t ? (t.title || "група") : "" });
       }
       case "gsend": {
         const a = await account(s.acc);

@@ -710,7 +710,7 @@ const ch=r=>ppl.filter(p=>p.res===r).map(p=>HOk.has(p.key)?'<button class="gp on
 const w7=ppl.filter(p=>p.s7&&!p.off&&(gd.pin.includes(p.key)||gd.pk.includes(p.key))),cnt=gd.pin.filter(k=>ppl.some(p=>p.key===k&&!offB(p))).length;
 const chp=ppl.filter(p=>!gd.pin.includes(p.key)).map(p=>'<button class="gp'+(gd.pk.includes(p.key)&&!p.off?' on':'')+(p.off?' x':'')+(p.s7&&!p.off?' r7':'')+'" data-gpk="'+esc(p.key)+'"'+(p.off?' disabled':'')+'>'+(gd.cf==='p:'+p.key?'⚠ Точно? '+esc(p.name)+' — '+p.s7+'-й день '+S7W()+' · тапни ще раз':esc(p.name)+(p.s7&&!p.off?' · '+p.s7+'-й день':''))+'</button>').join('');
 const pc=gd.pk.filter(k=>ppl.some(p=>p.key===k&&!p.off)).length,pt=pc+(gd.pm||'').split(/[,;\n]+/).filter(x=>x.trim()).length;
-const cards=L.map((h,i)=>'<div class="card"><h2>Magazyn '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+'</span></h2>'+gdh(i)+(i?'<div class="hd" style="margin-top:8px">Список зміни</div>':'')+h.names.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join('')+(h.pn&&h.pn.length?'<div class="hd" style="margin-top:8px">Продукція 🟥<span class="hb">'+h.pn.length+'</span></div>'+h.pn.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join(''):'')+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+hoNext(h)+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">Скопіювати</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
+const cards=L.map((h,i)=>'<div class="card"><h2>Magazyn '+tl(h.s)+'-'+tl(h.e)+'<span class="hb">'+h.names.length+'</span></h2>'+gdh(i)+(i?'<div class="hd" style="margin-top:8px">Список зміни</div>':'')+h.names.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join('')+(h.pn&&h.pn.length?'<div class="hd" style="margin-top:8px">Продукція 🟥<span class="hb">'+h.pn.length+'</span></div>'+h.pn.map((x,j)=>'<div class="it" style="padding:7px 0"><div>'+(j+1)+'. '+esc(x)+'</div></div>').join(''):'')+(h.offp.length?'<div class="empty rd">Вихідний, не додано: '+h.offp.map(esc).join(', ')+'</div>':'')+hoNext(h)+'<div class="cb2"><button class="btn" style="flex:1" data-gc="'+i+'">📤 Опублікувати у Вайбер</button><button class="btn sec" data-ge="'+i+'">✎</button>'+(i===last?'<button class="btn sec" data-gr>↻</button><button class="btn sec" data-gd>×</button>':'')+'</div></div>').join('');
 b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Magazyn · '+fd(D)+'</b><button data-gx>×</button></div>'+cards
 +'<h3>'+(ed?'Редагувати зміну':first?'Нова зміна':'Наступна зміна')+'</h3>'
 +(first||ed?'':'<div class="sg"><button data-gm="carry"'+(gd.mode==='carry'?' class="on"':'')+'>Залишити попередніх</button><button data-gm="fresh"'+(gd.mode==='fresh'?' class="on"':'')+'>Тільки Lider</button></div>')
@@ -722,7 +722,7 @@ b.innerHTML='<div class="sh big"><div class="mon"><b style="text-align:left">Mag
 +'<button class="btn '+(gd.po?'':'sec ')+'full" data-gpo style="margin-top:12px">🟥 Буфор на продукцію'+(pt?' · '+pt:'')+'</button>'
 +(gd.po?'<div class="pr" style="margin-top:10px">Буфор іде на червону сторону 🟥. Ці люди автоматично додадуться в список ранкової зміни продукції на '+fd(D)+' — лідер не зможе їх забрати.</div><label>Буфор · кого відправити · відмічено '+pc+'</label><div class="chips">'+chp+'</div><label>Ім’я та прізвище вручну (через кому)</label><input type="text" id="gpm" value="'+esc(gd.pm||'')+'" placeholder="Напр. Ivanov Petro">':'')
 +'<button class="btn full" data-go style="margin-top:12px">'+(ed?'Зберегти':'Згенерувати')+'</button>'
-+(L.length?'<div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1" data-gca>Весь день</button><button class="btn sec" style="flex:1;color:var(--rd)" data-gz>Почати заново</button></div>':'')+'</div>';
++(L.length?'<div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1" data-gca>📤 Весь день у Вайбер</button><button class="btn sec" style="flex:1;color:var(--rd)" data-gz>Почати заново</button></div>':'')+'</div>';
 b.firstChild.scrollTop=top?0:o;
 }
 $('#gen').onclick=()=>{const D=$('#wd').value;if(!D)return;if(dago(S.gen.c)>=2)S.gen={d:'',c:td(),sh:[]};if(S.gen.d!==D){if(S.gen.d&&S.gen.sh.length)S.gh[S.gen.d]=S.gen;S.gen=S.gh[D]||{d:D,c:td(),sh:[]};delete S.gh[D];save()}gd=gdraft();rgm(true);hoLoad()};
@@ -732,8 +732,8 @@ const t=e.target,b=t.closest('button');
 if(!b){if(!t.closest('.sh')){gd=null;rgm()}return}
 const a=n=>b.hasAttribute('data-'+n),L=S.gen.sh;let top=false;const pcf=gd.cf;gd.cf=null;
 if(a('gx')){gd=null;rgm();return}
-if(a('gc')){const h=L[+b.dataset.gc];gens(h);save();rn();const t=gcopy(h,+b.dataset.gc);cpBtn(b,t,'Скопіювати');if(LW.gsend)LW.gsend(t,(S.gen.d||td())+'|'+b.dataset.gc);return}
-if(a('gca')){L.forEach(h=>gens(h));save();rn();const t=L.map((h,i)=>gcopy(h,i)).join('\n\n');cpBtn(b,t,'Весь день');if(LW.gsend)LW.gsend(t,(S.gen.d||td())+'|all');return}
+if(a('gc')){const h=L[+b.dataset.gc];gens(h);save();rn();const t=gcopy(h,+b.dataset.gc);LW.pub(t,(S.gen.d||td())+'|'+b.dataset.gc);return}
+if(a('gca')){L.forEach(h=>gens(h));save();rn();const t=L.map((h,i)=>gcopy(h,i)).join('\n\n');LW.pub(t,(S.gen.d||td())+'|all');return}
 if(a('gk')){const k=b.dataset.gk,i=gd.pin.indexOf(k),pp=gpeople(S.gen.d).find(p=>p.key===k);
 if(i<0&&pp&&(pp.off||ohX(pp.oh,durH(gd.s,gd.e)))&&!ovOn(pp)){if(pcf!=='o:'+k){gd.cf='o:'+k;rgm();return}S.gen.ov=[...OVs(),k];save()}
 if(i<0&&pp&&pp.fx&&!fxIn(pp.fx,gd.s,gd.e)&&pcf!=='x:'+k){gd.cf='x:'+k;rgm();return}
