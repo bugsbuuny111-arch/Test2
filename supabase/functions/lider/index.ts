@@ -465,6 +465,25 @@ async function karaPut(L: Kara[]) {
   const r = await sb.from("lw_conf").upsert({ k: "kara", v: JSON.stringify(L.filter((x) => !x.to || x.to >= old)) });
   if (r.error) throw r.error;
 }
+// Zakaz з переведенням: людина стає своєю у зміні продукції — додаємо в «Червона сторона 🟥» (не буфер -mag)
+async function prAdd(pid: string, name: string, from: string) {
+  const p = placeOf(pid), nm = prName(name), k = nm.toLowerCase();
+  if (!p || !nm) return false;
+  let added = false;
+  await placeMod(p, (d, co, next) => {
+    const L = String(d.w || "").split("\n");
+    if (L.some((l) => { const m = l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/); return !!m && prName(m[2]).toLowerCase() === k; })) return false;
+    let h = L.findIndex((l) => l.trim() && !/^\s*\d+\s*[.)]/.test(l) && /червон/i.test(l)), ins = -1;
+    if (h < 0) { while (L.length && !L[L.length - 1].trim()) L.pop(); L.push("", "Червона сторона 🟥"); h = L.length - 1; }
+    ins = h + 1;
+    for (let j = h + 1; j < L.length; j++) { const l = L[j].trim(); if (!l) continue; if (/^\s*\d+\s*[.)]/.test(l)) ins = j + 1; else break; }
+    L.splice(ins, 0, "0. " + nm);
+    let c = 0; for (let j = 0; j < L.length; j++) { const m = L[j].match(/^\s*(\d+)\s*[.)]\s*(.+)$/); if (m) L[j] = (++c) + ". " + m[2]; }
+    if (!d.ad || typeof d.ad !== "object") d.ad = {};
+    d.ad[k] = from; d.w = L.join("\n"); co.wrev = next; added = true;
+  });
+  return added;
+}
 // Ключ людини в списку магазину — як у застосунку (без номера, дат, станції, -Lider)
 const skey = (x: string) => x.replace(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[-–—]\s*lider\b/i, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 const plToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
@@ -952,14 +971,15 @@ async function coApi(body: Rec) {
         });
         if (!del) await retAdd(id, key, name, "zakaz", snap || after);
         else { const L = await retGet(); const r = L.find((x) => !x.done && x.pl === id && x.key === key && x.why === "zakaz"); if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (zakaz скасовано)"; await retPut(L); } }
-        const K = (await karaGet()).filter((x) => !(x.zk && x.key === key && x.shop === id));
-        if (!del && PR_NAME[String(body.pr)]) K.push({ id: "k" + Date.now().toString(36), key, n: name, shop: id, pr: String(body.pr), from, to: "", zk: true });
-        await karaPut(K);
+        await karaPut((await karaGet()).filter((x) => !(x.zk && x.key === key && x.shop === id)));
       }
       const sent = await notifyPlaces(ids, del
         ? `✅ <b>Координатор зняв zakaz</b>\n${esc(name)} — знову може працювати на магазині. Додай у список, якщо треба.`
         : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.${PR_NAME[String(body.pr)] ? "\nПереведено на продукцію: " + PR_NAME[String(body.pr)] + "." : ""}\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: Працівники → «Здача речей».`);
-      if (!del && PR_NAME[String(body.pr)]) await notifyPlaces([String(body.pr)], `🚫 <b>Zakaz з магазину → на продукцію</b>\n${esc(name)} — з ${fdm(from)} працює у твоїй зміні на червоній стороні 🟥.\nУ списку буде автоматично з позначкою <b>-mag</b>.`);
+      if (!del && PR_NAME[String(body.pr)]) {
+        const added = await prAdd(String(body.pr), name, from);
+        await notifyPlaces([String(body.pr)], `🚫 <b>Zakaz з магазину → на продукцію</b>\n${esc(name)} — з ${fdm(from)} працює у твоїй зміні.\n${added ? "Додано у твій список: «Червона сторона 🟥». Можеш перенести на іншу сторону." : "Він уже є у твоєму списку."}`);
+      }
       await infoPost(del ? `✅ Знято zakaz: ${name}` : `🚫 Zakaz на магазин: ${name} — з ${fRangeY(from, from)}${PR_NAME[String(body.pr)] ? "\nНа продукції: " + PR_NAME[String(body.pr)] : ""}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
     }
@@ -1423,8 +1443,10 @@ Deno.serve(async (req) => {
         }
         // Kara / zakaz: щодня в межах дат — у червону сторону вибраної зміни, з позначкою kr
         const upto = isoDay(new Date(Date.now() + 21 * 864e5));
+        const { data: me } = await sb.from("lw_state").select("data").eq("acc", s.acc).maybeSingle();
+        const own = new Set(String(me?.data?.w || "").split("\n").map((l) => l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/)).filter(Boolean).map((m) => prName(m![2]).toLowerCase()));
         for (const k of await karaGet()) {
-          if (k.pr !== s.acc) continue;
+          if (k.pr !== s.acc || own.has(prName(k.n).toLowerCase())) continue;   // уже свій у цій зміні (zakaz-переведення) — не буфер
           const end = k.to && k.to < upto ? k.to : upto;
           for (let D = k.from > from ? k.from : from; D <= end; D = isoDay(new Date(new Date(D + "T00:00:00Z").getTime() + 864e5))) {
             const L = buf[D] = buf[D] || [];
@@ -1435,8 +1457,6 @@ Deno.serve(async (req) => {
         const tk = await bufTaken();
         for (const D of Object.keys(buf)) for (const x of buf[D]) { const t = tk[D]?.[x.n.toLowerCase()]; if (t) { x.tk = t.st; x.why = t.why; } }
         // людину рахуємо тій зміні продукції, у чиєму списку вона зараз (могла перейти в іншу зміну)
-        const { data: me } = await sb.from("lw_state").select("data").eq("acc", s.acc).maybeSingle();
-        const own = new Set(String(me?.data?.w || "").split("\n").map((l) => l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/)).filter(Boolean).map((m) => prName(m![2]).toLowerCase()));
         return json({ buf, zap: zapOf(s.acc, rows || [], own) });
       }
       case "fxh": {
