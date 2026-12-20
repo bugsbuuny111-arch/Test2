@@ -1523,7 +1523,14 @@ Deno.serve(async (req) => {
       case "ret": {
         const a = await account(s.acc), L = await retGet();
         const my = a?.role === "co" ? null : a?.grp || s.acc;
-        return json({ ret: L.filter((x) => !x.done && (!my || x.pl === my)) });
+        const R = L.filter((x) => !x.done && (!my || x.pl === my));
+        // людина далі працює на продукції — речі, можливо, забирати не треба
+        if (R.length) {
+          const { data: pr } = await sb.from("lw_state").select("acc, data").in("acc", PRS);
+          const own = (pr || []).map((r) => ({ id: r.acc, ks: new Set(String(r.data?.w || "").split("\n").map((l) => l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/)).filter(Boolean).map((m) => prName(m![2]).toLowerCase())) }));
+          for (const x of R) { const h = own.find((o) => o.ks.has(String(x.key))); if (h) (x as Rec).pr = CH_NAME[h.id] || h.id; }
+        }
+        return json({ ret: R });
       }
       case "ret_new": {
         const a = await account(s.acc);
