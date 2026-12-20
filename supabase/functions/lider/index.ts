@@ -593,11 +593,14 @@ function zapOf(acc: string, rows: Rec[], own?: Set<string>) {
   for (const r of rows) {
     const d = r.data || {}, zp = (d.zp && typeof d.zp === "object" ? d.zp : {}) as Rec, zd = (d.zd && typeof d.zd === "object" ? d.zd : {}) as Rec;
     const ks = Object.keys(zp).filter((k) => own ? own.has(k) : zp[k]?.g === acc), lab = GRP_NAME[r.grp] || r.grp;
-    if (!ks.length) continue;
-    const add = (D: string, k: string, h: number) => {
+    // zakaz: людина перейшла з магазину в цю зміну — її години на магазині до переведення (data.zh, рахує магазин)
+    const zh = (d.zh && typeof d.zh === "object" ? d.zh : {}) as Rec, zks = own ? Object.keys(zh).filter((k) => own.has(k)) : [];
+    if (!ks.length && !zks.length) continue;
+    const add = (D: string, k: string, h: number, n = "") => {
       const L = out[D] = out[D] || [], ex = L.find((x: Rec) => x.k === k);
-      if (ex) ex.h = Math.max(ex.h, h); else L.push({ k, n: String(zp[k].n || k), g: lab, h });
+      if (ex) ex.h = Math.max(ex.h, h); else L.push({ k, n: String(n || zp[k]?.n || k), g: lab, h });
     };
+    for (const k of zks) for (const [D, h] of Object.entries((zh[k] || {}) as Rec)) if (DAY.test(D) && D >= from && Number(h) > 0) add(D, k, Math.max(0, Math.min(24, Number(h) || 0)), k.replace(/\b\p{L}/gu, (c) => c.toUpperCase()));
     for (const k of ks) for (const [D, h] of Object.entries((zd[k] || {}) as Rec)) if (DAY.test(D) && D >= from) add(D, k, Math.max(0, Math.min(24, Number(h) || 0)));
     for (const g of [d.gen, ...Object.values(d.gh || {})] as Rec[]) {
       if (!g || typeof g !== "object" || !DAY.test(String(g.d || "")) || g.d < y || !Array.isArray(g.sh)) continue;

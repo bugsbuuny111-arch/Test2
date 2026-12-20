@@ -4,7 +4,7 @@ try{const r=localStorage.getItem(LW.key);if(r)S=Object.assign(S,JSON.parse(r))}c
 if(typeof S.w!=='string')S.w='';
 S.n=S.n||[];S.e=S.e||[];S.o=S.o||{};S.ad=S.ad||{};S.ky=S.ky||{};S.eje=S.eje||{};
 S.vest=S.vest||{};
-const save=()=>{zdUpd();try{localStorage.setItem(LW.key,JSON.stringify(S))}catch(e){};LW.push(S)};
+const save=()=>{zdUpd();zhUpd();try{localStorage.setItem(LW.key,JSON.stringify(S))}catch(e){};LW.push(S)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f=n=>(Math.round(n*100)/100).toLocaleString('uk-UA');
 const pad=n=>String(n).padStart(2,'0');
@@ -284,6 +284,11 @@ let wmo=cm,wed=false;
 /* Запас з продукції: S.zp — хто з продукції в групі «Запас»; S.zd — їхні дні й години з впущання (продукція рахує їх собі) */
 const ZB='<button class="btn sec full" data-zpa style="margin-top:8px">🏭 + З продукції</button>';
 const zpB=k=>{const z=(S.zp||{})[k];return z?' <em class="lb" style="color:#64d2ff;border-color:#64d2ff">🏭 '+(z.s==='z'?'🟩 ':z.s==='w'?'🟥 ':'')+'прод. '+esc(String(z.g||'').replace(/^pr-/,'').toUpperCase())+'</em>':''};
+/* Zakaz → продукція: години людини на магазині до переведення (за цей і минулий місяць) — продукція додає їх у статистику */
+function zhUpd(){const Z=(S.co||{}).zk||{},ks=Object.keys(Z);if(!ks.length){if(S.zh)delete S.zh;return}
+const t=new Date(),from=iso(new Date(t.getFullYear(),t.getMonth()-1,1)),C=new Map(ks.map(k=>[cano(k),k])),zh={};
+S.n.forEach(n=>{const D=nd(n);if(D<from)return;const A=n.a||{},c=n.c||{};parse(n.t).forEach(r=>{if(r.k!=='i'||A[r.key]||!c[r.key])return;const k=C.get(cano(pw(r.x).key));if(!k||D>=Z[k])return;const o=zh[k]=zh[k]||{};o[D]=Math.round(((o[D]||0)+(+ah(n,r)||0))*100)/100})});
+if(JSON.stringify(zh)!==JSON.stringify(S.zh||{})){if(Object.keys(zh).length)S.zh=zh;else delete S.zh}}
 function zdUpd(){const Z=S.zp;if(!Z||!Object.keys(Z).length){if(S.zp)delete S.zp;if(S.zd)delete S.zd;return}
 const inW=new Set(parse(S.w,1).filter(r=>r.k==='i').map(r=>pw(r.x).key));Object.keys(Z).forEach(k=>{if(!inW.has(k))delete Z[k]});
 const C=new Map(Object.keys(Z).map(k=>[cano(k),k])),from=iso(new Date(Date.now()-70*864e5)),zd={};
