@@ -935,7 +935,7 @@ async function coApi(body: Rec) {
       if (!DAY.test(D) || !items.length) return json({ error: "Обери дату й місця" }, 400);
       const dm = D.slice(8, 10) + "." + D.slice(5, 7);
       const cl = (x: unknown) => String(x || "").replace(/[<>]/g, "").slice(0, 60), noT = (x: string) => x.replace(/\s*\d{1,2}:\d{2}.*$/, "").trim();
-      // продукція: одне повідомлення на місце (обидві сторони разом), без годин
+      // одне повідомлення на місце (у продукції обидві сторони разом, без годин); «Гарних вихідних» лише коли вся зміна має вихідний (не при −8 год)
       const G = new Map<string, { pl: string; shop: boolean; h: number; ua: string; plx: string; keep: string; n: number }>();
       for (const it of items) {
         const pl = String(it.pl), shop = !!GRP_NAME[pl], h = shop && Number(it.h) === 8 ? 8 : 0, tx = (it.tx || {}) as Rec;
@@ -949,7 +949,7 @@ async function coApi(body: Rec) {
         const post = g.shop && g.h
           ? `🏭 ${dm} — ${g.ua} не працює.\nПрацюємо лише ${g.keep}.\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje.\nPracujemy tylko ${g.keep}.`
           : g.shop
-          ? `🏭 ${dm} — ${g.ua} не працює: вихідний.\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje: dzień wolny.`
+          ? `🏭 ${dm} — ${g.ua} не працює: вихідний.\nГарних вихідних! 🎄\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje: dzień wolny.\nUdanego wypoczynku! 🎄`
           : `🏭 ${dm} — ${g.ua} не працює.\nГарних вихідних! 🎄\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje.\nUdanego wypoczynku! 🎄`;
         res[g.pl] = await sendGroup(g.pl, post).catch((e) => ({ error: String(e) }));
         await notifyPlaces([g.pl], `🏭 <b>Завод не працює ${dm}</b>\n${esc(g.ua)}: ${g.h ? "усім −8 год, працюють лише " + esc(g.keep) + "." : "усім вихідний, генератор не поставить."}\nЛюдей: ${g.n}`);
