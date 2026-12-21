@@ -126,6 +126,23 @@ if(v==='send'&&dgS&&dgS.text){const tx=$('#dgt').value.trim();if(!tx)return;busy
 document.addEventListener('change',e=>{if(e.target.id!=='dgd'||!e.target.value)return;dgD=e.target.value;const L=dgItems('date',dgD);if(!L.length){LW.toast('На '+fd(dgD)+' вихідних немає');return}dgS={...dgText(L,'📅 Вихідні на '+DL(dgD)),q:[]};rq()});
 oqLoad();
 
+/* ───── 🌙 Нічна зміна не працює: магазин −8 год (лише 18–22), продукція — вихідний; пости в групи (укр+пол) і в «Informacja» (укр) ───── */
+let nD='',nSel=null,nCf=false;
+function nOpts(D){const R=hDay(D).filter(r=>r.col==='n'),O=[];
+P.forEach(p=>{if(p.id==='dur'||!HPL.some(x=>x[0]===p.id))return;const shop=/^m/.test(p.id),G=groups(wOf(p)).filter(g=>!(g.h&&wkHd(g.h)));
+const ppl=side=>{const M=new Map();G.forEach(g=>{if(side&&sideOfH(g.h||'')!==side)return;g.p.forEach(x=>{const ad=(p.ad||{})[x.key]||'',ls=(p.ls||{})[x.key]||'';if((ad&&D<ad)||(ls&&D>ls))return;M.set(x.key,{k:x.key,n:x.name})})});return[...M.values()]};
+if(shop)O.push({id:p.id,pl:p.id,side:'',lab:pname(p.id),t:'−8 год · лише 18–22',ppl:ppl(''),det:R.some(r=>r.pl===p.id)});
+else['z','w'].forEach(sd=>O.push({id:p.id+'|'+sd,pl:p.id,side:sd,lab:pname(p.id)+' '+(sd==='z'?'🟩':'🟥'),t:'вихідний',ppl:ppl(sd),det:R.some(r=>r.pl===p.id&&r.sd===sd)}))});return O}
+function rnight(){const el=$('#vnight');if(!el||!P.length)return;if(!nD)nD=dAdd(td(),1);const O=nOpts(nD);if(!nSel)nSel=new Set(O.filter(o=>o.det).map(o=>o.id));
+const L=O.filter(o=>nSel.has(o.id)),n=L.reduce((a,o)=>a+o.ppl.length,0);
+el.innerHTML='<h2>🌙 Нічна зміна не працює</h2><div class="pr">Усім, хто в нічній зміні: магазин — −8 год (працюють лише 18–22), продукція — вихідний. Піде пост у групу кожного місця (укр + пол), лідерам у бот і в «Informacja» (укр).</div><input type="date" id="nd" value="'+nD+'" style="margin-bottom:8px">'
++O.map(o=>'<label class="cr"><input type="checkbox" data-nx="'+esc(o.id)+'"'+(nSel.has(o.id)?' checked':'')+'><span><b>'+esc(o.lab)+(o.det?' <small style="color:var(--yl)">· у цей день у нічній</small>':'')+'</b><small>'+o.t+' · '+o.ppl.length+' люд.</small></span></label>').join('')
++'<p class="hint">Позначено місця, де на цю дату вже є нічний список. Перевір, у кого нічна саме цього тижня.</p><button class="btn full" data-nn'+(n?'':' disabled')+'>'+(nCf?'Точно? 🌙 '+fd(nD)+' · '+n+' люд. — тапни ще раз':'🌙 Дати вихідний нічній зміні '+fd(nD)+' · '+n+' люд.')+'</button>'}
+document.addEventListener('change',e=>{if(e.target.id==='nd'&&e.target.value){nD=e.target.value;nSel=null;nCf=false;rnight();return}const x=e.target.dataset&&e.target.dataset.nx;if(!x)return;e.target.checked?nSel.add(x):nSel.delete(x);nCf=false;rnight()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-nn]');if(!b)return;if(!nCf){nCf=true;rnight();return}
+const items=nOpts(nD).filter(o=>nSel.has(o.id)&&o.ppl.length).map(o=>({pl:o.pl,side:o.side,ppl:o.ppl}));if(!items.length)return;
+busy(b,true,'Зберігаю…');try{const j=await api({kind:'co_night',d:nD,items});const R=Object.values(j.res||{});LW.toast('🌙 Збережено · пости: '+R.filter(r=>r&&r.ok).length+'/'+R.length,4000);nCf=false;nSel=null;await load()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
+
 /* ───── Люди: повна інформація, як у лідерів ───── */
 const isPr=p=>p.id.startsWith('pr-');
 const MN=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
@@ -448,7 +465,7 @@ else if(isz){iRead();const o2={};for(const[k,v]of isz){if(!k)continue;if(k in o2
 else if($('#in_q'))body.q=$('#in_q').value;
 if(!dl&&!body.n)return LW.toast('Напиши назву');
 busy(b,true,'Зберігаю…');try{iSet(await api(body));ied=null;isz=null;LW.toast(dl?'Видалено':'✓ Збережено');ri()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
-function render(){rv();rl();rh()}
+function render(){rv();rl();rh();rnight()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(()=>{})});
 load().catch(e=>{$('#vlist').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'});
 /* ───── Сьогодні: головна координатора — усе клікабельне, деталі відкриваються знизу ───── */
