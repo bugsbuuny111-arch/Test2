@@ -247,11 +247,11 @@ async function viberConnect(chat: number, a: Acc, g: string, token: string) {
   // deno-lint-ignore no-explicit-any
   const sa = (info.members || []).find((m: any) => m.role === "superadmin") || (info.members || [])[0];
   if (!sa?.id) return show(chat, "❌ Не знайшов суперадміна каналу. Токен має взяти саме суперадмін (творець) каналу.");
-  const t = await vb(token, "post", { from: sa.id, type: "text", text: `✅ Канал підключено до Lider Work (${CH_NAME[g]}).` + (CO_CH.includes(g) ? "" : " Сюди надходитимуть списки з генератора змін.") });
+  const t = await vb(token, "post", { from: sa.id, type: "text", text: `✅ Канал підключено до Lider Work (${CH_NAME[g] || info.name || g}).` + (CO_CH.includes(g) || XCH.test(g) ? "" : " Сюди надходитимуть списки з генератора змін.") });
   if (t.status !== 0) return show(chat, `❌ Тестове повідомлення не надіслалось (${esc(t.status_message || t.status)}).`);
   const up = await sb.from("lw_viber").upsert({ grp: g, token, from_id: sa.id, name: String(info.name || ""), by_acc: a.id, updated_at: new Date().toISOString() });
   if (up.error) throw up.error;
-  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g]}.\n` + (CO_CH.includes(g) ? `\nВідключити: /unviber ${g}` : `Після «📤 Опублікувати у Вайбер» в генераторі змін список піде у цей канал.\n\nВідключити: /unviber`));
+  await show(chat, `✅ Viber-канал <b>${esc(info.name || "")}</b> підключено до ${CH_NAME[g] || "Lider Work"}.\n` + (CO_CH.includes(g) || XCH.test(g) ? `\nВідключити: /unviber ${g}` : `Після «📤 Опублікувати у Вайбер» в генераторі змін список піде у цей канал.\n\nВідключити: /unviber`));
 }
 const CHG = "Зміни ‼️";
 type Prev = { text: string; tg_chat: number | null; tg_msg: number | null } | null;
@@ -425,7 +425,7 @@ async function stampNotify(pid: string, oldB: unknown, newB: unknown, by: string
     }
     if (!L.length) return;
     const pl = CH_NAME[pid] || pid;
-    await sendViber("inv", `🔖 Печатка видана · ${pl}\n${L.map((t) => "• " + t).join("\n")}\nВидав: ${by}`, null).catch(() => null);
+    await sendViber("inv", `🔖 Печатка видана · ${pl}\n${L.map((t) => "• " + t).join("\n")}\nВидав: ${by}`, null, tgCo ? await invFrom(pid) : "").catch(() => null);
     if (tgCo) await coTg(`🔖 <b>Печатка видана</b> · ${esc(pl)}\n${L.map((t) => "• " + esc(t)).join("\n")}\nВидав: ${esc(by)}`);
   } catch (e) { console.error("stampNotify", e); }
 }
@@ -484,6 +484,12 @@ async function prAdd(pid: string, name: string, from: string) {
   });
   return added;
 }
+// Чати, у які може писати лідер: свій + дозволені координатором (lw_conf lchats = {акаунт: [чати]})
+async function lchatsGet(): Promise<Record<string, string[]>> { const { data } = await sb.from("lw_conf").select("v").eq("k", "lchats").maybeSingle(); try { const j = JSON.parse(data?.v || "{}"); return j && typeof j === "object" ? j : {}; } catch { return {}; } }
+// Інвентаризація: довільний текст лідери не пишуть — лише автоматичні пости «видав / прийняв» від свого імені
+const XCH = /^x[1-9]$/, isCh = (g: string) => !!CH_NAME[g] || XCH.test(g);
+const chatsOf = (a: Acc | null, LC: Record<string, string[]>) => { const own = chanOf(a); return own ? [...new Set([own, ...(LC[a!.id] || [])])].filter((g) => isCh(g) && g !== "inv") : []; };
+async function invFrom(acc: string) { const { data } = await sb.from("lw_vfrom").select("from_id").eq("acc", acc).eq("grp", "inv").maybeSingle(); return data?.from_id || ""; }
 // Ядро вихідних / відпусток / скорочених днів координатора (без повідомлень)
 async function offCore(key: string, ids: string[], days: string[], del: boolean, u: boolean) {
   for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
@@ -1094,11 +1100,19 @@ async function coApi(body: Rec) {
       await invPut(X); await invLowCheck(it, before, lowSize); return json(X);
     }
     case "co_vfrom": {
-      // Хто від чийого імені публікує у Viber-канал: акаунт лідера → адмін каналу
+      // Чати лідерів: у які чати може писати кожен акаунт (типово — лише свій) і від чийого імені у Viber
+      const LC = await lchatsGet();
+      if (body.lc && typeof body.lc === "object") {
+        const a = await account(String(body.lc.acc || ""));
+        if (!a || !chanOf(a)) return json({ error: "bad acc" }, 400);
+        const own = chanOf(a)!, L = (Array.isArray(body.lc.chats) ? body.lc.chats : []).map(String).filter((g: string) => isCh(g) && g !== own && g !== "inv");
+        if (L.length) LC[a.id] = [...new Set(L)]; else delete LC[a.id];
+        await sb.from("lw_conf").upsert({ k: "lchats", v: JSON.stringify(LC) });
+      }
       if (body.acc) {
-        const a = await account(String(body.acc)), g = chanOf(a);
-        if (!a || !g) return json({ error: "bad acc" }, 400);
-        if (!body.from) await sb.from("lw_vfrom").delete().eq("acc", a.id);
+        const a = await account(String(body.acc)), g = String(body.g || chanOf(a) || "");
+        if (!a || !chanOf(a) || !(chatsOf(a, LC).includes(g) || g === "inv")) return json({ error: "bad acc" }, 400);
+        if (!body.from) await sb.from("lw_vfrom").delete().eq("acc", a.id).eq("grp", g);
         else {
           const m = (await vAdmins(g)).find((x) => x.id === String(body.from));
           if (!m) return json({ error: "Це не адмін Viber-каналу" }, 400);
@@ -1106,13 +1120,17 @@ async function coApi(body: Rec) {
         }
       }
       const [{ data: V }, { data: F }, accs] = await Promise.all([sb.from("lw_viber").select("grp, name, from_id"), sb.from("lw_vfrom").select("acc, grp, from_id"), accounts()]);
+      const leaders = accs.filter((a) => chanOf(a));
       const out = [];
-      for (const v of (V || []).filter((x) => !CO_CH.includes(x.grp))) {
+      for (const v of V || []) {
+        const who = v.grp === "inv" ? leaders : leaders.filter((a) => chatsOf(a, LC).includes(v.grp));
+        if (!who.length) continue;
         const adm = await vAdmins(v.grp).catch(() => []);
-        out.push({ g: v.grp, place: CH_NAME[v.grp] || v.grp, channel: v.name, admins: adm.map((m) => ({ id: m.id, name: m.name, sa: m.role === "superadmin" })), def: v.from_id,
-          accs: accs.filter((a) => chanOf(a) === v.grp).map((a) => { const f = (F || []).find((x) => x.acc === a.id && x.grp === v.grp); return { acc: a.id, label: a.label, from: f?.from_id || "" }; }) });
+        out.push({ g: v.grp, place: CH_NAME[v.grp] || v.name || v.grp, channel: v.name, admins: adm.map((m) => ({ id: m.id, name: m.name, sa: m.role === "superadmin" })), def: v.from_id,
+          accs: who.map((a) => { const f = (F || []).find((x) => x.acc === a.id && x.grp === v.grp); return { acc: a.id, label: a.label, from: f?.from_id || "" }; }) });
       }
-      return json({ ch: out });
+      const xs = (V || []).filter((v) => XCH.test(v.grp)).map((v) => ({ g: v.grp, n: v.name || v.grp }));
+      return json({ ch: out, all: [...Object.entries(CH_NAME).filter(([g]) => g !== "inv").map(([g, n]) => ({ g, n })), ...xs], acc: leaders.map((a) => ({ acc: a.id, label: a.label, own: chanOf(a), chats: LC[a.id] || [] })) });
     }
     case "co_chats": {
       // Підключені чати кожного місця: Telegram-група, Viber-канал, лідери в боті; і остання історія розсилок
@@ -1120,8 +1138,9 @@ async function coApi(body: Rec) {
         sb.from("lw_groups").select("grp, title"), sb.from("lw_viber").select("grp, name"), sb.from("lw_links").select("acc"), accounts(),
         sb.from("lw_bcast").select("id, text, places, res, bot, at").order("at", { ascending: false }).limit(20),
       ]);
-      const chats = [...CHATS, ...CO_CH].map((id) => ({
-        id, name: placeOf(id)?.name || CH_NAME[id],
+      const xs = (v.data || []).filter((x) => XCH.test(x.grp)).map((x) => x.grp).sort();
+      const chats = [...CHATS, ...CO_CH, ...xs].map((id) => ({
+        id, name: placeOf(id)?.name || CH_NAME[id] || (v.data || []).find((x) => x.grp === id)?.name || id,
         tg: (g.data || []).find((x) => x.grp === id)?.title ?? null,
         vb: (v.data || []).find((x) => x.grp === id)?.name ?? null,
         leaders: (l.data || []).filter((x) => { const a = accs.find((y) => y.id === x.acc); return a && (a.grp || a.id) === id; }).length,
@@ -1132,7 +1151,7 @@ async function coApi(body: Rec) {
       const text = String(body.text || "").trim();
       if (!text) return json({ error: "Напиши текст повідомлення" }, 400);
       if (text.length > 4000) return json({ error: "Задовгий текст (до 4000 символів)" }, 400);
-      const ids = [...new Set((Array.isArray(body.places) ? body.places : []).map(String))].filter((x) => CHATS.includes(x) || CO_CH.includes(x));
+      const ids = [...new Set((Array.isArray(body.places) ? body.places : []).map(String))].filter((x) => CHATS.includes(x) || CO_CH.includes(x) || XCH.test(x));
       const bot = !!body.bot;
       if (!ids.length) return json({ error: "Обери, куди надіслати" }, 400);
       const res: Rec = {};
@@ -1160,12 +1179,12 @@ async function onMessage(m: any) {
     const a = await linkOf(chat);
     let g = chanOf(a), arg = text.replace(/^\/(un)?viber(@\w+)?/i, "").trim();
     if (a?.role === "co") {
-      const m2 = arg.match(/^(info|inv)\b\s*/i);
-      if (!m2) return show(chat, "Координатор підключає свої канали:\n<code>/viber info ТОКЕН</code> — Informacja (вихідні, відпустки)\n<code>/viber inv ТОКЕН</code> — Inwentaryzacja (інвентар)\n\nВідключити: <code>/unviber info</code> або <code>/unviber inv</code>");
+      const m2 = arg.match(/^(info|inv|x[1-9])\b\s*/i);
+      if (!m2) return show(chat, "Координатор підключає свої канали:\n<code>/viber info ТОКЕН</code> — Informacja (вихідні, відпустки)\n<code>/viber inv ТОКЕН</code> — Inwentaryzacja (інвентар)\n<code>/viber x1 ТОКЕН</code> … <code>x9</code> — інші групи (лідерам доступ дає координатор у «Чати»)\n\nВідключити: <code>/unviber info</code> або <code>/unviber inv</code>");
       g = m2[1].toLowerCase(); arg = arg.slice(m2[0].length).trim();
     }
     if (!a || !g) return show(chat, "Viber-канал можуть підключити лише лідери магазинів, змін продукції і координатор (спершу увійди в свій акаунт).");
-    if (/^\/unviber/i.test(text)) { await sb.from("lw_viber").delete().eq("grp", g); return show(chat, `Viber-канал відключено від ${CH_NAME[g]}.`); }
+    if (/^\/unviber/i.test(text)) { await sb.from("lw_viber").delete().eq("grp", g); return show(chat, `Viber-канал відключено від ${CH_NAME[g] || g}.`); }
     const token = arg;
     if (!token) return show(chat, "Надішли: <code>/viber ТОКЕН</code>\nТокен — у Viber: інформація про канал → «Інструменти розробника» (бачить лише суперадмін). Повідомлення з токеном я одразу видалю.");
     return viberConnect(chat, a, g, token);
@@ -1638,7 +1657,7 @@ Deno.serve(async (req) => {
         const p = placeOf(r.pl);
         if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}) }); });
         const all = got.length === 3, txt = all ? "здав усе" : "здав";
-        await sendViber("inv", `✅ ${r.n} ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nПрийняв: ${a.label} · ${pl}`, null).catch(() => null);
+        await sendViber("inv", `✅ ${r.n} ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nПрийняв: ${a.label} · ${pl}`, null, await invFrom(a.id)).catch(() => null);
         await coTg(`✅ <b>${esc(r.n)} ${txt}</b>\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nПрийняв: ${esc(a.label)} · ${esc(pl)}`);
         return json({ ok: true });
       }
@@ -1676,7 +1695,7 @@ Deno.serve(async (req) => {
         await invPut(X);
         const line = (x: typeof L[number]) => x.it.n + (x.size ? " " + x.size : "") + (x.num ? " №" + x.num : "") + (x.it.t === "key" || x.q === 1 ? "" : " × " + x.q);
         const list = L.map(line);
-        await sendViber("inv", `📦 Видано: ${to}\n${list.map((t) => "• " + t).join("\n")}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null).catch(() => null);
+        await sendViber("inv", `📦 Видано: ${to}\n${list.map((t) => "• " + t).join("\n")}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null, await invFrom(a.id)).catch(() => null);
         await coTg(`📦 <b>Видано з інвентаря</b>\nКому: <b>${esc(to)}</b>\n${L.map((x) => "• " + esc(line(x)) + (x.it.t === "key" ? "" : ` <i>(залишок ${x.size ? x.it.sz![x.size] : x.it.q})</i>`)).join("\n")}\nВидав: ${esc(a.label)} · ${esc(pl)}${note ? "\n" + esc(note) : ""}`);
         for (const [it, before, size] of low) await invLowCheck(it, before, size);
         return json({ ok: true, n: L.length, vest: L.find((x) => x.it.t === "vest" && x.num)?.num || "", key: L.find((x) => x.it.t === "key")?.num || "" });
@@ -1708,7 +1727,7 @@ Deno.serve(async (req) => {
         const a = await account(s.acc);
         const g = chanOf(a);
         if (!g) return json({ ch: null, name: "", viber: "", tg: "" });
-        const [{ data: v }, { data: t }, { data: f }, adm] = await Promise.all([sb.from("lw_viber").select("name, from_id").eq("grp", g).maybeSingle(), sb.from("lw_groups").select("title").eq("grp", g).maybeSingle(), sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).maybeSingle(), vAdmins(g).catch(() => [])]);
+        const [{ data: v }, { data: t }, { data: f }, adm] = await Promise.all([sb.from("lw_viber").select("name, from_id").eq("grp", g).maybeSingle(), sb.from("lw_groups").select("title").eq("grp", g).maybeSingle(), sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).eq("grp", g).maybeSingle(), vAdmins(g).catch(() => [])]);
         const cur = f && f.grp === g && adm.some((m) => m.id === f.from_id) ? f.from_id : (v?.from_id || "");
         return json({ ch: g, name: CH_NAME[g], viber: v ? (v.name || "канал") : "", tg: t ? (t.title || "група") : "", author: (adm.find((m) => m.id === cur) || { name: "" }).name });
       }
@@ -1716,14 +1735,33 @@ Deno.serve(async (req) => {
         // Від чийого імені писати у Viber — призначає лише координатор (панель «Чати»)
         return json({ error: "Автора у Viber призначає координатор" }, 403);
       }
-      case "gfrom_old": {
-        const a = await account(s.acc);
-        const g = chanOf(a);
-        if (!g) return json({ error: "forbidden" }, 403);
-        const id = String(body.from || ""), m = (await vAdmins(g)).find((x) => x.id === id);
-        if (!m) return json({ error: "Цей обліковий запис не є адміном Viber-каналу" }, 400);
-        await sb.from("lw_vfrom").upsert({ acc: s.acc, grp: g, from_id: id, name: m.name, updated_at: new Date().toISOString() });
-        return json({ ok: true, name: m.name });
+      case "lchats": {
+        // Чати, у які лідер може написати повідомлення (свій + ті, що дозволив координатор)
+        const a = await account(s.acc), LC = await lchatsGet(), G = chatsOf(a, LC);
+        if (!G.length) return json({ chats: [] });
+        const [{ data: V }, { data: T }, { data: F }] = await Promise.all([sb.from("lw_viber").select("grp, name, from_id").in("grp", G), sb.from("lw_groups").select("grp, title").in("grp", G), sb.from("lw_vfrom").select("grp, name").eq("acc", s.acc)]);
+        const chats = [];
+        for (const g of G) {
+          const v = (V || []).find((x) => x.grp === g), t = (T || []).find((x) => x.grp === g), f = (F || []).find((x) => x.grp === g);
+          let author = f?.name || "";
+          if (v && !author) author = ((await vAdmins(g).catch(() => [])).find((m) => m.id === v.from_id) || { name: "" }).name;
+          chats.push({ g, name: CH_NAME[g] || v?.name || g, viber: v ? v.name || "канал" : "", tg: t ? t.title || "група" : "", author, own: g === chanOf(a) });
+        }
+        return json({ chats });
+      }
+      case "lsend": {
+        // Довільне повідомлення лідера у вибрані чати (лише дозволені); у Viber — від призначеного адміна
+        const a = await account(s.acc), LC = await lchatsGet(), G = chatsOf(a, LC);
+        const text = String(body.text || "").trim();
+        if (!text) return json({ error: "Напиши текст" }, 400);
+        if (text.length > 6000) return json({ error: "Задовгий текст" }, 413);
+        const want = (Array.isArray(body.chats) ? body.chats : []).map(String).filter((g: string) => G.includes(g));
+        if (!want.length) return json({ error: "Обери чат" }, 400);
+        if (!TOKEN) return noToken();
+        const { data: F } = await sb.from("lw_vfrom").select("grp, from_id").eq("acc", s.acc);
+        const res: Rec = {};
+        for (const g of want) res[g] = await sendGroup(g, text, "", (F || []).find((x) => x.grp === g)?.from_id || "").catch((e) => ({ error: String(e) }));
+        return json({ ok: true, res });
       }
       case "gsend": {
         const a = await account(s.acc);
@@ -1733,7 +1771,7 @@ Deno.serve(async (req) => {
         const text = String(body.text || "").trim();
         if (!text) return json({ error: "empty" }, 400);
         if (text.length > 30000) return json({ error: "too big" }, 413);
-        const { data: f } = await sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).maybeSingle();
+        const { data: f } = await sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).eq("grp", g).maybeSingle();
         const r = await sendGroup(g, text, String(body.key || "").slice(0, 80), f && f.grp === g ? f.from_id : "");
         return json(r, r.error ? 502 : 200);
       }

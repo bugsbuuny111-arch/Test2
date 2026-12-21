@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=52';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=53';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
 if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true;            // незбережені зміни з цього телефона
@@ -180,7 +180,7 @@ function accMenu(){
 let m=el('#lwm');if(!m){m=document.createElement('div');m.id='lwm';document.body.appendChild(m)}
 m.hidden=false;
 m.innerHTML='<div class="sh"><h3>👤 '+esc(me.label)+'</h3><div class="pr">Дані цього акаунта зберігаються на сервері й однакові на всіх телефонах, де ти в нього увійшов.</div>'
-+'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
++((isShop()||me.role==='pr')?'<button class="opt" data-lw="msg" style="text-align:left">📢 Написати в чати</button>':'')+'<button class="opt" data-lw="exp" style="text-align:left">📤 Скопіювати всі дані (резервна копія)</button>'
 +'<button class="opt" data-lw="out" style="text-align:left;color:var(--rd)">🚪 Вийти з акаунта</button>'
 +'<button class="btn sec full" data-lw="x">Закрити</button><div class="lw-by">Lider Work · By Shevchuk Ivan · Lider</div></div>';
 }
@@ -190,6 +190,7 @@ const b=e.target.closest('[data-lw]');
 if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}
 const v=b.dataset.lw;
 if(v==='x'){m.hidden=true;return}
+if(v==='msg'){m.hidden=true;lmsg();return}
 if(v==='exp'){const t=localStorage.getItem(LW.key)||'';let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();ok=document.execCommand('copy');a.remove()}catch(e2){}}b.textContent=ok?'Скопійовано ✓':'Не вдалося скопіювати';return}
 if(v==='out'){if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно вийти? Тапни ще раз';return}
 await flush();try{await call({kind:'logout',token:tok})}catch(err){}
@@ -243,6 +244,27 @@ m.innerHTML='<div class="sh big"><h3>📤 Опублікувати у Вайбе
 +'<div class="pr" style="font-size:12px">Viber не дозволяє змінити вже опублікований пост — якщо цей список уже був, вийде новий пост з позначкою «Зміни ‼️».</div>'
 +'<button class="btn full" data-pb="go" style="margin-top:6px">📤 Опублікувати у Вайбер</button><div class="row" style="margin-top:8px"><button class="btn sec" style="flex:1" data-pb="cp">📋 Лише скопіювати</button><button class="btn sec" style="flex:1" data-pb="x">Скасувати</button></div></div>';
 el('#lwpt').value=text;sh(DEST);if(!DEST)dest().then(d=>{if(!m.hidden)sh(d||{name:'', viber:'',tg:''})})}
+
+/* ───── «📢 Написати в чати»: довільне повідомлення лідера лише в його чати (які дозволив координатор) ───── */
+let LCH=null;const lmSel=new Set();
+async function lmsg(){let m=el('#lwmsg');
+if(!m){const st=document.createElement('style');st.textContent='#lwmsg{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;display:flex;align-items:flex-end;justify-content:center}#lwmsg[hidden]{display:none}#lwmsg .lc{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--bd);cursor:pointer}#lwmsg .lc small{display:block;color:var(--mu);font-size:12px;margin-top:2px}';document.head.appendChild(st);
+m=document.createElement('div');m.id='lwmsg';document.body.appendChild(m);
+m.addEventListener('change',e=>{const g=e.target.dataset.lg2;if(!g)return;e.target.checked?lmSel.add(g):lmSel.delete(g)});
+m.addEventListener('click',async e=>{const b=e.target.closest('[data-lm]');if(!b){if(!e.target.closest('.sh'))m.hidden=true;return}
+if(b.dataset.lm==='x'){m.hidden=true;return}
+const tx=el('#lmt').value.trim();if(!tx)return toast('Напиши текст');if(!lmSel.size)return toast('Обери чат');
+b.disabled=true;b.textContent='Надсилаю…';try{const j=await call({kind:'lsend',token:tok,text:tx,chats:[...lmSel]});
+const nm=g=>((LCH||[]).find(c=>c.g===g)||{name:g}).name,R=Object.entries(j.res||{});
+toast(R.map(([g,r])=>(r.ok?'✓ ':'✗ ')+nm(g)+(r.ok?(r.sent?' ('+r.sent.join(' + ')+')':''):r.none?' — канал не підключено':' — '+(r.error||'помилка'))).join(' · '),5000);if(R.some(([,r])=>r.ok)){el('#lmt').value='';m.hidden=true}}catch(err){toast(err.message,4000)}b.disabled=false;b.textContent='📢 Надіслати'})}
+m.hidden=false;m.innerHTML='<div class="sh big"><h3>📢 Написати в чати</h3><div class="pr">Завантажую чати…</div></div>';
+try{LCH=(await call({kind:'lchats',token:tok})).chats||[]}catch(e){LCH=[]}
+if(!lmSel.size)LCH.filter(c=>c.own).forEach(c=>lmSel.add(c.g));
+m.innerHTML='<div class="sh big"><h3>📢 Написати в чати</h3><div class="pr">Твої чати — інші додає координатор. У Viber пост іде від імені адміна, якого призначив координатор.</div>'
++(LCH.length?LCH.map(c=>'<label class="lc"><input type="checkbox" data-lg2="'+esc(c.g)+'"'+(lmSel.has(c.g)?' checked':'')+(c.viber||c.tg?'':' disabled')+'><span><b>'+esc(c.name)+'</b><small>'+(c.viber?'🟣 Viber «'+esc(c.viber)+'»'+(c.author?' · від: '+esc(c.author):''):'')+(c.tg?(c.viber?' + ':'')+'✈️ Telegram «'+esc(c.tg)+'»':'')+(c.viber||c.tg?'':'канал не підключено')+'</small></span></label>').join(''):'<div class="pr">Немає чатів.</div>')
++'<textarea id="lmt" rows="7" placeholder="Текст повідомлення" style="width:100%;box-sizing:border-box;margin-top:10px;font:inherit;font-size:14px;background:var(--c2,#242a2e);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:10px"></textarea>'
++'<div class="pr" style="font-size:12px">Для груп магазину й продукції пиши двома мовами: українською, порожній рядок, 🇵🇱 і польською.</div>'
++'<button class="btn full" data-lm="go" style="margin-top:6px">📢 Надіслати</button><button class="btn sec full" data-lm="x" style="margin-top:8px">Закрити</button></div>'}
 
 setTimeout(boot,0);
 async function api(body){return call(Object.assign({token:tok},body))}
