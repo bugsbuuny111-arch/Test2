@@ -495,7 +495,7 @@ load().catch(e=>{$('#vlist').innerHTML='<div class="empty">Не вдалося �
 let hD=td(),hST=[];
 const HPL=[['pr-a','Зм А'],['pr-b','Зм Б'],['pr-c','Зм С'],['m1','Маг. 1'],['m2','Маг. 2'],['dur','DUR']];
 const HCH=['m1','m2','pr-a','pr-b','pr-c'];
-const hTN={m:'Ранкова',d:'Полуднева',n:'Нічна',e:'До 12 год',p:'12 год до нічної',wd:'Сб ранок',wn:'Сб ніч',ud:'Нд ранок',un:'Нд ніч',a:'Авто (DUR)'};
+const hTN={m:'Ранкова',d:'Полуднева',n:'Нічна',e:'До 12 год',p:'12 год до нічної',q:'12 год до полудневої',f:'Після полудневої до 12',wd:'Сб ранок',wn:'Сб ніч',ud:'Нд ранок',un:'Нд ніч',a:'Авто (DUR)'};
 const hCOL={m:'m',d:'d',n:'n',e:'d',p:'n',wd:'m',ud:'m',wn:'n',un:'n',a:'m'},hCL={m:'Ранок',d:'Полуд.',n:'Ніч'};
 const hSD={z:'🟩',w:'🟥'};
 const hShort=id=>(HPL.find(x=>x[0]===id)||[id,pname(id)])[1];
@@ -526,7 +526,7 @@ function hBufPl(D,k){const pr=P.filter(p=>/^pr-/.test(p.id));const hit=pr.find(p
 const hMn=x=>{const m=String(x||'').match(/^(\d{1,2})(?:[:.](\d{2}))?/);return m?+m[1]*60+(+m[2]||0):null};
 function hMerge(R){const M=new Map(),out=[],st={};R.forEach(r=>{const v=hMn(r.s);if(v!=null)(st[r.pl]=st[r.pl]||new Set).add(v);const g=r.pl+'|'+r.k,o=M.get(g);if(o)o.pt.push(r);else{const c={...r,pt:[r]};M.set(g,c);out.push(c)}});
 out.forEach(o=>{const P=o.pt;if(P.length>1){P.sort((a,b)=>(hMn(a.s)??0)-(hMn(b.s)??0));const a=P[0],z=P[P.length-1],S=P.map(x=>x.st);Object.assign(o,{t:a.t,col:a.col,sd:a.sd||z.sd,s:a.s,e:z.e,h:P.reduce((q,x)=>q+(x.h||0),0),st:S.includes('in')?'in':S.includes('ab')?'ab':S.includes('pl')?'pl':'nx'});if(S.includes('nx'))o.nx=1}
-{const q=P.filter(x=>x.lt).pop();if(q){o.lt=q.lt;o.lw=q.lw}}if(P.some(x=>x.t==='e'||x.t==='p'))o.x12=1;const e=hMn(o.e);if(/^m/.test(o.pl)&&e!=null&&st[o.pl]&&st[o.pl].has(e))o.gone=o.e});return out}
+{const q=P.filter(x=>x.lt).pop();if(q){o.lt=q.lt;o.lw=q.lw}}if(P.some(x=>['e','p','q','f'].includes(x.t)))o.x12=1;const e=hMn(o.e);if(/^m/.test(o.pl)&&e!=null&&st[o.pl]&&st[o.pl].has(e))o.gone=o.e});return out}
 const hE12=r=>!!r.x12,hNX=r=>r.st==='nx'||!!r.nx;
 /* Зараз (лише для сьогодні): хто працює, хто ще має вийти, хто вже пішов */
 function hLive(){const D=td(),n=new Date(),nm=n.getHours()*60+n.getMinutes(),A=hDay(D).map(r=>({r,y:0})).concat(hDay(dAdd(D,-1)).map(r=>({r,y:1})));const L=[];
