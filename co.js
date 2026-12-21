@@ -140,9 +140,10 @@ const fromNotes=sd=>{const L=R.filter(r=>r.pl===p.id&&(!sd||r.sd===sd));return L
 if(shop){const k=we?'':shopWk(p.id,D),lab=k==='n'?'🌙 Нічна 18:00–22:00 + 22:00–6:00':k==='m'?'☀️ Ранкова 6:00–14:00 + 14:00–18:00':'вікенд — за списком',nt=fromNotes('');
 O.push({id:p.id,pl:p.id,side:'',shop:1,lab:pname(p.id),k,info:lab+(nt?' · у впущанні: '+nt:''),ppl:ppl(''),
  tx:k==='n'?{ua:'нічна зміна 22:00–6:00',pl:'nocna zmiana 22:00–6:00',keep:'18:00–22:00'}:{ua:'ранкова зміна 6:00–14:00',pl:'poranna zmiana 6:00–14:00',keep:'14:00–18:00'}})}
-else['z','w'].forEach(sd=>{const k=we?'':hShS(p,sd,D),T=k?NTM[sd][k]:null,nt=fromNotes(sd);
-O.push({id:p.id+'|'+sd,pl:p.id,side:sd,lab:pname(p.id)+' '+(sd==='z'?'🟩':'🟥'),k,info:(k?NSH[k][0]+' '+T[0]+'–'+T[1]:'вікенд — за списком')+(nt?' · у впущанні: '+nt:''),ppl:ppl(sd),
- tx:k?{ua:NSH[k][0].replace(/^\S+ /,'').toLowerCase()+' зміна '+T[0]+'–'+T[1],pl:NSH[k][1]+' '+T[0]+'–'+T[1]}:{ua:'зміна',pl:'zmiana'}})})});return O}
+else{/* продукція: зелена й червона — одна зміна, тож одне місце (окремо лише якщо сторони того дня на різних змінах) */
+const kz=we?'':hShS(p,'z',D),kw=we?'':hShS(p,'w',D),tx=k=>k?{ua:NSH[k][0].replace(/^\S+ /,'').toLowerCase()+' зміна',pl:NSH[k][1]}:{ua:'зміна',pl:'zmiana'};
+if(kz===kw){const k=kz,nt=fromNotes('');O.push({id:p.id,pl:p.id,side:'',lab:pname(p.id)+' 🟩🟥',k,info:(k?NSH[k][0]+' · 🟩 '+NTM.z[k].join('–')+' · 🟥 '+NTM.w[k].join('–'):'вікенд — за списком')+(nt?' · у впущанні: '+nt:''),ppl:ppl(''),tx:tx(k)})}
+else['z','w'].forEach(sd=>{const k=sd==='z'?kz:kw,nt=fromNotes(sd);O.push({id:p.id+'|'+sd,pl:p.id,side:sd,lab:pname(p.id)+' '+(sd==='z'?'🟩':'🟥'),k,info:(k?NSH[k][0]+' '+NTM[sd][k].join('–'):'вікенд — за списком')+(nt?' · у впущанні: '+nt:''),ppl:ppl(sd),tx:tx(k)})})}});return O}
 const nMatch=o=>nSh==='all'||o.k===nSh;
 const nHof=o=>o.id in nH?nH[o.id]:(o.shop&&nSh!=='all'?8:0);
 function rnight(){const el=$('#vnight');if(!el||!P.length)return;if(!nD)nD=dAdd(td(),1);
