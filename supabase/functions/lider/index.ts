@@ -1093,6 +1093,27 @@ async function coApi(body: Rec) {
       }
       await invPut(X); await invLowCheck(it, before, lowSize); return json(X);
     }
+    case "co_vfrom": {
+      // Хто від чийого імені публікує у Viber-канал: акаунт лідера → адмін каналу
+      if (body.acc) {
+        const a = await account(String(body.acc)), g = chanOf(a);
+        if (!a || !g) return json({ error: "bad acc" }, 400);
+        if (!body.from) await sb.from("lw_vfrom").delete().eq("acc", a.id);
+        else {
+          const m = (await vAdmins(g)).find((x) => x.id === String(body.from));
+          if (!m) return json({ error: "Це не адмін Viber-каналу" }, 400);
+          await sb.from("lw_vfrom").upsert({ acc: a.id, grp: g, from_id: m.id, name: m.name, updated_at: new Date().toISOString() });
+        }
+      }
+      const [{ data: V }, { data: F }, accs] = await Promise.all([sb.from("lw_viber").select("grp, name, from_id"), sb.from("lw_vfrom").select("acc, grp, from_id"), accounts()]);
+      const out = [];
+      for (const v of (V || []).filter((x) => !CO_CH.includes(x.grp))) {
+        const adm = await vAdmins(v.grp).catch(() => []);
+        out.push({ g: v.grp, place: CH_NAME[v.grp] || v.grp, channel: v.name, admins: adm.map((m) => ({ id: m.id, name: m.name, sa: m.role === "superadmin" })), def: v.from_id,
+          accs: accs.filter((a) => chanOf(a) === v.grp).map((a) => { const f = (F || []).find((x) => x.acc === a.id && x.grp === v.grp); return { acc: a.id, label: a.label, from: f?.from_id || "" }; }) });
+      }
+      return json({ ch: out });
+    }
     case "co_chats": {
       // Підключені чати кожного місця: Telegram-група, Viber-канал, лідери в боті; і остання історія розсилок
       const [g, v, l, accs, h] = await Promise.all([
@@ -1689,9 +1710,13 @@ Deno.serve(async (req) => {
         if (!g) return json({ ch: null, name: "", viber: "", tg: "" });
         const [{ data: v }, { data: t }, { data: f }, adm] = await Promise.all([sb.from("lw_viber").select("name, from_id").eq("grp", g).maybeSingle(), sb.from("lw_groups").select("title").eq("grp", g).maybeSingle(), sb.from("lw_vfrom").select("from_id, grp").eq("acc", s.acc).maybeSingle(), vAdmins(g).catch(() => [])]);
         const cur = f && f.grp === g && adm.some((m) => m.id === f.from_id) ? f.from_id : (v?.from_id || "");
-        return json({ ch: g, name: CH_NAME[g], viber: v ? (v.name || "канал") : "", tg: t ? (t.title || "група") : "", admins: adm.map((m) => ({ id: m.id, name: m.name, sa: m.role === "superadmin" })), from: cur });
+        return json({ ch: g, name: CH_NAME[g], viber: v ? (v.name || "канал") : "", tg: t ? (t.title || "група") : "", author: (adm.find((m) => m.id === cur) || { name: "" }).name });
       }
       case "gfrom": {
+        // Від чийого імені писати у Viber — призначає лише координатор (панель «Чати»)
+        return json({ error: "Автора у Viber призначає координатор" }, 403);
+      }
+      case "gfrom_old": {
         const a = await account(s.acc);
         const g = chanOf(a);
         if (!g) return json({ error: "forbidden" }, 403);

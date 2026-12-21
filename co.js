@@ -338,7 +338,10 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.que
 let CH=null;const csel=new Set();
 const chOn=c=>!!(c.tg||c.vb||c.leaders);
 const fdt=s=>{const d=new Date(s);return d.toLocaleDateString('uk-UA',{day:'numeric',month:'2-digit'})+' '+d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})};
-async function lc(){try{const j=await api({kind:'co_chats'});CH=j;rc()}catch(e){$('#cl').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'}}
+function rvf(L){const el=$('#cvf');if(!el)return;el.innerHTML=L.length?L.map(c=>'<div style="padding:8px 0;border-top:1px solid var(--bd)"><b>'+esc(c.place)+'</b> <small style="color:var(--mu)">· Viber «'+esc(c.channel||'')+'»</small>'+(c.admins.length?c.accs.map(a=>'<div class="row" style="align-items:center;gap:8px;margin-top:6px"><span style="flex:1;font-size:14px">'+esc(a.label)+'</span><select data-vf="'+esc(a.acc)+'" style="flex:1;font:inherit;background:var(--c2,#242a2e);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:6px 8px"><option value="">'+esc(((c.admins.find(m=>m.id===c.def)||c.admins.find(m=>m.sa))||{name:'творець'}).name)+' (типово)</option>'+c.admins.map(m=>'<option value="'+esc(m.id)+'"'+(m.id===a.from?' selected':'')+'>'+esc(m.name)+(m.sa?' (творець)':'')+'</option>').join('')+'</select></div>').join(''):'<div class="hint">Не вдалося прочитати адмінів каналу</div>')+'</div>').join(''):'<div class="empty">Viber-канали лідерів не підключено</div>'}
+function lvf(body){return api(Object.assign({kind:'co_vfrom'},body||{})).then(j=>rvf(j.ch||[])).catch(e=>{const el=$('#cvf');if(el)el.innerHTML='<div class="empty">'+esc(e.message)+'</div>'})}
+document.addEventListener('change',e=>{const s=e.target.closest('[data-vf]');if(!s)return;s.disabled=true;lvf({acc:s.dataset.vf,from:s.value}).then(()=>LW.toast('✓ Автора у Viber змінено'))});
+async function lc(){lvf();try{const j=await api({kind:'co_chats'});CH=j;rc()}catch(e){$('#cl').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'}}
 function rc(){if(!CH)return;
 $('#cl').innerHTML=CH.chats.map(c=>{const on=chOn(c),ch=!!(c.tg||c.vb);
 const d=[c.vb?'Viber: '+esc(c.vb):'',c.tg?'Telegram: '+esc(c.tg):'',c.leaders?'лідерів у боті: '+c.leaders:''].filter(Boolean).join(' · ')||'нічого не підключено';
