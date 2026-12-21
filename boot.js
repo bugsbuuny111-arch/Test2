@@ -167,11 +167,12 @@ document.addEventListener('click',ev=>{const dd=el('#lwdd');if(!dd||dd.hidden||e
 if(!keep&&!d.hidden){d.hidden=true;return}
 const L=(SWL||[]).filter(a=>a.id!==me.acc),cur=(ACC||[]).find(a=>a.id===me.acc);
 d.innerHTML='<button class="cur" data-dd="x">✓ '+esc(cur?cur.label:me.label||'')+'</button>'+(SWL===null?'<small>Завантаження…</small>':L.map(a=>'<button data-dd="sw" data-a="'+esc(a.id)+'">'+esc(a.label)+'</button>').join(''))
-+'<hr><button data-dd="add">➕ Інший акаунт (пароль)</button><button data-dd="menu">⚙️ Резервна копія · вихід</button>';
++((isShop()||me.role==='pr')?'<hr><button data-dd="msg">📢 Написати в чати</button>':'')+'<hr><button data-dd="add">➕ Інший акаунт (пароль)</button><button data-dd="menu">⚙️ Резервна копія · вихід</button>';
 const r=el('#lwa').getBoundingClientRect();d.hidden=false;d.style.top=(r.bottom+6)+'px';d.style.right=Math.max(12,innerWidth-r.right)+'px';d.style.left='auto'}
 document.addEventListener('click',async e=>{const b=e.target.closest('#lwdd [data-dd]');if(!b)return;const v=b.dataset.dd,d=el('#lwdd');
 if(v==='x'){d.hidden=true;return}
 if(v==='menu'){d.hidden=true;accMenu();return}
+if(v==='msg'){d.hidden=true;lmsg();return}
 if(v==='add'){d.hidden=true;try{await flush()}catch(err){}SW=true;loginScreen();return}
 if(v==='sw'){if(b.disabled)return;b.disabled=true;b.textContent='Переходжу…';try{await flush()}catch(err){}
 try{const j=await call({kind:'tg_pick',initData:TG.initData,acc:b.dataset.a});setTok(j.token);location.reload()}catch(err){d.hidden=true;SW=true;passScreen(b.dataset.a,'')}}});
