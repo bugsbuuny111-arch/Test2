@@ -126,22 +126,44 @@ if(v==='send'&&dgS&&dgS.text){const tx=$('#dgt').value.trim();if(!tx)return;busy
 document.addEventListener('change',e=>{if(e.target.id!=='dgd'||!e.target.value)return;dgD=e.target.value;const L=dgItems('date',dgD);if(!L.length){LW.toast('На '+fd(dgD)+' вихідних немає');return}dgS={...dgText(L,'📅 Вихідні на '+DL(dgD)),q:[]};rq()});
 oqLoad();
 
-/* ───── 🌙 Нічна зміна не працює: магазин −8 год (лише 18–22), продукція — вихідний; пости в групи (укр+пол) і в «Informacja» (укр) ───── */
-let nD='',nSel=null,nCf=false;
-function nOpts(D){const R=hDay(D).filter(r=>r.col==='n'),O=[];
+/* ───── 🏭 Завод не працює: день + зміна (нічна / ранкова / полуднева / усі); під кожним місцем — його зміна цього дня ───── */
+let nD='',nSh='n',nSel=null,nH={},nCf=false,nOpen=false;
+const NSH={n:['🌙 Нічна','nocna zmiana'],m:['☀️ Ранкова','poranna zmiana'],d:['🌇 Полуднева','popołudniowa zmiana'],all:['Усі зміни','wszystkie zmiany']};
+const NTM={z:{m:['05:30','13:30'],d:['13:30','21:30'],n:['21:30','05:30']},w:{m:['06:00','14:00'],d:['14:00','22:00'],n:['22:00','06:00']}};
+const hShS=(p,sd,D)=>['m','n','d'][(((hWIdx(D)+((p.rot||{})[sd]||0))%3)+3)%3];
+/* магазин: тиждень нічних (18–22 + 22–6) або денних (6–14 + 14–18), Магазин 2 — навпаки */
+const shopWk=(id,D)=>{const[y,m,d]=D.split('-').map(Number),n=Math.floor((Date.UTC(y,m-1,d)-Date.UTC(2026,10,9))/864e5/7)+(id==='m2'?1:0);return((n%2)+2)%2===0?'n':'m'};
+function nOpts(D){const R=hDay(D),we=[0,6].includes(hDow(D)),O=[];
 P.forEach(p=>{if(p.id==='dur'||!HPL.some(x=>x[0]===p.id))return;const shop=/^m/.test(p.id),G=groups(wOf(p)).filter(g=>!(g.h&&wkHd(g.h)));
 const ppl=side=>{const M=new Map();G.forEach(g=>{if(side&&sideOfH(g.h||'')!==side)return;g.p.forEach(x=>{const ad=(p.ad||{})[x.key]||'',ls=(p.ls||{})[x.key]||'';if((ad&&D<ad)||(ls&&D>ls))return;M.set(x.key,{k:x.key,n:x.name})})});return[...M.values()]};
-if(shop)O.push({id:p.id,pl:p.id,side:'',lab:pname(p.id),t:'−8 год · лише 18–22',ppl:ppl(''),det:R.some(r=>r.pl===p.id)});
-else['z','w'].forEach(sd=>O.push({id:p.id+'|'+sd,pl:p.id,side:sd,lab:pname(p.id)+' '+(sd==='z'?'🟩':'🟥'),t:'вихідний',ppl:ppl(sd),det:R.some(r=>r.pl===p.id&&r.sd===sd)}))});return O}
-function rnight(){const el=$('#vnight');if(!el||!P.length)return;if(!nD)nD=dAdd(td(),1);const O=nOpts(nD);if(!nSel)nSel=new Set(O.filter(o=>o.det).map(o=>o.id));
+const fromNotes=sd=>{const L=R.filter(r=>r.pl===p.id&&(!sd||r.sd===sd));return L.length?[...new Set(L.map(r=>(hTN[r.t]||r.t)+' '+r.s+'–'+r.e))].join(', '):''};
+if(shop){const k=we?'':shopWk(p.id,D),lab=k==='n'?'🌙 Нічна 18:00–22:00 + 22:00–6:00':k==='m'?'☀️ Ранкова 6:00–14:00 + 14:00–18:00':'вікенд — за списком',nt=fromNotes('');
+O.push({id:p.id,pl:p.id,side:'',shop:1,lab:pname(p.id),k,info:lab+(nt?' · у впущанні: '+nt:''),ppl:ppl(''),
+ tx:k==='n'?{ua:'нічна зміна 22:00–6:00',pl:'nocna zmiana 22:00–6:00',keep:'18:00–22:00'}:{ua:'ранкова зміна 6:00–14:00',pl:'poranna zmiana 6:00–14:00',keep:'14:00–18:00'}})}
+else['z','w'].forEach(sd=>{const k=we?'':hShS(p,sd,D),T=k?NTM[sd][k]:null,nt=fromNotes(sd);
+O.push({id:p.id+'|'+sd,pl:p.id,side:sd,lab:pname(p.id)+' '+(sd==='z'?'🟩':'🟥'),k,info:(k?NSH[k][0]+' '+T[0]+'–'+T[1]:'вікенд — за списком')+(nt?' · у впущанні: '+nt:''),ppl:ppl(sd),
+ tx:k?{ua:NSH[k][0].replace(/^\S+ /,'').toLowerCase()+' зміна '+T[0]+'–'+T[1],pl:NSH[k][1]+' '+T[0]+'–'+T[1]}:{ua:'зміна',pl:'zmiana'}})})});return O}
+const nMatch=o=>nSh==='all'||o.k===nSh;
+const nHof=o=>o.id in nH?nH[o.id]:(o.shop&&nSh!=='all'?8:0);
+function rnight(){const el=$('#vnight');if(!el||!P.length)return;if(!nD)nD=dAdd(td(),1);
+let h='<h2 data-nt style="cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:'+(nOpen?6:0)+'px">🏭 Завод не працює<span class="chv" style="margin-left:auto;transition:transform .2s;transform:rotate('+(nOpen?90:0)+'deg)">›</span></h2>';
+if(!nOpen){el.innerHTML=h;return}
+const O=nOpts(nD);if(!nSel)nSel=new Set(O.filter(nMatch).map(o=>o.id));
 const L=O.filter(o=>nSel.has(o.id)),n=L.reduce((a,o)=>a+o.ppl.length,0);
-el.innerHTML='<h2>🌙 Нічна зміна не працює</h2><div class="pr">Усім, хто в нічній зміні: магазин — −8 год (працюють лише 18–22), продукція — вихідний. Піде пост у групу кожного місця (укр + пол), лідерам у бот і в «Informacja» (укр).</div><input type="date" id="nd" value="'+nD+'" style="margin-bottom:8px">'
-+O.map(o=>'<label class="cr"><input type="checkbox" data-nx="'+esc(o.id)+'"'+(nSel.has(o.id)?' checked':'')+'><span><b>'+esc(o.lab)+(o.det?' <small style="color:var(--yl)">· у цей день у нічній</small>':'')+'</b><small>'+o.t+' · '+o.ppl.length+' люд.</small></span></label>').join('')
-+'<p class="hint">Позначено місця, де на цю дату вже є нічний список. Перевір, у кого нічна саме цього тижня.</p><button class="btn full" data-nn'+(n?'':' disabled')+'>'+(nCf?'Точно? 🌙 '+fd(nD)+' · '+n+' люд. — тапни ще раз':'🌙 Дати вихідний нічній зміні '+fd(nD)+' · '+n+' люд.')+'</button>'}
-document.addEventListener('change',e=>{if(e.target.id==='nd'&&e.target.value){nD=e.target.value;nSel=null;nCf=false;rnight();return}const x=e.target.dataset&&e.target.dataset.nx;if(!x)return;e.target.checked?nSel.add(x):nSel.delete(x);nCf=false;rnight()});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-nn]');if(!b)return;if(!nCf){nCf=true;rnight();return}
-const items=nOpts(nD).filter(o=>nSel.has(o.id)&&o.ppl.length).map(o=>({pl:o.pl,side:o.side,ppl:o.ppl}));if(!items.length)return;
-busy(b,true,'Зберігаю…');try{const j=await api({kind:'co_night',d:nD,items});const R=Object.values(j.res||{});LW.toast('🌙 Збережено · пости: '+R.filter(r=>r&&r.ok).length+'/'+R.length,4000);nCf=false;nSel=null;await load()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
+h+='<div class="pr">Вибери день і зміну — позначаться місця, які того дня на цій зміні. Піде пост у групу кожного місця (укр + пол), лідерам у бот і в «Informacja» (укр).</div><input type="date" id="nd" value="'+nD+'" style="margin-bottom:8px">'
++'<div class="sg" style="margin:0 0 8px;flex-wrap:wrap">'+Object.entries(NSH).map(([k,v])=>'<button data-nsh="'+k+'"'+(nSh===k?' class="on"':'')+'>'+v[0]+'</button>').join('')+'</div>'
++O.map(o=>{const on=nSel.has(o.id),hh=nHof(o);return '<div class="cr" style="display:block'+(nMatch(o)?'':';opacity:.6')+'"><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-nx="'+esc(o.id)+'"'+(on?' checked':'')+'><span><b>'+esc(o.lab)+'</b><small>'+esc(o.info)+'</small><small style="color:var(--yl)">'+(nMatch(o)?'✓ на цій зміні':'інша зміна')+' · '+o.ppl.length+' люд.</small></span></label>'
++(on?'<div class="sg" style="margin:6px 0 0 30px"><button data-nh="'+esc(o.id)+'|0"'+(hh?'':' class="on"')+'>Вихідний</button>'+(o.shop?'<button data-nh="'+esc(o.id)+'|8"'+(hh?' class="on"':'')+'>−8 год · лише '+(o.tx.keep||'4 год')+'</button>':'')+'</div>':'')+'</div>'}).join('')
++'<button class="btn full" data-nn'+(n?'':' disabled')+' style="margin-top:8px">'+(nCf?'Точно? '+fd(nD)+' · '+n+' люд. — тапни ще раз':'🏭 Не працює '+fd(nD)+' · '+n+' люд.')+'</button>';
+el.innerHTML=h}
+document.addEventListener('change',e=>{if(e.target.id==='nd'&&e.target.value){nD=e.target.value;nSel=null;nH={};nCf=false;rnight();return}const x=e.target.dataset&&e.target.dataset.nx;if(!x)return;e.target.checked?nSel.add(x):nSel.delete(x);nCf=false;rnight()});
+document.addEventListener('click',async e=>{
+if(e.target.closest('[data-nt]')){nOpen=!nOpen;rnight();return}
+const s=e.target.closest('[data-nsh]');if(s){nSh=s.dataset.nsh;nSel=null;nH={};nCf=false;rnight();return}
+const hb=e.target.closest('[data-nh]');if(hb){const[id,v]=hb.dataset.nh.split('|');nH[id]=+v;nCf=false;rnight();return}
+const b=e.target.closest('[data-nn]');if(!b)return;if(!nCf){nCf=true;rnight();return}
+const items=nOpts(nD).filter(o=>nSel.has(o.id)&&o.ppl.length).map(o=>({pl:o.pl,side:o.side,h:nHof(o),tx:o.tx,ppl:o.ppl}));if(!items.length)return;
+busy(b,true,'Зберігаю…');try{const j=await api({kind:'co_night',d:nD,items});const R=Object.values(j.res||{});LW.toast('🏭 Збережено · пости: '+R.filter(r=>r&&r.ok).length+'/'+R.length,4000);nCf=false;nSel=null;nH={};await load()}catch(err){LW.toast(err.message,4000);busy(b,false)}});
 
 /* ───── Люди: повна інформація, як у лідерів ───── */
 const isPr=p=>p.id.startsWith('pr-');

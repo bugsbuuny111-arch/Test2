@@ -929,24 +929,27 @@ async function coApi(body: Rec) {
       return json({ ok: true, places: ids, sent });
     }
     case "co_night": {
-      // Нічна зміна не працює: магазин — −8 год (працюють лише 18–22), продукція — вихідний усій нічній зміні
+      // Завод не працює: вибрана зміна в день D — вихідний (або для магазину −8 год, лишається 4-годинна частина)
       const D = String(body.d || "");
       const items = (Array.isArray(body.items) ? body.items : []).filter((x: Rec) => placeOf(String(x?.pl)) && placeOf(String(x.pl))!.id !== "dur");
       if (!DAY.test(D) || !items.length) return json({ error: "Обери дату й місця" }, 400);
       const dm = D.slice(8, 10) + "." + D.slice(5, 7), SL: Rec = { z: ["🟩 зелена сторона", "🟩 zielona strona"], w: ["🟥 червона сторона", "🟥 czerwona strona"] };
+      const cl = (x: unknown) => String(x || "").replace(/[<>]/g, "").slice(0, 60);
       const sum: string[] = [], res: Rec = {};
       for (const it of items) {
-        const pl = String(it.pl), shop = !!GRP_NAME[pl], h = shop ? 8 : 0, side = SL[String(it.side || "")] || null;
+        const pl = String(it.pl), shop = !!GRP_NAME[pl], h = shop && Number(it.h) === 8 ? 8 : 0, side = SL[String(it.side || "")] || null;
+        const tx = (it.tx || {}) as Rec, ua = cl(tx.ua) || "зміна", plx = cl(tx.pl) || "zmiana", keep = cl(tx.keep);
         const ppl = (Array.isArray(it.ppl) ? it.ppl : []).slice(0, 200).map((p: Rec) => ({ k: String(p.k || "").toLowerCase().slice(0, 120), n: String(p.n || "").slice(0, 120) })).filter((p: Rec) => p.k);
         for (const p of ppl) { if (h) await offhCore(p.k, [pl], [D], false, h); else await offCore(p.k, [pl], [D], false, false); }
-        const post = shop
-          ? `🌙 ${dm} — нічна зміна 22:00–6:00 не працює.\nПрацюємо лише 18:00–22:00.\n\n🇵🇱 ${dm} — nocna zmiana 22:00–6:00 nie pracuje.\nPracujemy tylko 18:00–22:00.`
-          : `🌙 ${dm} — нічна зміна не працює${side ? " (" + side[0] + ")" : ""}: вихідний для всіх з нічної зміни.\n\n🇵🇱 ${dm} — nocna zmiana nie pracuje${side ? " (" + side[1] + ")" : ""}: dzień wolny dla całej nocnej zmiany.`;
+        const sd = side ? [" (" + side[0] + ")", " (" + side[1] + ")"] : ["", ""];
+        const post = h
+          ? `🏭 ${dm} — ${ua} не працює.\nПрацюємо лише ${keep}.\n\n🇵🇱 ${dm} — ${plx} nie pracuje.\nPracujemy tylko ${keep}.`
+          : `🏭 ${dm} — ${ua} не працює${sd[0]}: вихідний.\n\n🇵🇱 ${dm} — ${plx} nie pracuje${sd[1]}: dzień wolny.`;
         res[pl + (it.side ? "|" + it.side : "")] = await sendGroup(pl, post).catch((e) => ({ error: String(e) }));
-        await notifyPlaces([pl], `🌙 <b>Нічна зміна ${dm} не працює</b>${side ? " · " + side[0] : ""}\n${shop ? "Усім з нічної зміни −8 год: працюють лише 18–22, на 22–6 генератор не поставить." : "Усім з нічної зміни — вихідний, генератор не поставить."}\nЛюдей: ${ppl.length}`);
-        sum.push(`${placeOf(pl)!.name}${side ? " " + side[0] : ""}: ${shop ? "−8 год (працюють лише 18–22)" : "вихідний"} · ${ppl.length} люд.`);
+        await notifyPlaces([pl], `🏭 <b>Завод не працює ${dm}</b>${side ? " · " + side[0] : ""}\n${esc(ua)}: ${h ? "усім −8 год, працюють лише " + esc(keep) + "." : "усім вихідний, генератор не поставить."}\nЛюдей: ${ppl.length}`);
+        sum.push(`${placeOf(pl)!.name}${side ? " " + side[0] : ""} · ${ua}: ${h ? "−8 год (лише " + keep + ")" : "вихідний"} · ${ppl.length} люд.`);
       }
-      await infoPost(`🌙 Нічна зміна ${fRangeY(D, D)} не працює\n${sum.join("\n")}`);
+      await infoPost(`🏭 Завод не працює ${fRangeY(D, D)}\n${sum.join("\n")}`);
       return json({ ok: true, res });
     }
     case "co_off_edit": {
