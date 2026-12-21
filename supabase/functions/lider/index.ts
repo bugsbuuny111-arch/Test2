@@ -933,21 +933,27 @@ async function coApi(body: Rec) {
       const D = String(body.d || "");
       const items = (Array.isArray(body.items) ? body.items : []).filter((x: Rec) => placeOf(String(x?.pl)) && placeOf(String(x.pl))!.id !== "dur");
       if (!DAY.test(D) || !items.length) return json({ error: "Обери дату й місця" }, 400);
-      const dm = D.slice(8, 10) + "." + D.slice(5, 7), SL: Rec = { z: ["🟩 зелена сторона", "🟩 zielona strona"], w: ["🟥 червона сторона", "🟥 czerwona strona"] };
-      const cl = (x: unknown) => String(x || "").replace(/[<>]/g, "").slice(0, 60);
-      const sum: string[] = [], res: Rec = {};
+      const dm = D.slice(8, 10) + "." + D.slice(5, 7);
+      const cl = (x: unknown) => String(x || "").replace(/[<>]/g, "").slice(0, 60), noT = (x: string) => x.replace(/\s*\d{1,2}:\d{2}.*$/, "").trim();
+      // продукція: одне повідомлення на місце (обидві сторони разом), без годин
+      const G = new Map<string, { pl: string; shop: boolean; h: number; ua: string; plx: string; keep: string; n: number }>();
       for (const it of items) {
-        const pl = String(it.pl), shop = !!GRP_NAME[pl], h = shop && Number(it.h) === 8 ? 8 : 0, side = SL[String(it.side || "")] || null;
-        const tx = (it.tx || {}) as Rec, ua = cl(tx.ua) || "зміна", plx = cl(tx.pl) || "zmiana", keep = cl(tx.keep);
-        const ppl = (Array.isArray(it.ppl) ? it.ppl : []).slice(0, 200).map((p: Rec) => ({ k: String(p.k || "").toLowerCase().slice(0, 120), n: String(p.n || "").slice(0, 120) })).filter((p: Rec) => p.k);
-        for (const p of ppl) { if (h) await offhCore(p.k, [pl], [D], false, h); else await offCore(p.k, [pl], [D], false, false); }
-        const sd = side ? [" (" + side[0] + ")", " (" + side[1] + ")"] : ["", ""];
-        const post = h
-          ? `🏭 ${dm} — ${ua} не працює.\nПрацюємо лише ${keep}.\n\n🇵🇱 ${dm} — ${plx} nie pracuje.\nPracujemy tylko ${keep}.`
-          : `🏭 ${dm} — ${ua} не працює${sd[0]}: вихідний.\n\n🇵🇱 ${dm} — ${plx} nie pracuje${sd[1]}: dzień wolny.`;
-        res[pl + (it.side ? "|" + it.side : "")] = await sendGroup(pl, post).catch((e) => ({ error: String(e) }));
-        await notifyPlaces([pl], `🏭 <b>Завод не працює ${dm}</b>${side ? " · " + side[0] : ""}\n${esc(ua)}: ${h ? "усім −8 год, працюють лише " + esc(keep) + "." : "усім вихідний, генератор не поставить."}\nЛюдей: ${ppl.length}`);
-        sum.push(`${placeOf(pl)!.name}${side ? " " + side[0] : ""} · ${ua}: ${h ? "−8 год (лише " + keep + ")" : "вихідний"} · ${ppl.length} люд.`);
+        const pl = String(it.pl), shop = !!GRP_NAME[pl], h = shop && Number(it.h) === 8 ? 8 : 0, tx = (it.tx || {}) as Rec;
+        const ppl = (Array.isArray(it.ppl) ? it.ppl : []).slice(0, 200).map((p: Rec) => String(p.k || "").toLowerCase().slice(0, 120)).filter(Boolean);
+        for (const k of ppl) { if (h) await offhCore(k, [pl], [D], false, h); else await offCore(k, [pl], [D], false, false); }
+        const g = G.get(pl) || { pl, shop, h, ua: shop ? cl(tx.ua) || "зміна" : noT(cl(tx.ua)) || "зміна", plx: shop ? cl(tx.pl) || "zmiana" : noT(cl(tx.pl)) || "zmiana", keep: cl(tx.keep), n: 0 };
+        g.n += ppl.length; G.set(pl, g);
+      }
+      const sum: string[] = [], res: Rec = {};
+      for (const g of G.values()) {
+        const post = g.shop && g.h
+          ? `🏭 ${dm} — ${g.ua} не працює.\nПрацюємо лише ${g.keep}.\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje.\nPracujemy tylko ${g.keep}.`
+          : g.shop
+          ? `🏭 ${dm} — ${g.ua} не працює: вихідний.\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje: dzień wolny.`
+          : `🏭 ${dm} — ${g.ua} не працює.\nГарних вихідних! 🎄\n\n🇵🇱 ${dm} — ${g.plx} nie pracuje.\nUdanego wypoczynku! 🎄`;
+        res[g.pl] = await sendGroup(g.pl, post).catch((e) => ({ error: String(e) }));
+        await notifyPlaces([g.pl], `🏭 <b>Завод не працює ${dm}</b>\n${esc(g.ua)}: ${g.h ? "усім −8 год, працюють лише " + esc(g.keep) + "." : "усім вихідний, генератор не поставить."}\nЛюдей: ${g.n}`);
+        sum.push(`${placeOf(g.pl)!.name} · ${g.ua}: ${g.h ? "−8 год (лише " + g.keep + ")" : "вихідний"} · ${g.n} люд.`);
       }
       await infoPost(`🏭 Завод не працює ${fRangeY(D, D)}\n${sum.join("\n")}`);
       return json({ ok: true, res });
