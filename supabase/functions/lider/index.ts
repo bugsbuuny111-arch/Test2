@@ -484,6 +484,39 @@ async function prAdd(pid: string, name: string, from: string) {
   });
   return added;
 }
+// Ядро вихідних / відпусток / скорочених днів координатора (без повідомлень)
+async function offCore(key: string, ids: string[], days: string[], del: boolean, u: boolean) {
+  for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
+    co.u = co.u && typeof co.u === "object" ? co.u : {};
+    const U = new Set<string>(Array.isArray(co.u[key]) ? co.u[key] : []);
+    days.forEach((x) => { if (del || !u) U.delete(x); else U.add(x); });
+    if (U.size) co.u[key] = [...U].sort(); else delete co.u[key];
+    d.o = d.o && typeof d.o === "object" ? d.o : {};
+    const O = new Set<string>(Array.isArray(d.o[key]) ? d.o[key] : []), C = new Set<string>(co.o[key] || []);
+    co.rm[key] = co.rm[key] || {};
+    days.forEach((x) => { if (del) { O.delete(x); C.delete(x); co.rm[key][x] = next; } else { O.add(x); C.add(x); delete co.rm[key][x]; } coStamp(co, "o|" + key + "|" + x, !del); });
+    if (O.size) d.o[key] = [...O].sort(); else delete d.o[key];
+    if (C.size) co.o[key] = [...C].sort(); else delete co.o[key];
+    if (!Object.keys(co.rm[key]).length) delete co.rm[key];
+  });
+}
+async function offhCore(key: string, ids: string[], days: string[], del: boolean, h: number) {
+  let had = false;
+  for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
+    d.oh = d.oh && typeof d.oh === "object" ? d.oh : {};
+    const M: Rec = { ...(d.oh[key] || {}) };
+    days.forEach((x) => { if (M[x]) had = true; if (del) delete M[x]; else M[x] = h; coStamp(co, "h|" + key + "|" + x, !del); });
+    if (Object.keys(M).length) d.oh[key] = M; else delete d.oh[key];
+    co.pv = co.pv && typeof co.pv === "object" ? co.pv : {}; co.pv.oh = co.pv.oh || {}; co.pv.oh[key] = next;
+  });
+  return had;
+}
+const offLbl = (t: string, a: string, b: string) => fRangeY(a, b) + " · " + (t === "u" ? "🏖 відпустка" : t === "4" ? "⏱ −4 год" : t === "8" ? "⏱ −8 год" : "📅 вихідний");
+// Черга координатора «надіслати пачкою»
+type OffQ = { id: string; at: string; key: string; name: string; from: string; to: string; t: string; del: boolean; ids: string[]; was?: string };
+async function offQGet(): Promise<OffQ[]> { const { data } = await sb.from("lw_conf").select("v").eq("k", "offq").maybeSingle(); try { const j = JSON.parse(data?.v || "[]"); return Array.isArray(j) ? j : []; } catch { return []; } }
+async function offQPut(L: OffQ[]) { const r = await sb.from("lw_conf").upsert({ k: "offq", v: JSON.stringify(L.slice(-300)) }); if (r.error) throw r.error; }
+async function offQAdd(x: Omit<OffQ, "id" | "at">) { const L = await offQGet(); L.push({ id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at: new Date().toISOString(), ...x }); await offQPut(L); }
 // Ключ людини в списку магазину — як у застосунку (без номера, дат, станції, -Lider)
 const skey = (x: string) => x.replace(/\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g, " ").replace(/\b(zwr|skaner|pal|fg)\b/ig, " ").replace(/[-–—]\s*lider\b/i, " ").replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 const plToday = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
@@ -880,25 +913,50 @@ async function coApi(body: Rec) {
       const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
       if (!ids.length) return json({ error: "Людини немає в жодному списку" }, 400);
       const del = !!body.del, u = !!body.u;
-      for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
-        co.u = co.u && typeof co.u === "object" ? co.u : {};
-        const U = new Set<string>(Array.isArray(co.u[key]) ? co.u[key] : []);
-        days.forEach((x) => { if (del || !u) U.delete(x); else U.add(x); });
-        if (U.size) co.u[key] = [...U].sort(); else delete co.u[key];
-        d.o = d.o && typeof d.o === "object" ? d.o : {};
-        const O = new Set<string>(Array.isArray(d.o[key]) ? d.o[key] : []), C = new Set<string>(co.o[key] || []);
-        co.rm[key] = co.rm[key] || {};
-        days.forEach((x) => { if (del) { O.delete(x); C.delete(x); co.rm[key][x] = next; } else { O.add(x); C.add(x); delete co.rm[key][x]; } coStamp(co, "o|" + key + "|" + x, !del); });
-        if (O.size) d.o[key] = [...O].sort(); else delete d.o[key];
-        if (C.size) co.o[key] = [...C].sort(); else delete co.o[key];
-        if (!Object.keys(co.rm[key]).length) delete co.rm[key];
-      });
+      await offCore(key, ids, days, del, u);
+      if (body.quiet) { await offQAdd({ key, name, from, to, t: u ? "u" : "o", del, ids }); return json({ ok: true, places: ids, sent: 0, queued: true }); }
       const what = u ? "відпустку" : "вихідний";
       const sent = await notifyPlaces(ids, del
         ? `📅 <b>Координатор скасував ${what}</b>\n${esc(name)} — ${fRange(from, to)}\nУ ці дні людина знову доступна.`
         : `${u ? "🏖 <b>Відпустка від координатора</b>" : "📅 <b>Вихідний від координатора</b>"}\n${esc(name)} — ${fRange(from, to)}\nУ застосунку вже позначено: генератор не поставить на зміну.`);
       await infoPost(del ? `❌ Скасовано ${what}: ${name} — ${fRangeY(from, to)}` : `${u ? "🏖 Відпустка" : "📅 Вихідний"}: ${name} — ${fRangeY(from, to)}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
+    }
+    case "co_off_edit": {
+      // Змінити вже поставлений вихідний / відпустку / скорочений день: одне повідомлення «було → стало»
+      const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120);
+      const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
+      const o = (body.old || {}) as Rec, n = (body.nw || {}) as Rec, TT = ["o", "u", "4", "8"];
+      const ok = (x: Rec) => DAY.test(String(x.from)) && DAY.test(String(x.to)) && String(x.to) >= String(x.from) && TT.includes(String(x.t));
+      if (!key || !ids.length || !ok(o) || !ok(n)) return json({ error: "Обери людину, дати й тип" }, 400);
+      const dl = (a: string, b: string) => { const L: string[] = []; for (let d = new Date(a + "T00:00:00Z"); isoDay(d) <= b && L.length <= 62; d = new Date(d.getTime() + 864e5)) L.push(isoDay(d)); return L; };
+      const od = dl(String(o.from), String(o.to)), nd = dl(String(n.from), String(n.to));
+      if (od.length > 62 || nd.length > 62) return json({ error: "Не більше 62 днів за раз" }, 400);
+      const apply = async (t: string, days: string[], del: boolean) => { if (t === "o" || t === "u") await offCore(key, ids, days, del, t === "u"); else await offhCore(key, ids, days, del, +t); };
+      await apply(String(o.t), od, true);
+      await apply(String(n.t), nd, false);
+      const was = offLbl(String(o.t), String(o.from), String(o.to)), now = offLbl(String(n.t), String(n.from), String(n.to));
+      if (body.quiet) { await offQAdd({ key, name, from: String(n.from), to: String(n.to), t: String(n.t), del: false, ids, was }); return json({ ok: true, places: ids, sent: 0, queued: true }); }
+      const sent = await notifyPlaces(ids, `✏️ <b>Координатор змінив вихідний</b>\n${esc(name)}\nБуло: ${esc(was)}\nТепер: ${esc(now)}\nУ застосунку вже змінено.`);
+      await infoPost(`✏️ Зміна: ${name}\nБуло: ${was}\nТепер: ${now}\n${plNames(ids)}`);
+      return json({ ok: true, places: ids, sent });
+    }
+    case "co_offq": {
+      // Черга «надіслати пачкою»: показати / прибрати
+      if (body.drop) { const ids = new Set((Array.isArray(body.drop) ? body.drop : []).map(String)); await offQPut((await offQGet()).filter((x) => !ids.has(x.id))); }
+      return json({ q: await offQGet() });
+    }
+    case "co_digest": {
+      // Одне повідомлення про кілька вихідних: у канал «Informacja» + кожному місцю — лише його люди
+      const text = String(body.text || "").trim().slice(0, 6000);
+      if (!text) return json({ error: "Порожній текст" }, 400);
+      await infoPost(text);
+      let sent = 0;
+      const per = (body.per && typeof body.per === "object" ? body.per : {}) as Rec;
+      for (const [id, t] of Object.entries(per)) if (placeOf(id) && String(t || "").trim()) sent += await notifyPlaces([id], esc(String(t).slice(0, 3500)));
+      const done = new Set((Array.isArray(body.q) ? body.q : []).map(String));
+      if (done.size) await offQPut((await offQGet()).filter((x) => !done.has(x.id)));
+      return json({ ok: true, sent });
     }
     case "co_offh": {
       // Частковий вихідний: h = 4 (працює лише 8 год, без +4) або 8 (працює лише 4 год)
@@ -909,15 +967,9 @@ async function coApi(body: Rec) {
       for (let d = new Date(from + "T00:00:00Z"); isoDay(d) <= to; d = new Date(d.getTime() + 864e5)) { days.push(isoDay(d)); if (days.length > 62) return json({ error: "Не більше 62 днів за раз" }, 400); }
       const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
       if (!ids.length) return json({ error: "Людини немає в жодному списку" }, 400);
-      let had = false;
-      for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
-        d.oh = d.oh && typeof d.oh === "object" ? d.oh : {};
-        const M: Rec = { ...(d.oh[key] || {}) };
-        days.forEach((x) => { if (M[x]) had = true; if (del) delete M[x]; else M[x] = h; coStamp(co, "h|" + key + "|" + x, !del); });
-        if (Object.keys(M).length) d.oh[key] = M; else delete d.oh[key];
-        co.pv = co.pv && typeof co.pv === "object" ? co.pv : {}; co.pv.oh = co.pv.oh || {}; co.pv.oh[key] = next;
-      });
+      const had = await offhCore(key, ids, days, del, h);
       if (del && !had) return json({ ok: true, places: ids, sent: 0 });
+      if (body.quiet) { await offQAdd({ key, name, from, to, t: del ? "h" : String(h), del, ids }); return json({ ok: true, places: ids, sent: 0, queued: true }); }
       await infoPost(del ? `❌ Скасовано скорочений день: ${name} — ${fRangeY(from, to)}` : `⏱ Скорочений день −${h} год: ${name} — ${fRangeY(from, to)}\n${h === 4 ? "Працює 8 год, без +4" : "Працює лише 4 год"} · ${plNames(ids)}`);
       const sent = await notifyPlaces(ids, del
         ? `⏱ <b>Координатор скасував скорочений день</b>\n${esc(name)} — ${fRange(from, to)}\nЛюдина знову може працювати повну зміну.`
