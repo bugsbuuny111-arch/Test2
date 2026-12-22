@@ -24,7 +24,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
 document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
 if(b.dataset.t==='h')rhome();
-if(b.dataset.t==='t'){tpE='';tpMore=false;rtpl()}
+if(b.dataset.t==='t'){tpE='';tpB='';rtpl()}
 window.scrollTo(0,0);
 });
 
@@ -745,28 +745,28 @@ const tplT=k=>{const c=ctOf(k);if(c)return c.x;const x=TPL.find(y=>y[0]===k);ret
 /* Після списку ранкової чи нічної — одразу наступне повідомлення */
 const gnext=t=>t==='m'?['q_m','no_m']:t==='n'?['q_n','no_n']:t==='d'?['q_df','no_d']:[];
 let tpE='';   // який текст зараз редагується
-/* Автоматично: тексти зміни цього тижня; з четверга до неділі — ще й «з понеділка …» про зміну наступного тижня.
-   Решта — у згорнутому «Інші тексти» */
+/* Перемикач блоків; сам відкривається на зміні цього тижня, а з четверга до неділі в ній є ще й текст «з понеділка …» про наступну */
+const TPG=[['m','☀️<br>Ранок'],['d','🌇<br>Полуднева'],['n','🌙<br>Ніч'],['wk','🔵<br>Вікенд'],['own','✍️<br>Мої']];
 const TPN={m:'☀️ Ранкова',d:'🌇 Полуднева',n:'🌙 Нічна',wk:'🔵 Перед вікендом',own:'✍️ Мої тексти'};
 const tpGr=k=>k.startsWith('wk_')?'wk':/_d/.test(k)?'d':/_n$/.test(k)?'n':'m';
-let tpMore=false;
+let tpB='';
 function tpAuto(T){const sh=D=>[...new Set(['z','w'].map(s=>shOf(D,s)))],g=dd(T).getDay(),now=new Set(sh(T)),nx=g===0||g>=4?new Set(sh(wdAdd(monOf(T),7)).map(t=>'wk_'+t)):new Set();
 return x=>tpGr(x[0])==='wk'?nx.has(x[0]):now.has(tpGr(x[0]))}
 function rtpl(){
-const ok=tpAuto(td()),row=x=>{const k=x.k,ed=tpE===k,b=x.own?'':S.tpl[k]!=null?' <span class="hb">змінено</span>':'';
+const ok=tpAuto(td()),cur=shOf(td(),'z');if(!tpB)tpB=cur;const row=x=>{const k=x.k,ed=tpE===k,b=x.own?'':S.tpl[k]!=null?' <span class="hb">змінено</span>':'';
 return '<div class="tpr">'+(ed?(x.own?'<input class="tpt" data-tt="'+k+'" placeholder="Заголовок" value="'+esc(x.t)+'" style="width:100%;margin-bottom:8px;font-weight:700">':'<b>'+esc(x.t)+b+'</b>')
 +'<textarea class="tpa" data-tk="'+k+'" rows="6" placeholder="Текст повідомлення" style="margin-top:6px">'+esc(tplT(k))+'</textarea><div class="row" style="margin-bottom:0"><button class="btn" style="flex:1" data-te="">✓ Готово</button>'+(x.own?'<button class="btn sec" data-td="'+k+'" style="color:var(--rd)">🗑 Видалити</button>':'<button class="btn sec" data-tr="'+k+'">↺ Стандартний</button>')+'</div>'
 :'<div class="tpl"><b>'+esc(x.t||'Без заголовка')+b+'</b><button class="btn" data-tc="'+k+'" aria-label="Опублікувати у Вайбер">📤 Вайбер</button><button class="btn sec" data-te="'+k+'" aria-label="Редагувати">✏️</button></div>')+'</div>'};
 const card=(g,L)=>L.length?'<div class="card tpc"><div class="tph">'+TPN[g]+'</div>'+L.map(row).join('')+'</div>':'';
 const blk=F=>['m','d','n','wk'].map(g=>card(g,TPL.filter(x=>tpGr(x[0])===g&&F(x)).map(x=>({k:x[0],t:x[1].replace(/^[^·]*·\s*/,'').replace(/^./,c=>c.toUpperCase())})))).join('');
-$('#tl').innerHTML=blk(ok)+card('own',S.ctpl.map(c=>({k:c.k,t:c.t,own:1})))
-+'<button class="btn sec full" data-ta="1">➕ Додати свій текст</button>'
-+'<button class="btn sec full" data-tm="1">'+(tpMore?'Сховати інші тексти ▴':'Інші тексти ▾')+'</button>'+(tpMore?blk(x=>!ok(x)):'')
+$('#tl').innerHTML='<div class="tpg">'+TPG.map(([k,l])=>'<button data-tb="'+k+'"'+(tpB===k?' class="on"':'')+'>'+l+'</button>').join('')+'</div>'
++(tpB==='own'?(card('own',S.ctpl.map(c=>({k:c.k,t:c.t,own:1})))||'<div class="empty" style="margin:0 4px">Своїх текстів ще немає.</div>')+'<button class="btn sec full" data-ta="1">➕ Додати свій текст</button>'
+:blk(x=>tpGr(x[0])===tpB||tpB===cur&&tpGr(x[0])==='wk'&&ok(x)))
 +'<div class="pr" style="margin:0 4px">📤 — покаже, куди піде (лише канал твоєї зміни), і дасть поправити перед публікацією. ✏️ — змінити текст назавжди.</div>'}
 $('#tl').addEventListener('input',e=>{const t=e.target,k=t.dataset.tk||t.dataset.tt;if(!k)return;const c=ctOf(k);
 if(t.dataset.tt){if(c)c.t=t.value.slice(0,80)}else if(c)c.x=t.value;else S.tpl[k]=t.value;save()});
 $('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-if(b.dataset.tm){tpMore=!tpMore;rtpl();return}
+if(b.dataset.tb){const c=tpE&&ctOf(tpE);if(c&&!c.t.trim()&&!c.x.trim()){S.ctpl=S.ctpl.filter(y=>y!==c);save()}tpB=b.dataset.tb;tpE='';rtpl();return}
 if(b.dataset.tc){const tx=tplT(b.dataset.tc);if(!tx.trim())return;LW.pub(tx,td()+'|tpl|'+b.dataset.tc);return}
 if(b.dataset.ta){const k='c'+Date.now().toString(36);S.ctpl.push({k,t:'',x:''});save();tpE=k;rtpl();const t=$('#tl .tpt');if(t)t.focus();return}
 if(b.dataset.te!==undefined){const c=tpE&&ctOf(tpE);if(c&&!c.t.trim()&&!c.x.trim()){S.ctpl=S.ctpl.filter(y=>y!==c);save()}
