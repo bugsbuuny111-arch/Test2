@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=57';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=58';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
 if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true;            // незбережені зміни з цього телефона
@@ -84,7 +84,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=49':'app.js?v=37';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=50':'app.js?v=38';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -320,5 +320,31 @@ const d=e.target.closest('[data-ivq]');if(d){keepNum();const[id,v]=d.dataset.ivq
 const s=e.target.closest('[data-ivs]');if(s&&!busy){keepNum();const rp=I.filter(x=>C[x.id]&&curOf(x)&&C[x.id].num&&C[x.id].num!==curOf(x)).map(x=>(x.t==='key'?'ключ ':'камізельку ')+(curOf(x)==='Lider'?'Лідер':'№'+curOf(x))+' → '+(C[x.id].num==='Lider'?'Лідер':'№'+C[x.id].num));if(rp.length&&!confirm(name+' вже має '+rp.join(', ')+'.\nЗамінити в картці?'))return;const L=I.filter(x=>C[x.id]).map(x=>({id:x.id,size:C[x.id].size,q:C[x.id].q,num:C[x.id].num}));busy=true;s.disabled=true;s.textContent='Видаю…';
 try{const j=await api({kind:'inv_give',to:name,lines:L});close();toast('✓ Видано '+j.n+' · координатора повідомлено',3500);if(o.done)o.done(j)}catch(err){busy=false;toast(err.message,4000);R()}}};
 try{I=(await api({kind:'inv'})).items||[];if(!shop)I=I.map(x=>x);R()}catch(err){close();toast(err.message,4000)}}
-return{api,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend,pub};
+/* ───── Вкладка «📦 Здача речей» (магазин і продукція): після останньої зміни, звільнення чи zakaz лідер забирає речі й підтверджує ───── */
+const ret=(()=>{let R=[],D=[],C={},clear=null;
+const W={zakaz:'🚫 Zakaz',last:'🚶 Остання зміна (координатор)',fired:'👋 Остання зміна',del:'🗑 Видалено зі списку'};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},fd=s=>+s.slice(8,10)+'.'+s.slice(5,7);
+const IT={h:()=>'🪖 Каска',v:r=>'🦺 Камізелька'+(r.v?' '+(r.v==='Lider'?'Лідер':'№'+esc(r.v)):''),k:r=>'🔑 Ключ'+(r.k?' №'+esc(r.k):''),s:r=>'🔖 Печатка'+(r.s?' №'+esc(r.s):'')};
+const want=r=>r.want||['h','v','k'];
+function draw(){const T=today(),now=R.filter(r=>r.due<=T).length,b=el('#rtb');if(b){b.textContent=R.length;b.hidden=!R.length;b.classList.toggle('now',now>0)}
+const box=el('#ret');if(!box)return;const L=R.slice().sort((a,b)=>a.due.localeCompare(b.due));
+box.innerHTML='<div class="card"><h2>📦 Здача речей'+(R.length?'<span class="hb">'+R.length+'</span>':'')+'</h2>'+(L.length?L.map(r=>{const c=C[r.id]=C[r.id]||{},w=want(r),all=w.every(k=>c[k]),late=r.due<T;
+return '<div class="rti"><b>'+esc(r.n)+'</b><div class="rts">'+(W[r.why]||'')+' · <span style="color:var(--'+(late?'rd':r.due===T?'yl':'mu')+')">'+(late?'⚠ прострочено, було до ':r.due===T?'сьогодні, ':'до ')+fd(r.due)+'</span></div>'
++(r.pr?'<div class="rts" style="color:var(--yl)">🏭 Далі працює: '+esc(r.pr)+' — якщо речі залишаються в нього, тисни «Не треба»</div>':'')
++'<div class="rtg">'+w.map(k=>'<label class="chk"><input type="checkbox" data-rg="'+esc(r.id)+'|'+k+'"'+(c[k]?' checked':'')+'> '+IT[k](r)+'</label>').join('')+'</div>'
++'<div class="row" style="margin:6px 0 0"><button class="btn sec" data-rs="'+esc(r.id)+'" style="flex:1">Не треба</button><button class="btn" data-ro="'+esc(r.id)+'" style="flex:1.6"'+(all?'':' disabled')+'>'+(all?'✓ Усе здано':'Відміть усе')+'</button></div></div>'}).join(''):'<div class="empty">Зараз ніхто нічого не здає. Коли в людини буде остання зміна, zakaz або звільнення — вона зʼявиться тут.</div>')+'</div>'
++(D.length?'<div class="card"><h2>✅ Вже здали</h2>'+D.map(r=>'<div class="it"><div>'+esc(r.n)+'<small>'+(r.got||[]).map(k=>IT[k]?IT[k](r):'').filter(Boolean).join(' · ')+'</small></div><div class="r"><small>'+fd(String(r.done))+(r.by?'<br>'+esc(r.by):'')+'</small></div></div>').join('')+'</div>':'')}
+const load=()=>api({kind:'ret'}).then(j=>{R=j.ret||[];D=j.done||[];draw()}).catch(()=>{});
+function init(fn){clear=fn;draw();load();document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+const box=el('#ret');
+box.addEventListener('change',e=>{const g=e.target.dataset.rg;if(!g)return;const[id,k]=g.split('|');(C[id]=C[id]||{})[k]=e.target.checked;draw()});
+box.addEventListener('click',async e=>{const o=e.target.closest('[data-ro]'),sk=e.target.closest('[data-rs]'),b=o||sk;if(!b)return;const id=o?o.dataset.ro:sk.dataset.rs,r=R.find(x=>x.id===id);if(!r)return;
+if(sk&&!sk.dataset.s){sk.dataset.s=1;sk.textContent='Точно не треба?';setTimeout(()=>{if(sk.isConnected){delete sk.dataset.s;sk.textContent='Не треба'}},3000);return}
+b.disabled=true;b.textContent='Зберігаю…';
+try{const got=want(r).filter(k=>(C[id]||{})[k]);await api(sk?{kind:'ret_done',id,skip:1}:{kind:'ret_done',id,got});
+if(o&&clear)clear(r.key,got);R=R.filter(x=>x.id!==id);draw();load();toast(sk?'Закрито':'✓ Підтверджено · пішло в «Inwentaryzacja»',3000)}catch(err){toast(err.message,4000);load()}})}
+/* x: {key,name,why,v,k,s,d} — d: дата останньої зміни */
+const add=x=>api({kind:'ret_new',...x}).then(j=>{if(j.added)load()}).catch(()=>{});
+return{init,add}})();
+return{api,ret,leave,lvH,inv,get me(){return me},esc,get key(){return (APP==='pr'?'lprodukcja_':'liderwork_')+(me?me.acc:'x')},get shop(){return isShop()},wkgen:openWeekend,push,savePdf,toast,gsend,pub};
 })();

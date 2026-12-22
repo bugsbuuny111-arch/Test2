@@ -159,6 +159,7 @@ select{-webkit-appearance:none;appearance:none}
 .iam{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center}.iam[hidden]{display:none}.seg{display:flex;background:var(--bg);border-radius:12px;padding:4px;gap:4px}.seg button{flex:1;height:40px;border-radius:9px;border:0;background:none;color:var(--mu);font:600 14px inherit;font-family:inherit}.seg .on.in{background:#34c759;color:#0b2412}.seg .on.out{background:var(--rd);color:#fff}.ial{font-size:12px;color:var(--mu);font-weight:600;letter-spacing:.04em;margin:12px 0 6px}.iac{display:flex;flex-wrap:wrap;gap:8px}.iac button,.iaq button{height:42px;padding:0 13px;border-radius:12px;border:1px solid var(--bd);background:var(--c2);color:var(--tx);font:600 14px inherit;font-family:inherit}.iac .on{border-color:var(--ac);color:var(--ac)}.iad{display:flex;align-items:baseline;gap:10px;background:var(--bg);border-radius:14px;padding:10px 14px;margin-top:12px;color:var(--mu);font-size:13px}.iad b{margin-left:auto;font-size:32px}.iad b.in{color:#34c759}.iad b.out{color:var(--rd)}.iaq{display:flex;gap:8px;margin-top:10px}.iaq button{flex:1}.iak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.iak button{height:48px;border-radius:12px;border:0;background:var(--c2);color:var(--tx);font:600 20px inherit;font-family:inherit}
 .sed{margin-top:12px;padding:12px;border:1px solid var(--bd);border-radius:14px}.sed .row{gap:8px}.lg{padding:9px 2px;border-top:1px solid var(--bd);font-size:14px}.lg:first-child{border-top:0}.lg small{color:var(--mu);display:block;font-size:12px}
 </style>
+<link rel="stylesheet" href="ui.css?v=1">
 </head>
 <body data-app="co">
 <header>
@@ -175,7 +176,7 @@ select{-webkit-appearance:none;appearance:none}
 <section id="h" class="on"><div id="hm"><div class="empty">Завантаження…</div></div></section>
 <section id="v">
 <div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 24h48M20 6v12M44 6v12M20 36h8M36 36h8M20 46h8"/></svg><div><b>Координатор</b><small>Вихідні й працівники всіх магазинів і змін</small></div></div>
-<div class="card"><h2>Новий вихідний</h2>
+<div class="card"><h2>Вихідний · остання зміна</h2>
 <div id="vsel"></div>
 <input type="search" id="vq" placeholder="Пошук людини…" autocomplete="off" style="margin-bottom:8px">
 <div id="vsug" class="sug"></div>
@@ -190,8 +191,7 @@ select{-webkit-appearance:none;appearance:none}
 <section id="l">
 <div class="sg" id="lp"></div>
 <div class="mon" id="lmon"></div>
-<button class="btn full" id="lx" style="margin-bottom:14px">📊 Експорт BHP в Excel (усі місця)</button>
-<button class="btn full" id="lnew" style="margin-bottom:14px">➕ Додати працівника</button>
+<div class="two"><button class="btn" id="lnew">➕ Працівник</button><button class="btn sec" id="lx">📊 BHP в Excel</button></div>
 <div id="ll"></div>
 </section>
 <section id="c">
@@ -216,6 +216,6 @@ select{-webkit-appearance:none;appearance:none}
 <div id="hsh" hidden></div>
 <div id="lw-load"><div class="lws"></div><div>Завантаження…</div></div>
 <div id="lw-login" hidden><div class="lgw"><div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 28 32 8l26 20v26H6z"/><path d="M18 54V36h28v18M18 45h28M32 36v18"/></svg><div><b>Lider <span>Work</span></b><small>Вхід в акаунт</small></div></div><div class="lgb"></div></div></div>
-<script src="boot.js?v=109"></script>
+<script src="boot.js?v=110"></script>
 </body>
 </html>

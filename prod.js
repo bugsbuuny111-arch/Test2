@@ -373,7 +373,7 @@ if(m.dataset.m==='asv'){asgW(md.k,md.s,v)}else if(m.dataset.m==='pa'){setPair(md
 if(m.dataset.m==='bhs')bhpSave(md.k);else if(m.dataset.m==='ok'){if(v)S.vest[md.k]=v;else delete S.vest[md.k]}
 else if(m.dataset.m==='clr')delete S.vest[md.k];
 else if(m.dataset.m==='nm'){if(v)wk=renW(md.k,v)}
-else if(m.dataset.m==='ls'){const dv=$('#lsd').value;if(dv)S.ls[md.k]=dv}
+else if(m.dataset.m==='ls'){const dv=$('#lsd').value;if(dv){S.ls[md.k]=dv;const w=wfind(md.k);if(w)LW.ret.add({key:md.k,name:w.name,why:'fired',d:dv,v:(S.vest||{})[md.k]||'',k:(S.ky||{})[md.k]||'',s:((S.bhp||{})[md.k]||{}).pc||''})}}
 else if(m.dataset.m==='lc')delete S.ls[md.k];
 else if(m.dataset.m==='add'){if(!v)return;addW(v,+$('#mg').value,$('#mlz').checked,$('#mlm').checked,$('#mtg').value)}
 md=null;save();rmd();rw();rhome();window.scrollTo(0,y);
@@ -864,6 +864,8 @@ else if(a('gd')){L.pop();gnotes();rn();gd=gdraft();top=true}
 else if(a('gz')){S.gen.sh=[];gnotes();rn();S.gen={d:D,c:td(),sh:[]};save();gd=gdraft();top=true}
 gsaveDraft();rgm(top);
 };
+/* Здача речей — спільна вкладка (LW.ret у boot.js) */
+LW.ret.init((key,got)=>{if(got.includes('v')&&S.vest)delete S.vest[key];if(got.includes('k')&&S.ky)delete S.ky[key];if(got.includes('s')&&(S.bhp||{})[key])delete S.bhp[key].pc;save();rw()});
 /* Остання зміна */
 function nfShow(gone,soon){
 const b=$('#nf');

@@ -430,7 +430,9 @@ async function stampNotify(pid: string, oldB: unknown, newB: unknown, by: string
   } catch (e) { console.error("stampNotify", e); }
 }
 // ───────── Здача речей: після zakaz / звільнення людина здає каску, камізельку, ключ ─────────
-type Ret = { id: string; pl: string; key: string; n: string; why: string; at: string; due: string; v?: string; k?: string; done?: string; by?: string; skip?: boolean; got?: string[] };
+type Ret = { id: string; pl: string; key: string; n: string; why: string; at: string; due: string; v?: string; k?: string; done?: string; by?: string; skip?: boolean; got?: string[]; pls?: string[]; s?: string; all?: boolean };
+// pls — усі місця людини (вікендові є в кількох змінах); s — № печатки (продукція)
+const retPls = (x: Ret) => x.pls?.length ? x.pls : [x.pl];
 async function retGet(): Promise<Ret[]> {
   const { data } = await sb.from("lw_conf").select("v").eq("k", "ret").maybeSingle();
   try { const j = JSON.parse(data?.v || "[]"); return Array.isArray(j) ? j : []; } catch { return []; }
@@ -440,13 +442,20 @@ async function retPut(L: Ret[]) {
   const r = await sb.from("lw_conf").upsert({ k: "ret", v: JSON.stringify([...open, ...done]) });
   if (r.error) throw r.error;
 }
-async function retAdd(pl: string, key: string, n: string, why: string, d: Rec | null) {
-  const L = await retGet();
-  if (L.some((x) => !x.done && x.pl === pl && x.key === key)) return false;
-  const v = String(d?.vest?.[key] || "").trim(), k = String(d?.ky?.[key] || "").trim(), at = new Date().toISOString();
-  L.unshift({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl, key, n, why, at, due: isoDay(new Date(Date.now() + 2 * 864e5)), v: v && v !== "‼️" ? v : undefined, k: k || undefined });
+async function retAdd(pls: string[], key: string, n: string, why: string, d: Rec | null, due = "") {
+  const L = await retGet(), ends = (w: string) => w === "last" || w === "fired";
+  const ex = L.find((x) => !x.done && x.key === key && retPls(x).some((p) => pls.includes(p)));
+  if (ex) {   // та сама людина: оновлюємо дату останньої зміни, другу картку не робимо
+    if (!ends(why) || !ends(ex.why) || !due) return false;
+    ex.due = due; ex.why = why; ex.pls = [...new Set([...retPls(ex), ...pls])];
+    await retPut(L); return true;
+  }
+  const v = String(d?.vest?.[key] || "").trim(), k = String(d?.ky?.[key] || "").trim(), st = String(d?.bhp?.[key]?.pc || "").trim(), at = new Date().toISOString();
+  L.unshift({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl: pls[0], pls, key, n, why, at, due: due || isoDay(new Date(Date.now() + 2 * 864e5)), v: v && v !== "‼️" ? v : undefined, k: k || undefined, s: st || undefined });
   await retPut(L); return true;
 }
+// Що людина має здати: магазин — каска, камізелька, ключ; продукція — ключ і те, що записано в картці
+const retWant = (x: Ret) => retPls(x).some((p) => GRP_NAME[p]) ? ["h", "v", "k"] : ["k", x.v ? "v" : "", x.s ? "s" : ""].filter(Boolean);
 // Час, коли координатор додав запис (для сортування «спочатку нові»): co.at["o|ключ|день"] = ms
 function coStamp(co: Rec, k: string, on: boolean) {
   co.at = co.at && typeof co.at === "object" ? co.at : {};
@@ -538,7 +547,7 @@ function shopDrop(d: Rec, co: Rec, next: number, key: string) {
   return true;
 }
 const PR_NAME: Record<string, string> = { "pr-a": "Зміна A", "pr-b": "Зміна B", "pr-c": "Зміна C" };
-const RET_WHY: Record<string, string> = { zakaz: "🚫 Zakaz від координатора", fired: "👋 Звільнення", del: "🗑 Видалено зі списку" };
+const RET_WHY: Record<string, string> = { zakaz: "🚫 Zakaz від координатора", last: "🚶 Остання зміна", fired: "👋 Звільнення", del: "🗑 Видалено зі списку" };
 // Мінімум — для кожного розміру окремо (або для позиції без розмірів)
 async function invLowCheck(it: InvIt, before: number, size = "") {
   const nm = esc(it.n) + (size ? " · розмір " + esc(size) : ""), now = size && it.sz ? it.sz[size] ?? 0 : it.q;
@@ -773,7 +782,7 @@ async function bufCoNotify(grp: string, d: string, name: string, v: Rec | null) 
 // Телефон лідера зберігає свої дані: записи координатора лишаються, навіть якщо телефон бачив старі дані.
 // base — rev, який бачив телефон. Повертає true, якщо щось виправлено (телефону варто перезавантажитись).
 // Поля людини, які пише координатор (камізелька, шафка, EJE, BHP): co.pv[поле][людина] = rev запису
-const PF = ["vest", "ky", "eje", "bhp", "oh"];   // oh — частковий вихідний від координатора: {людина: {дата: 4|8 год}}
+const PF = ["vest", "ky", "eje", "bhp", "oh", "ls"];   // oh — частковий вихідний від координатора: {людина: {дата: 4|8 год}}
 function coFix(d: Rec, sd: Rec | null | undefined, base: number, full: boolean) {
   const co = sd?.co, serverW = sd?.w;
   if (!co || typeof co !== "object") return false;
@@ -1060,18 +1069,50 @@ async function coApi(body: Rec) {
           else { co.zk[key] = from; if (!d.ls[key] || d.ls[key] > last) d.ls[key] = last; }
           coStamp(co, "z|" + key, !del);
         });
-        if (!del) await retAdd(id, key, name, "zakaz", snap || after);
+        if (!del) await retAdd([id], key, name, "zakaz", snap || after);
         else { const L = await retGet(); const r = L.find((x) => !x.done && x.pl === id && x.key === key && x.why === "zakaz"); if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (zakaz скасовано)"; await retPut(L); } }
         await karaPut((await karaGet()).filter((x) => !(x.zk && x.key === key && x.shop === id)));
       }
       const sent = await notifyPlaces(ids, del
         ? `✅ <b>Координатор зняв zakaz</b>\n${esc(name)} — знову може працювати на магазині. Додай у список, якщо треба.`
-        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.${PR_NAME[String(body.pr)] ? "\nПереведено на продукцію: " + PR_NAME[String(body.pr)] + "." : ""}\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: Працівники → «Здача речей».`);
+        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.${PR_NAME[String(body.pr)] ? "\nПереведено на продукцію: " + PR_NAME[String(body.pr)] + "." : ""}\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: вкладка «Здача речей».`);
       if (!del && PR_NAME[String(body.pr)]) {
         const added = await prAdd(String(body.pr), name, from);
         await notifyPlaces([String(body.pr)], `🚫 <b>Zakaz з магазину → на продукцію</b>\n${esc(name)} — з ${fdm(from)} працює у твоїй зміні.\n${added ? "Додано у твій список: «Червона сторона 🟥». Можеш перенести на іншу сторону." : "Він уже є у твоєму списку."}`);
       }
       await infoPost(del ? `✅ Знято zakaz: ${name}` : `🚫 Zakaz на магазин: ${name} — з ${fRangeY(from, from)}${PR_NAME[String(body.pr)] ? "\nНа продукції: " + PR_NAME[String(body.pr)] : ""}\n${plNames(ids)}`);
+      return json({ ok: true, places: ids, sent });
+    }
+    case "co_last": {
+      // Остання зміна від координатора: після цієї дати людина зникає зі списків, на останній зміні здає речі
+      const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").slice(0, 120), day = String(body.d || ""), del = !!body.del;
+      const ids = (Array.isArray(body.places) ? body.places : []).map(String).filter((x: string) => placeOf(x));
+      if (!key || !ids.length || (!del && !DAY.test(day))) return json({ error: "Обери людину й дату" }, 400);
+      if (!del && day < plToday()) return json({ error: "Ця дата вже минула" }, 400);
+      const snap: Rec = { vest: {}, ky: {}, bhp: {} };
+      let was = "";
+      for (const id of ids) await placeMod(placeOf(id)!, (d, co, next) => {
+        for (const f of ["vest", "ky"]) snap[f][key] = snap[f][key] || d[f]?.[key] || "";
+        snap.bhp[key] = { pc: snap.bhp[key]?.pc || d.bhp?.[key]?.pc || "" };
+        d.ls = d.ls && typeof d.ls === "object" ? d.ls : {};
+        co.ls = co.ls && typeof co.ls === "object" ? co.ls : {};
+        was = was || String(d.ls[key] || "");
+        if (del) { delete d.ls[key]; delete co.ls[key]; } else { d.ls[key] = day; co.ls[key] = day; }
+        co.pv = co.pv && typeof co.pv === "object" ? co.pv : {}; co.pv.ls = co.pv.ls || {}; co.pv.ls[key] = next;
+        coStamp(co, "l|" + key, !del);
+      });
+      const pls = ids.filter((x: string) => x !== "dur");   // у DUR немає лідера
+      if (!del) { if (pls.length) await retAdd(pls, key, name, "last", snap, day); }
+      else {
+        const L = await retGet(), r = L.find((x) => !x.done && x.key === key && (x.why === "last" || x.why === "fired") && retPls(x).some((p) => ids.includes(p)));
+        if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (останню зміну скасовано)"; await retPut(L); }
+      }
+      const moved = !del && was && was !== day ? ` (було ${fdm(was)})` : "";
+      const nums = [pls.some((x: string) => GRP_NAME[x]) && "каска", snap.vest[key] && snap.vest[key] !== "‼️" && "камізелька " + (snap.vest[key] === "Lider" ? "Лідер" : "№" + snap.vest[key]), snap.ky[key] && "ключ №" + snap.ky[key], snap.bhp[key]?.pc && "печатка №" + snap.bhp[key].pc].filter(Boolean).join(", ");
+      const sent = await notifyPlaces(pls, del
+        ? `✅ <b>Координатор скасував останню зміну</b>\n${esc(name)} — працює далі.`
+        : `🚶 <b>Остання зміна від координатора</b>\n${esc(name)} — ${fdm(day)}${moved}\nНаступного дня зникне зі списку автоматично.\n\n📦 На останній зміні забери речі${nums ? ": <b>" + esc(nums) + "</b>" : ""} і відміть у вкладці «Здача речей».`);
+      await infoPost(del ? `✅ Скасовано останню зміну: ${name} — працює далі` : `🚶 Остання зміна: ${name} — ${fRangeY(day, day)}${moved}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
     }
     case "co_kara": {
@@ -1645,34 +1686,38 @@ Deno.serve(async (req) => {
       case "ret": {
         const a = await account(s.acc), L = await retGet();
         const my = a?.role === "co" ? null : a?.grp || s.acc;
-        const R = L.filter((x) => !x.done && (!my || x.pl === my));
+        const mine = (x: Ret) => !my || retPls(x).includes(my);
+        const R = L.filter((x) => !x.done && mine(x));
         // людина далі працює на продукції — речі, можливо, забирати не треба
         if (R.length) {
           const { data: pr } = await sb.from("lw_state").select("acc, data").in("acc", PRS);
           const own = (pr || []).map((r) => ({ id: r.acc, ks: new Set(String(r.data?.w || "").split("\n").map((l) => l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/)).filter(Boolean).map((m) => prName(m![2]).toLowerCase())) }));
-          for (const x of R) { const h = own.find((o) => o.ks.has(String(x.key))); if (h) (x as Rec).pr = CH_NAME[h.id] || h.id; }
+          for (const x of R) { const h = x.why === "last" ? undefined : own.find((o) => !retPls(x).includes(o.id) && o.ks.has(String(x.key))); if (h) (x as Rec).pr = CH_NAME[h.id] || h.id; }
         }
-        return json({ ret: R });
+        for (const x of R) (x as Rec).want = retWant(x);
+        return json({ ret: R, done: L.filter((x) => x.done && !x.skip && mine(x)).slice(0, 8) });
       }
       case "ret_new": {
         const a = await account(s.acc);
-        if (!a?.grp || !GRP_NAME[a.grp]) return json({ error: "Лише для лідерів магазину" }, 403);
+        const my = a?.grp || (PRS.includes(s.acc) ? s.acc : "");
+        if (!my) return json({ error: "Лише для лідерів" }, 403);
         const key = String(body.key || "").toLowerCase().slice(0, 120), name = String(body.name || "").trim().slice(0, 120), why = body.why === "fired" ? "fired" : "del";
         if (!key || !name) return json({ error: "bad data" }, 400);
-        const d = { vest: { [key]: String(body.v || "").slice(0, 20) }, ky: { [key]: String(body.k || "").slice(0, 20) } };
-        return json({ ok: true, added: await retAdd(a.grp, key, name, why, d) });
+        const d = { vest: { [key]: String(body.v || "").slice(0, 20) }, ky: { [key]: String(body.k || "").slice(0, 20) }, bhp: { [key]: { pc: String(body.s || "").slice(0, 20) } } };
+        return json({ ok: true, added: await retAdd([my], key, name, why, d, why === "fired" && DAY.test(String(body.d || "")) ? String(body.d) : "") });
       }
       case "ret_done": {
         // Лідер відмітив, що людина все здала (або «не треба»): склад +1, пост у «Inwentaryzacja», координатору в бот
         const a = await account(s.acc), L = await retGet(), r = L.find((x) => x.id === String(body.id || "") && !x.done);
         if (!a || !r) return json({ error: "Вже закрито — онови" }, 400);
-        if (a.role !== "co" && a.grp !== r.pl) return json({ error: "Не твій магазин" }, 403);
-        const pl = GRP_NAME[r.pl] || r.pl, at = new Date().toISOString();
+        const my = a.grp || s.acc;
+        if (a.role !== "co" && !retPls(r).includes(my)) return json({ error: "Не твоє місце" }, 403);
+        const pl = CH_NAME[retPls(r).includes(my) ? my : r.pl] || r.pl, at = new Date().toISOString();
         r.done = at; r.by = a.label;
         if (body.skip) { r.skip = true; await retPut(L); return json({ ok: true }); }
-        const got = (Array.isArray(body.got) ? body.got : []).map(String).filter((x: string) => ["h", "v", "k"].includes(x));
+        const got = (Array.isArray(body.got) ? body.got : []).map(String).filter((x: string) => ["h", "v", "k", "s"].includes(x));
         if (!got.length) return json({ error: "Відміть, що здано" }, 400);
-        r.got = got;
+        r.got = got; r.all = retWant(r).every((x) => got.includes(x));
         const X = await invGet(), lines: string[] = [];
         const back = (it: InvIt | undefined, label: string, num?: string) => {
           lines.push(label + (num ? " №" + num : ""));
@@ -1683,10 +1728,10 @@ Deno.serve(async (req) => {
         if (got.includes("h")) back(X.items.find((x) => !x.t && /каск/i.test(x.n)), "Каска");
         if (got.includes("v")) back(X.items.find((x) => x.t === "vest"), "Камізелька", r.v && r.v !== "Lider" ? r.v : r.v === "Lider" ? "Лідер" : "");
         if (got.includes("k")) back(X.items.find((x) => x.t === "key"), "Ключ від шафки", r.k);
+        if (got.includes("s")) lines.push("Печатка" + (r.s ? " №" + r.s : ""));
         await invPut(X); await retPut(L);
-        const p = placeOf(r.pl);
-        if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}) }); });
-        const all = got.length === 3, txt = all ? "здав усе" : "здав";
+        for (const p of retPls(r).map(placeOf)) if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}), ...(got.includes("s") ? { bhp: { pc: "" } } : {}) }); });
+        const all = r.all, txt = all ? "здав усе" : "здав";
         await sendViber("inv", `✅ ${r.n} ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nПрийняв: ${a.label} · ${pl}`, null, await invFrom(a.id)).catch(() => null);
         await coTg(`✅ <b>${esc(r.n)} ${txt}</b>\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nПрийняв: ${esc(a.label)} · ${esc(pl)}`);
         return json({ ok: true });

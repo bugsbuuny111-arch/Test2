@@ -1,0 +1,52 @@
+/* Компактний вигляд усіх трьох сторінок (підключається після основних стилів) */
+body{font-size:15px;line-height:1.35}
+header{padding:8px 14px 4px}
+h1{font-size:21px}
+#lwby{font-size:10px!important;margin-top:0!important}
+#lwa{padding:5px 10px;font-size:12px}
+main{padding:4px 10px calc(84px + env(safe-area-inset-bottom,0px))}
+main .hero{display:none}
+.card{padding:11px 12px;border-radius:16px;margin-bottom:9px;box-shadow:none}
+.card h2{font-size:15px;margin-bottom:8px;gap:8px}
+.gc{padding:4px 0 2px}.gc .ni{padding:7px 12px}.gh{padding:8px 12px;font-size:15px}
+.tabs{bottom:calc(6px + env(safe-area-inset-bottom,0px));border-radius:18px;padding:4px;gap:2px;width:calc(100% - 16px)}
+.tabs button{padding:5px 1px;font-size:10.5px;gap:1px;border-radius:14px;white-space:nowrap;min-width:0}
+.tabs button svg{width:20px;height:20px}
+.btn{padding:10px 12px;font-size:14px;border-radius:12px;box-shadow:none}
+.btn:disabled{opacity:.5}
+.btn.full{margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px}.two .btn{width:100%;margin:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.two>*{min-width:0}
+.row{margin-bottom:6px}
+label{font-size:12px;margin-bottom:3px}
+input[type=number],input[type=date],input[type=time],input[type=search],input[type=text],select,.sh input[type=text],#hq{padding:8px 10px!important;border-radius:11px!important;font-size:16px}
+input[type=search]{margin-bottom:9px}
+.qb{gap:6px}.qb .btn{padding:10px 4px;font-size:15px}.qb .btn.sec{font-size:13px}
+.mon{margin-bottom:8px;gap:6px}.mon button{min-width:36px;height:36px;font-size:16px}
+.it,.pp{padding:7px 0}
+.ni{padding:7px 2px;gap:10px;font-size:15px}
+.av{width:34px;height:34px;font-size:12px}
+.grid{gap:6px;margin:8px 0 4px}.grid div{padding:7px 4px;border-radius:11px;font-size:11px}.grid b{font-size:17px}
+.sg{gap:5px;margin-bottom:8px}.sg button{padding:7px 12px;font-size:13px}
+.gp{padding:7px 10px;font-size:13px}
+.chips{gap:6px;margin-bottom:6px}.chip{padding:4px 10px;font-size:13px}
+#hlm .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:9px!important}#hlm .chip{flex:none}
+.sr{padding:7px 10px;margin-top:6px;border-radius:12px}.srh{font-size:14px}
+.pr,.empty{font-size:13px}.pr{margin-bottom:6px}.hint{font-size:12px;margin-top:6px}
+.hb{font-size:11px;padding:2px 8px;margin-left:0}
+.msg{font-size:13px;padding:10px;border-radius:12px}
+.cg b{padding:8px 0;font-size:14px}
+.sh{padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));border-radius:18px 18px 0 0}.sh h3{font-size:16px;margin-bottom:8px}
+#fab{width:50px;height:50px;font-size:28px;bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+#lwt{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+#tl [data-tc],[data-gca]{white-space:nowrap;font-size:13px;padding-left:6px;padding-right:6px}#tl [data-tc]{flex:1.7!important}
+/* координатор */
+.cr{padding:8px 10px;margin-bottom:6px;gap:10px;border-radius:12px}.cr b{font-size:14px}.cr small{font-size:12px;margin-top:1px;line-height:1.3}
+.hday{margin-bottom:8px}.hday b{font-size:16px}.hday button{width:38px;height:38px;font-size:18px;border-radius:12px}
+.hkp button,.hwk button{padding:7px 3px;border-radius:12px}.hkp b{font-size:17px}
+.hh{margin:11px 0 5px;font-size:12px}.htb{border-radius:14px}.htr>span{padding:8px 5px;font-size:14px}.hth>span{font-size:11px;padding:6px 5px}
+.hch button{padding:6px 10px;font-size:13px}.hrw{padding:8px 4px}.hkv>div,.hkv>button{padding:8px;border-radius:12px}.hkv b{font-size:16px}
+.itg{gap:7px}.itl{padding:9px 10px;border-radius:13px}.lg{padding:6px 2px;font-size:13px}
+#ct{min-height:90px!important}
+/* здача речей */
+.rtw{position:relative;display:flex}#rtb{position:absolute;left:13px;top:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--ac);color:#fff;font:700 10px/16px system-ui,sans-serif;text-align:center}#rtb[hidden]{display:none}#rtb.now{background:var(--rd)}
+.rti{padding:9px 0;border-top:1px solid var(--bd)}.rts{font-size:12px;color:var(--mu);margin:1px 0 3px}.rtg{display:flex;flex-wrap:wrap;gap:2px 14px}.rtg .chk{margin:4px 0;font-size:14px}

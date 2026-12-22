@@ -468,7 +468,7 @@ else if(m.dataset.m==='clr')delete S.vest[md.k];
 else if(m.dataset.m==='kok'){if(v)S.ky[md.k]=v;else delete S.ky[md.k]}
 else if(m.dataset.m==='kclr')delete S.ky[md.k];
 else if(m.dataset.m==='nm'){if(v)wk=renW(md.k,v)}
-else if(m.dataset.m==='ls'){const dv=$('#lsd').value;if(dv){S.ls[md.k]=dv;retNew(md.k,'fired')}}
+else if(m.dataset.m==='ls'){const dv=$('#lsd').value;if(dv){S.ls[md.k]=dv;retNew(md.k,'fired',dv)}}
 else if(m.dataset.m==='lc')delete S.ls[md.k];
 else if(m.dataset.m==='add'){if(!v)return;addW(v,+$('#mg').value,$('#mlz').checked)}
 else if(m.dataset.m==='zadd'){if(!zpAdd())return}
@@ -794,18 +794,8 @@ $('#nf').onclick=e=>{if(e.target.closest('[data-nf7]')){S.s7d=nf7sig;save();$('#
 function zkL(k){const z=((S.co||{}).zk||{})[k];if(!z)return '';const d=new Date(z+'T12:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function krOn(k,D){const r=((S.co||{}).kr||{})[k];return !!r&&D>=r.f&&D<=r.t}
 function lsOf(k){const a=(S.ls||{})[k]||'',b=zkL(k);return a&&b?(a<b?a:b):a||b}
-/* Здача речей: після zakaz / звільнення людина здає каску, камізельку, ключ — лідер відмічає й підтверджує */
-let RET=[];const RETC={};
-function retLoad(){if(!LW.api)return;LW.api({kind:'ret'}).then(j=>{RET=j.ret||[];rret()}).catch(()=>{})}
-function retNew(key,why){const w=wfind(key);if(!w||!LW.api)return;LW.api({kind:'ret_new',key,name:w.name,why,v:(S.vest||{})[key]||'',k:(S.ky||{})[key]||''}).then(j=>{if(j.added)retLoad()}).catch(()=>{})}
-const RETW={zakaz:'🚫 Zakaz від координатора',fired:'👋 Звільнення',del:'🗑 Видалено зі списку'};
-let retOpen=false;
-function rret(){const el=$('#ret');if(!el)return;if(!RET.length){el.innerHTML='';return}const T=td(),nl=RET.filter(r=>r.due<T).length,nx=RET.map(r=>r.due).sort()[0];
-el.innerHTML='<div class="card"><h2 data-rtt style="margin-bottom:'+(retOpen?6:0)+'px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap">📦 Здача речей<span class="hb" style="margin-left:0">'+RET.length+'</span>'+(!retOpen?'<small style="font-weight:500;font-size:14px;color:'+(nl?'var(--rd)':'var(--mu)')+'">'+(nl?nl+' прострочено':'до '+esc(fd(nx)))+'</small>':'')+'<span class="chv" style="margin-left:auto;transition:transform .2s;transform:rotate('+(retOpen?90:0)+'deg)">›</span></h2>'+(!retOpen?'</div>':'<div class="pr" style="margin:-4px 0 6px">Забери речі протягом 1–2 днів і відміть галочками.</div>'+RET.map(r=>{const c=RETC[r.id]=RETC[r.id]||{},all=c.h&&c.v&&c.k,late=r.due<T;
-const it=(k,l)=>'<label class="chk" style="margin:6px 0"><input type="checkbox" data-rg="'+esc(r.id)+'|'+k+'"'+(c[k]?' checked':'')+'> '+l+'</label>';
-return '<div style="padding:10px 0;border-top:1px solid var(--bd)"><b>'+esc(r.n)+'</b><div style="font-size:12px;color:var(--mu);margin:2px 0 4px">'+(RETW[r.why]||'')+' · <span style="color:'+(late?'var(--rd)':'var(--yl)')+'">'+(late?'прострочено, було до ':'до ')+esc(fd(r.due))+'</span></div>'+(r.pr?'<div style="font-size:12px;color:var(--yl);margin:0 0 4px">🏭 Далі працює: '+esc(r.pr)+' — якщо речі залишаються в нього, тисни «Не треба»</div>':'')
-+it('h','🪖 Каска')+it('v','🦺 Камізелька'+(r.v?' '+(r.v==='Lider'?'Лідер':'№'+esc(r.v)):''))+it('k','🔑 Ключ від шафки'+(r.k?' №'+esc(r.k):''))
-+'<div class="row" style="margin-top:6px"><button class="btn sec" data-rs="'+esc(r.id)+'" style="flex:1">Не треба</button><button class="btn" data-ro="'+esc(r.id)+'" style="flex:1.6"'+(all?'':' disabled')+'>'+(all?'✓ Підтвердити':'Відміть усе')+'</button></div></div>'}).join('')+'</div>')}
+/* Здача речей — спільна вкладка (LW.ret у boot.js) */
+function retNew(key,why,d){const w=wfind(key);if(w&&LW.ret)LW.ret.add({key,name:w.name,why,d,v:(S.vest||{})[key]||'',k:(S.ky||{})[key]||''})}
 function lsCheck(){
 const T=td(),gone=[],soon=[];
 Object.keys((S.co||{}).zk||{}).forEach(k=>{const w=wfind(k);if(w&&lsOf(k)<T){gone.push({n:w.name,d:lsOf(k)});delW(k)}});
@@ -856,7 +846,7 @@ m.innerHTML='<div class="sh big"><h3>📝 '+(n?'Нотатка':'Нова нот
 setTimeout(()=>{const t=$('#nta');if(t&&!n)t.focus()},50)}
 function ntView(){if(!S.nts.length)return;const m=$('#ntm');m.hidden=false;
 m.innerHTML='<div class="sh big"><h3>📝 Нотатки</h3><div class="sg">'+NSN.map(x=>'<button data-nsp="'+x[0]+'"'+(x[0]===S.nst?' class="on"':'')+'>'+x[1]+'</button>').join('')+'</div>'+ntList(S.nst,1)+'<button class="btn full" style="margin-top:16px" data-nx>Зрозуміло</button></div>'}
-function rme(){const w=S.me?wfind(S.me):null;$('#meb').innerHTML='<button class="btn sec" id="meb1" style="flex:1;text-align:left">👤 '+(w?'Мої години з впущання: '+esc(w.name):'Я в списку: вибрати себе')+'</button>'}
+function rme(){const w=S.me?wfind(S.me):null;$('#meb').innerHTML='<button class="btn sec" id="meb1" style="flex:1;text-align:left">👤 '+(w?esc(w.name):'Вибрати себе')+'</button>'}
 $('#ntb').onclick=()=>ntEdit();
 $('#ntc').onclick=e=>{const s=e.target.closest('[data-nst]');if(s){S.nst=s.dataset.nst;save();rnt();return}
 if(e.target.closest('[data-ntp]')){S.ntP=!S.ntP;save();rnt();return}
@@ -914,12 +904,5 @@ if(e.target.closest('[data-hs]')){const d=$('#hld').value;if(!d)return;if(hlOld&
 if(e.target.closest('[data-hd]')){delete S.hol[hlOld];save();$('#ntm').hidden=true;rhol();rw()}});
 $('#nf').addEventListener('click',e=>{const y=e.target.closest('[data-hy]'),n=e.target.closest('[data-hn]');if(!y&&!n)return;const d=(y||n).dataset[y?'hy':'hn'];if(S.hol[d]){S.hol[d].st=y?'y':'n';save()}const A=window.nfA||[[],[],[]];nfShow(A[0],A[1],A[2],holDue());rhol();rw()});
 lsCheck();
-retLoad();document.addEventListener('visibilitychange',()=>{if(!document.hidden)retLoad()});
-$('#ret').addEventListener('change',e=>{const g=e.target.dataset&&e.target.dataset.rg;if(!g)return;const[id,k]=g.split('|');(RETC[id]=RETC[id]||{})[k]=e.target.checked;rret()});
-$('#ret').addEventListener('click',async e=>{if(e.target.closest('[data-rtt]')){retOpen=!retOpen;rret();return}const o=e.target.closest('[data-ro]'),sk=e.target.closest('[data-rs]');if(!o&&!sk)return;const b=o||sk,id=b.dataset.ro||b.dataset.rs;
-if(sk&&!sk.dataset.s){sk.dataset.s=1;sk.textContent='Точно не треба?';setTimeout(()=>{if(sk.isConnected){delete sk.dataset.s;sk.textContent='Не треба'}},3000);return}
-const c=RETC[id]||{};b.disabled=true;b.textContent='Зберігаю…';
-try{await LW.api(sk?{kind:'ret_done',id,skip:1}:{kind:'ret_done',id,got:['h','v','k'].filter(k=>c[k])});const r=RET.find(x=>x.id===id);
-if(o&&r){if(S.vest&&S.vest[r.key])delete S.vest[r.key];if(S.ky&&S.ky[r.key])delete S.ky[r.key];save()}
-RET=RET.filter(x=>x.id!==id);rret();LW.toast(sk?'Закрито':'✓ Підтверджено · пішло в «Inwentaryzacja»',3000)}catch(err){LW.toast(err.message,4000);retLoad()}});
+LW.ret.init((key,got)=>{if(got.includes('v')&&S.vest)delete S.vest[key];if(got.includes('k')&&S.ky)delete S.ky[key];save();rw()});
 rh();rn();rw();rnt();rme();rhol();hoLoad();

@@ -109,11 +109,12 @@ header h1{display:flex;align-items:center;gap:10px}
 #lwmwo .bar{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:var(--bg);border-bottom:1px solid var(--bd)}
 #lwmwo .bar b{flex:1;font-size:16px}#lwmwo iframe{flex:1;border:0;width:100%;background:#1a1a1a}
 </style>
+<link rel="stylesheet" href="ui.css?v=1">
 </head>
 <body data-app="pr">
 <header>
 <h1>L <span>produkcja</span></h1>
-<div class="tabs"><button class="on" data-t="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Головна</button><button data-t="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 4.5 1.8 5 5"/></svg>Впущання</button><button data-t="w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6"/></svg>Працівники</button><button data-t="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Тексти</button></div>
+<div class="tabs"><button class="on" data-t="h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Головна</button><button data-t="p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 4.5 1.8 5 5"/></svg>Впущання</button><button data-t="w"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6"/></svg>Працівники</button><button data-t="t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Тексти</button><button data-t="r"><span class="rtw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><i id="rtb" hidden></i></span>Здача речей</button></div>
 </header>
 <main>
 <section id="h" class="on">
@@ -146,8 +147,7 @@ header h1{display:flex;align-items:center;gap:10px}
 <div id="wo" class="empty"></div>
 </div>
 <button class="btn full" id="gen" style="margin-bottom:10px">Згенерувати зміну</button>
-<button class="btn sec full" id="genwk" style="margin-bottom:10px">🔵 Згенерувати вікенд</button>
-<button class="btn sec full" id="aw" style="margin-bottom:14px">+ Додати працівника</button>
+<div class="two"><button class="btn sec" id="genwk">🔵 Вікенд</button><button class="btn sec" id="aw">+ Працівник</button></div>
 <input type="search" id="wq" placeholder="Пошук працівника…">
 <div id="wl"></div>
 <textarea id="wt" hidden></textarea>
@@ -159,12 +159,13 @@ header h1{display:flex;align-items:center;gap:10px}
 <section id="t">
 <div id="tl"></div>
 </section>
+<section id="r"><div id="ret"></div></section>
 </main>
 <div id="mdl" hidden></div>
 <div id="gm" hidden></div>
 <div id="nf" hidden></div>
 <div id="lw-load"><div class="lws"></div><div>Завантаження…</div></div>
 <div id="lw-login" hidden><div class="lgw"><div class="hero"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M6 28 32 8l26 20v26H6z"/><path d="M18 54V36h28v18M18 45h28M32 36v18"/></svg><div><b>L <span>produkcja</span></b><small>Вхід в акаунт</small></div></div><div class="lgb"></div></div></div>
-<script src="boot.js?v=109"></script>
+<script src="boot.js?v=110"></script>
 </body>
 </html>
