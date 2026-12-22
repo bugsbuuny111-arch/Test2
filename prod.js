@@ -24,7 +24,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
 document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));
 if(b.dataset.t==='h')rhome();
-if(b.dataset.t==='t'){tpE='';rtpl()}
+if(b.dataset.t==='t'){tpE='';tpB='';rtpl()}
 window.scrollTo(0,0);
 });
 
@@ -745,15 +745,23 @@ const tplT=k=>{const c=ctOf(k);if(c)return c.x;const x=TPL.find(y=>y[0]===k);ret
 /* Після списку ранкової чи нічної — одразу наступне повідомлення */
 const gnext=t=>t==='m'?['q_m','no_m']:t==='n'?['q_n','no_n']:t==='d'?['q_df','no_d']:[];
 let tpE='';   // який текст зараз редагується
-function rtpl(){const T=td(),fn=shOf(T,'z')==='n'||shOf(T,'w')==='n',fd=shOf(T,'z')==='d'||shOf(T,'w')==='d',L=(fd?TPL.slice(4,7).concat(TPL.slice(0,4),TPL.slice(7)):fn?TPL.slice(2,4).concat(TPL.slice(0,2),TPL.slice(4)):TPL).map(x=>({k:x[0],t:x[1]})).concat(S.ctpl.map(c=>({k:c.k,t:c.t,own:1})));
-$('#tl').innerHTML='<div class="pr" style="margin:0 4px 12px">Готові повідомлення. «📤 Опублікувати у Вайбер» — покаже, куди піде (лише канал твоєї зміни), текст можна поправити перед публікацією. «Редагувати» — змінити текст (збережеться). Свій текст — кнопка «➕ Додати текст» внизу.</div>'+L.map(x=>{const k=x.k,ed=tpE===k;
-return '<div class="card">'+(ed&&x.own?'<input class="tpt" data-tt="'+k+'" placeholder="Заголовок" value="'+esc(x.t)+'" style="width:100%;margin-bottom:8px;font-weight:700">':'<h2 style="margin-bottom:10px">'+esc(x.t||'Без заголовка')+(x.own?' <span class="hb">мій</span>':S.tpl[k]!=null?' <span class="hb">змінено</span>':'')+'</h2>')
-+(ed?'<textarea class="tpa" data-tk="'+k+'" rows="6" placeholder="Текст повідомлення">'+esc(tplT(k))+'</textarea><div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-te="">✓ Готово</button>'+(x.own?'<button class="btn sec" data-td="'+k+'" style="color:var(--rd)">🗑 Видалити</button>':'<button class="btn sec" data-tr="'+k+'">↺ Стандартний</button>')+'</div>'
-:'<div class="row"><button class="btn" style="flex:1" data-tc="'+k+'">📤 Опублікувати у Вайбер</button><button class="btn sec" style="flex:1" data-te="'+k+'">✏️ Редагувати</button></div>')+'</div>'}).join('')
-+'<button class="btn sec full" data-ta="1" style="margin:4px 0 12px">➕ Додати текст</button>'}
+/* Блоки за змінами: відкрито блок поточної зміни; «Вікенд» — тексти перед вікендом, «Мої» — власні */
+const TPG=[['m','☀️ Ранок'],['d','🌇 Полуднева'],['n','🌙 Ніч'],['wk','🔵 Вікенд'],['own','✍️ Мої']];
+const tpGr=k=>k.startsWith('wk_')?'wk':/_d/.test(k)?'d':/_n$/.test(k)?'n':'m';
+let tpB='';
+function rtpl(){if(!tpB)tpB=shOf(td(),'z');
+const L=tpB==='own'?S.ctpl.map(c=>({k:c.k,t:c.t,own:1})):TPL.filter(x=>tpGr(x[0])===tpB).map(x=>({k:x[0],t:x[1].replace(/^[^·]*·\s*/,'').replace(/^./,c=>c.toUpperCase())}));
+$('#tl').innerHTML='<div class="tpg">'+TPG.map(([k,l])=>'<button data-tb="'+k+'"'+(tpB===k?' class="on"':'')+'>'+l.replace(' ','<br>')+'</button>').join('')+'</div>'
++'<div class="card tpc">'+(L.map(x=>{const k=x.k,ed=tpE===k,b=x.own?'':S.tpl[k]!=null?' <span class="hb">змінено</span>':'';
+return '<div class="tpr">'+(ed?(x.own?'<input class="tpt" data-tt="'+k+'" placeholder="Заголовок" value="'+esc(x.t)+'" style="width:100%;margin-bottom:8px;font-weight:700">':'<b>'+esc(x.t)+b+'</b>')
++'<textarea class="tpa" data-tk="'+k+'" rows="6" placeholder="Текст повідомлення" style="margin-top:6px">'+esc(tplT(k))+'</textarea><div class="row" style="margin-bottom:0"><button class="btn" style="flex:1" data-te="">✓ Готово</button>'+(x.own?'<button class="btn sec" data-td="'+k+'" style="color:var(--rd)">🗑 Видалити</button>':'<button class="btn sec" data-tr="'+k+'">↺ Стандартний</button>')+'</div>'
+:'<div class="tpl"><b>'+esc(x.t||'Без заголовка')+b+'</b><button class="btn" data-tc="'+k+'" aria-label="Опублікувати у Вайбер">📤 Вайбер</button><button class="btn sec" data-te="'+k+'" aria-label="Редагувати">✏️</button></div>')+'</div>'}).join('')||'<div class="empty">Своїх текстів ще немає.</div>')+'</div>'
++(tpB==='own'?'<button class="btn sec full" data-ta="1">➕ Додати текст</button>':'')
++'<div class="pr" style="margin:0 4px">📤 — покаже, куди піде (лише канал твоєї зміни), і дасть поправити перед публікацією. ✏️ — змінити текст назавжди.</div>'}
 $('#tl').addEventListener('input',e=>{const t=e.target,k=t.dataset.tk||t.dataset.tt;if(!k)return;const c=ctOf(k);
 if(t.dataset.tt){if(c)c.t=t.value.slice(0,80)}else if(c)c.x=t.value;else S.tpl[k]=t.value;save()});
 $('#tl').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.tb){const c=tpE&&ctOf(tpE);if(c&&!c.t.trim()&&!c.x.trim()){S.ctpl=S.ctpl.filter(y=>y!==c);save()}tpB=b.dataset.tb;tpE='';rtpl();return}
 if(b.dataset.tc){const tx=tplT(b.dataset.tc);if(!tx.trim())return;LW.pub(tx,td()+'|tpl|'+b.dataset.tc);return}
 if(b.dataset.ta){const k='c'+Date.now().toString(36);S.ctpl.push({k,t:'',x:''});save();tpE=k;rtpl();const t=$('#tl .tpt');if(t)t.focus();return}
 if(b.dataset.te!==undefined){const c=tpE&&ctOf(tpE);if(c&&!c.t.trim()&&!c.x.trim()){S.ctpl=S.ctpl.filter(y=>y!==c);save()}
