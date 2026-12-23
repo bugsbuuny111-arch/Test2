@@ -413,7 +413,7 @@ LW.toast('✓ Надіслано в '+ok+' чат(и)'+(j.bot?', лідерам 
 /* ───── Інвентар (бета): плитки з залишками; тап — розміри; «Додати» — прихід/списання з цифровою клавіатурою ───── */
 let INV=null,ied=null,isz=null,iop=null,iad=null;
 async function li(){try{INV=await api({kind:'co_inv'});ri()}catch(e){$('#sl').innerHTML='<div class="empty">Не вдалося завантажити: '+esc(e.message)+'</div>'}}
-const IKL={ret:'↩ здано',give:'📦 видано',in:'➕ прихід',out:'➖ списано',set:'✎ залишок',new:'🆕 нова позиція',del:'🗑 видалено'};
+const IKL={card:'✏️ вписано в картку',clr:'🧹 прибрано з картки',ret:'↩ здано',give:'📦 видано',in:'➕ прихід',out:'➖ списано',set:'✎ залишок',new:'🆕 нова позиція',del:'🗑 видалено'};
 const hasSz=x=>!!(x&&x.sz&&Object.keys(x.sz).length);
 const iLow=(x,v)=>x.t!=='key'&&(v===0||x.min>0&&v<=x.min);
 const iSet=j=>{const h=INV&&INV.held,rt=INV&&INV.ret;INV=j;if(!INV.held)INV.held=h;if(!INV.ret)INV.ret=rt};
@@ -434,7 +434,35 @@ const RWL={last:'🚶 остання зміна',zakaz:'🚫 zakaz',fired:'👋 
 function iRet(){const R=(INV.ret||[]).filter(r=>!r.done),D=(INV.ret||[]).filter(r=>r.done&&!r.skip).slice(0,5),T=td();if(!R.length&&!D.length)return '';
 return '<div class="sed" style="margin-bottom:12px"><b>📦 Здача речей'+(R.length?' · '+R.length:'')+'</b>'+R.map(r=>'<div class="lg">'+esc(r.n)+' · '+(RPL[r.pl]||esc(r.pl))+' · '+RWL[r.why]+'<small style="color:'+(r.due<T?'var(--rd)':'var(--yl)')+'">'+(r.due<T?'⚠ прострочено · було до ':'чекає до ')+fd(r.due)+(r.v?' · камізелька '+(r.v==='Lider'?'Лідер':'№'+esc(r.v)):'')+(r.k?' · ключ №'+esc(r.k):'')+(r.s?' · печатка №'+esc(r.s):'')+'</small></div>').join('')
 +D.map(r=>'<div class="lg" style="opacity:.7">✅ '+esc(r.n)+' · '+(RPL[r.pl]||esc(r.pl))+' здав '+(r.all||(r.got||[]).length===3?'усе':'частково')+'<small>'+fdt(r.done)+(r.by?' · '+esc(r.by):'')+'</small></div>').join('')+'</div>'}
-function ri(){if(!INV)return;const L=INV.items;
+/* ───── 🔎 Пошук речей: номер ключа / печатки / камізельки, людина, річ або лідер → чиє це, хто й коли видав ───── */
+const QT={k:['🔑','Ключ',/^(ключ|klucz|шафк|szafk)/],s:['🔖','Печатка',/^(печатк|штамп|piecz)/],v:['🦺','Камізелька',/^(камізел|kamizel|жилет)/],h:['⛑','Каска',/^(каск|kask)/]};
+const qLat={а:'a',в:'b',е:'e',і:'i',к:'k',м:'m',н:'h',о:'o',р:'p',с:'c',т:'t',у:'y',х:'x'};
+const qN=v=>String(v||'').toLowerCase().replace(/[№#\s.\-]/g,'').replace(/[а-яі]/g,c=>qLat[c]||c),qD=v=>String(v||'').replace(/\D/g,'').replace(/^0+/,'');
+const qTy=n=>{const t=String(n||'').toLowerCase();return Object.keys(QT).find(k=>QT[k][2].test(t))||''};
+/* хто що має зараз: з карток усіх місць, вікендова людина з кількох змін — один раз */
+function qHeld(){const M=new Map();P.forEach(p=>groups(wOf(p)).forEach(g=>g.p.forEach(x=>{const b=(p.bhp||{})[x.key]||{};
+[['k',(p.ky||{})[x.key]],['s',b.pc],['v',(p.vest||{})[x.key]],['h',b.k]].forEach(([t,v])=>{v=String(v||'').trim();if(!v||!/\d/.test(v)&&v!=='Lider')return;const id=t+'|'+x.key+'|'+qN(v);let o=M.get(id);if(!o){o={t,v,k:x.key,n:x.name,pl:[]};M.set(id,o)}if(!o.pl.includes(p.id))o.pl.push(p.id)})})));return[...M.values()]}
+const qGive=o=>((INV&&INV.log)||[]).find(g=>(g.kind==='give'||g.kind==='card')&&qTy(g.n)===o.t&&(o.t==='h'||qN(g.num)===qN(o.v))&&[o.k,o.n.toLowerCase()].includes(String(g.to||'').toLowerCase()));
+/* 3 — той самий номер, 2 — ті самі цифри (97 → EL97), 1 — частина номера */
+const qSc=(v,q)=>{const a=qN(v),d=qD(q);return a===q?3:/^\d+$/.test(q)&&qD(v)===d&&d?2:a.includes(q)?1:0};
+const qNum=(t,v)=>t==='h'?' · дійсна до '+esc(v):v==='Lider'?' Лідер':' №'+esc(v);
+const lgRow=g=>'<div class="lg">'+(IKL[g.kind]||g.kind)+' · <b>'+esc(g.n)+(g.size?' '+esc(g.size):'')+(g.num?' №'+esc(g.num):'')+'</b>'+(g.kind==='give'?(g.q>1?' × '+g.q:''):['new','del','set','card','clr'].includes(g.kind)?(g.kind==='set'?' → '+g.q:''):' × '+g.q)+(g.to?(g.kind==='ret'||g.kind==='clr'?' ← ':' → ')+esc(g.to):'')+'<small>'+fdt(g.at)+(g.by?' · '+esc(g.by):'')+(g.pl&&g.pl!==g.by?' · '+esc(g.pl):'')+(g.note?' · '+esc(g.note):'')+(g.left!=null?' · залишок '+g.left:'')+'</small></div>';
+function rq2(){const box=$('#iqr');if(!box)return;const raw=$('#iq').value.trim();if(!raw){box.innerHTML='';return}
+let t='';const W=raw.toLowerCase().split(/\s+/).filter(w=>{const y=qTy(w);if(y&&!t){t=y;return false}return true}),txt=W.join(' ').replace(/[№#]/g,'').trim();let num=/\d/.test(txt);const q=qN(txt);
+const H=qHeld().filter(o=>!t||o.t===t),lg=((INV&&INV.log)||[]).filter(g=>['give','ret','card','clr'].includes(g.kind)&&(!t||qTy(g.n)===t));
+let A=[],B=[],G=[];
+if(num){const S=H.filter(o=>o.t!=='h').map(o=>({o,s:qSc(o.v,q)})).filter(x=>x.s);A=S.filter(x=>x.s>1).sort((a,b)=>b.s-a.s).map(x=>x.o);B=S.filter(x=>x.s===1).map(x=>x.o);if(!A.length){A=B;B=[]}
+G=lg.filter(g=>g.num&&qSc(g.num,q)>1);if(!A.length&&!G.length&&/[a-zа-яіїєґ]{3}/i.test(txt))num=false}
+if(!num){const all=w=>txt.toLowerCase().split(' ').every(z=>w.includes(z));A=txt?H.filter(o=>all(o.k)||all(o.n.toLowerCase())):H;
+G=lg.filter(g=>!txt||all([g.to,g.n,g.size,g.by,g.pl].join(' ').toLowerCase()))}
+if(!num)A.sort((a,b)=>a.n.localeCompare(b.n)||a.t.localeCompare(b.t));
+const cnt={};H.forEach(o=>{if(o.t!=='h'&&o.v!=='Lider'){const c=o.t+'|'+qN(o.v);cnt[c]=(cnt[c]||0)+1}});
+const row=o=>{const g=qGive(o),d=cnt[o.t+'|'+qN(o.v)]>1&&o.t!=='h';return '<button class="qrw" data-qp="'+esc(o.k)+'"><span class="qi">'+QT[o.t][0]+'</span><span class="qt"><b>'+esc(o.n)+'</b><small>'+QT[o.t][1]+qNum(o.t,o.v)+' · '+o.pl.map(i=>esc(hShort(i))).join(', ')+'</small><small>'+(g?(g.kind==='card'?'вписав: ':'видав: ')+esc(g.by||'—')+' · '+fdt(g.at):'хто видав — не записано')+(d?' · <span class="rd">⚠ номер у кількох людей</span>':'')+'</small></span><span class="chv">›</span></button>'};
+const sec=(h,L,n,fn)=>L.length?'<div class="ial">'+h+' · '+L.length+'</div>'+L.slice(0,n).map(fn).join('')+(L.length>n?'<div class="pr" style="margin-top:4px">…ще '+(L.length-n)+', уточни пошук</div>':''):'';
+box.innerHTML=(sec('ЗАРАЗ У',A,40,row)+sec('СХОЖІ НОМЕРИ',B,8,row)+sec('ІСТОРІЯ',G,40,lgRow))||'<div class="empty">Нічого не знайдено</div>'}
+document.addEventListener('input',e=>{if(e.target.id==='iq')rq2()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-qp]');if(b){hST=[];hGo('person',b.dataset.qp)}});
+function ri(){if(!INV)return;rq2();const L=INV.items;
 $('#sl').innerHTML='<div class="row" style="gap:8px;margin-bottom:12px"><button class="btn" data-iad="in|" style="flex:1.3">➕ Додати</button><button class="btn sec" data-ise="new" style="flex:1">Нова позиція</button></div>'
 +iRet()+(L.length?'<div class="itg">'+L.map(iTile).join('')+'</div>':'<div class="empty">Ще немає позицій.</div>');
 const it=ied&&ied!=='new'?INV.items.find(x=>x.id===ied):null;
@@ -450,7 +478,7 @@ $('#sed').innerHTML=!ied?'':'<div class="sed"><b>'+(it?'⚙︎ '+esc(it.n):'Но
 :'<label>'+(it?'Залишок':'Кількість')+'</label><input type="number" id="in_q" inputmode="numeric" min="0" value="'+(it&&!hasSz(it)?it.q:'')+'">'))
 +'<div class="row" style="margin-top:10px">'+(it?'<button class="btn sec" data-idel style="flex:1;color:var(--rd)">Видалити</button>':'')+'<button class="btn sec" data-ix style="flex:1">Закрити</button><button class="btn" data-isv style="flex:1">Зберегти</button></div></div>';
 const G=INV.log.slice(0,60);
-$('#slog').innerHTML=G.length?G.map(g=>'<div class="lg">'+(IKL[g.kind]||g.kind)+' · <b>'+esc(g.n)+(g.size?' '+esc(g.size):'')+(g.num?' №'+esc(g.num):'')+'</b>'+(g.kind==='give'?(g.q>1?' × '+g.q:''):g.kind!=='new'&&g.kind!=='del'&&g.kind!=='set'?' × '+g.q:g.kind==='set'?' → '+g.q:'')+(g.to?' → '+esc(g.to):'')+'<small>'+fdt(g.at)+(g.by?' · '+esc(g.by):'')+(g.pl&&g.pl!==g.by?' · '+esc(g.pl):'')+(g.note?' · '+esc(g.note):'')+(g.left!=null?' · залишок '+g.left:'')+'</small></div>').join(''):'<div class="empty">Ще нічого не видавали.</div>';
+$('#slog').innerHTML=G.length?G.map(lgRow).join(''):'<div class="empty">Ще нічого не видавали.</div>';
 ria()}
 /* Вікно «Додати / Списати» */
 function ria(){let el=document.getElementById('iam');if(!iad){if(el)el.hidden=true;return}

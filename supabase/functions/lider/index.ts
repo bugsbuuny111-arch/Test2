@@ -386,7 +386,7 @@ async function invGet(): Promise<{ items: InvIt[]; log: InvLog[] }> {
   try { const j = JSON.parse(data?.v || "{}"); return { items: Array.isArray(j.items) ? j.items : [], log: Array.isArray(j.log) ? j.log : [] }; } catch { return { items: [], log: [] }; }
 }
 async function invPut(x: { items: InvIt[]; log: InvLog[] }) {
-  const r = await sb.from("lw_conf").upsert({ k: "inv", v: JSON.stringify({ items: x.items, log: x.log.slice(0, 500) }) });
+  const r = await sb.from("lw_conf").upsert({ k: "inv", v: JSON.stringify({ items: x.items, log: x.log.slice(0, 1500) }) });
   if (r.error) throw r.error;
 }
 const invNum = (v: unknown) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100000, n)) : 0; };
@@ -413,6 +413,33 @@ async function invHeld() {
     }
   }
   return { vest, key };
+}
+// Журнал для пошуку «чиє це»: номер ключа / камізельки / печатки вписали в картку або прибрали з неї (без поста у Viber)
+async function cardLog(pid: string, oldD: Rec | null | undefined, newD: Rec | null | undefined, by: string) {
+  try {
+    if (!oldD || !newD) return;
+    const F: [string, string, (d: Rec) => Rec][] = [["vest", "Камізельки", (d) => d.vest || {}], ["ky", "Ключ від шафки", (d) => d.ky || {}],
+      ["pc", "Печатка", (d) => Object.fromEntries(Object.entries((d.bhp || {}) as Rec).map(([k, v]) => [k, (v as Rec)?.pc]))]];
+    const num = (v: unknown) => { const t = String(v ?? "").trim(); return /\d/.test(t) ? t.slice(0, 20) : ""; };
+    const add: Rec[] = [], at = new Date().toISOString(), pl = CH_NAME[pid] || placeOf(pid)?.name || pid;
+    for (const [f, n, get] of F) {
+      const a = get(oldD), b = get(newD);
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        const was = num(a[k]), now = num(b[k]);
+        if (!k || was === now) continue;
+        // перейменували людину: той самий номер просто перейшов на новий ключ
+        if (now && !was && Object.keys(a).some((o) => num(a[o]) === now && !num(b[o]) && !(o in b))) continue;
+        if (was && !now && !(k in b) && Object.keys(b).some((o) => num(b[o]) === was && !(o in a))) continue;
+        add.push({ at, kind: now ? (f === "pc" ? "give" : "card") : "clr", it: "", n, q: 1, num: now || was, to: titleN(k), by, pl, note: now && was ? "було №" + was : undefined });
+      }
+    }
+    if (!add.length) return;
+    const X = await invGet(), wk = new Date(Date.now() - 7 * 864e5).toISOString();
+    // щойно видане через «Видати з інвентаря» або здане — вже записане, вдруге не пишемо
+    const dup = (e: Rec) => X.log.some((g) => g.at > wk && String(g.num || "") === e.num && String(g.to || "").toLowerCase() === String(e.to).toLowerCase() && g.kind === (e.kind === "clr" ? "ret" : "give"));
+    const L = add.filter((e) => !dup(e)) as InvLog[];
+    if (L.length) { X.log.unshift(...L); await invPut(X); }
+  } catch (e) { console.error("cardLog", e); }
 }
 // 🔖 Печатка на продукції: нова/змінена — у канал «Inwentaryzacja» і координаторам у бот
 async function stampNotify(pid: string, oldB: unknown, newB: unknown, by: string, tgCo = true) {
@@ -1031,6 +1058,7 @@ async function coApi(body: Rec) {
       const after = await placeMod(p, (d, co, next) => { setPerson(d, co, next, body.p); });
       await wkSync(p.id, before, after);
       if (/^pr-/.test(p.id)) await stampNotify(p.id, before?.bhp, after?.bhp, "Координатор", false);
+      await cardLog(p.id, before, after, "Координатор");
       return json({ ok: true });
     }
     case "co_w": {
@@ -1556,6 +1584,7 @@ Deno.serve(async (req) => {
       if (sp.set && ("gen" in sp.set || "gh" in sp.set)) { const nd = { ...(sh?.data || {}), ...sp.set }; await fxNotify(grp, sh?.data, nd); await zpNotify(grp, sh?.data, nd); }
       const nN = Array.isArray(sp.nu) ? sp.nu : Array.isArray(sp.set?.n) ? sp.set.n : null;
       if (nN) { await abNotify(grp, sh?.data?.n, nN); await leftNotify(grp, sh?.data?.n, nN); }
+      if (sp.set && ("vest" in sp.set || "ky" in sp.set)) await cardLog(grp, sh?.data, { ...(sh?.data || {}), ...sp.set }, (await account(s.acc))?.label || s.acc);
       const x = Array.isArray(r) ? r[0] : r;
       return json({ rev: rev + 1, srev: Number(x.srev), sprev: fix ? -1 : Number(x.sprev), reload: fix || undefined });
     }
@@ -1585,7 +1614,7 @@ Deno.serve(async (req) => {
         const up = await sb.from("lw_state").upsert({ acc: s.acc, data: body.data, rev, updated_at: new Date().toISOString() });
         if (up.error) throw up.error;
         await wkSync(s.acc, cur?.data, body.data);
-        if (/^pr-/.test(s.acc)) { await abNotify(s.acc, cur?.data?.n, body.data.n); await leftNotify(s.acc, cur?.data?.n, body.data.n); await stampNotify(s.acc, cur?.data?.bhp, body.data.bhp, (await account(s.acc))?.label || s.acc); }
+        if (/^pr-/.test(s.acc)) { await abNotify(s.acc, cur?.data?.n, body.data.n); await leftNotify(s.acc, cur?.data?.n, body.data.n); await stampNotify(s.acc, cur?.data?.bhp, body.data.bhp, (await account(s.acc))?.label || s.acc); await cardLog(s.acc, cur?.data, body.data, (await account(s.acc))?.label || s.acc); }
         return json({ rev, reload: fix || undefined });
       }
       case "buf": {
@@ -1728,7 +1757,7 @@ Deno.serve(async (req) => {
         if (got.includes("h")) back(X.items.find((x) => !x.t && /каск/i.test(x.n)), "Каска");
         if (got.includes("v")) back(X.items.find((x) => x.t === "vest"), "Камізелька", r.v && r.v !== "Lider" ? r.v : r.v === "Lider" ? "Лідер" : "");
         if (got.includes("k")) back(X.items.find((x) => x.t === "key"), "Ключ від шафки", r.k);
-        if (got.includes("s")) lines.push("Печатка" + (r.s ? " №" + r.s : ""));
+        if (got.includes("s")) { lines.push("Печатка" + (r.s ? " №" + r.s : "")); X.log.unshift({ at, kind: "ret", it: "", n: "Печатка", q: 1, num: r.s, to: r.n, by: a.label, pl }); }
         await invPut(X); await retPut(L);
         for (const p of retPls(r).map(placeOf)) if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}), ...(got.includes("s") ? { bhp: { pc: "" } } : {}) }); });
         const all = r.all, txt = all ? "здав усе" : "здав";
