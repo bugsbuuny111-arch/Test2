@@ -76,7 +76,7 @@ const PAGE={pr:'produkcja.html',co:'koordynator.html',lw:'./'};
 async function start(){
 el('#lw-login').hidden=true;el('#lw-load').hidden=false;
 if(pageFor(me.role)!==APP){location.replace(PAGE[pageFor(me.role)]+location.hash);return}
-if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=59';s.onload=accBtn;document.body.appendChild(s);return}
+if(APP==='co'){el('#lw-load').hidden=true;const s=document.createElement('script');s.src='co.js?v=60';s.onload=accBtn;document.body.appendChild(s);return}
 const j=await call({kind:'load',token:tok}),m=meta(),K=LW.key;
 shared=!!j.shared;if(shared)PERS=new Set(j.pers||[]);
 if(m.dirty&&m.rev===j.rev&&localStorage.getItem(K)){rev=j.rev;dirty=true;            // незбережені зміни з цього телефона
@@ -84,7 +84,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=54':'app.js?v=39';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=55':'app.js?v=40';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -276,8 +276,8 @@ const lvH=(sl,t,hh)=>{const s=lvM(String(sl||'').split('-')[0]),e=lvM(t);if(s==n
 function leave(o){let el=document.getElementById('lvm');if(!el){el=document.createElement('div');el.id='lvm';el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:30;display:flex;align-items:flex-end;justify-content:center';document.body.appendChild(el)}
 const p2=n=>String(n).padStart(2,'0'),nw=new Date();let t=o.t||p2(nw.getHours())+':'+p2(Math.floor(nw.getMinutes()/5)*5),w=o.w||'',oth=!!w&&!LVW.includes(w),err='';
 const close=()=>{el.hidden=true;el.style.display='none';el.innerHTML=''};
-const R=()=>{el.hidden=false;el.style.display='flex';el.innerHTML='<div class="sh"><h3>🏠 Пішов раніше</h3><div class="pr"><b>'+esc(o.name)+'</b>'+(o.plan?' · зміна '+esc(o.plan):'')+'</div>'
-+'<label style="margin-top:10px">Пішов о</label><input type="time" id="lvt" value="'+t+'" step="300">'+(err?'<div class="pr" style="color:var(--rd);margin-top:6px">'+err+'</div>':'')
+const R=()=>{el.hidden=false;el.style.display='flex';el.innerHTML='<div class="sh"><h3>🏠 Вихід раніше</h3><div class="pr"><b>'+esc(o.name)+'</b>'+(o.plan?' · зміна '+esc(o.plan):'')+'</div>'
++'<label style="margin-top:10px">Додому о</label><input type="time" id="lvt" value="'+t+'" step="300">'+(err?'<div class="pr" style="color:var(--rd);margin-top:6px">'+err+'</div>':'')
 +'<label style="margin-top:10px">Причина (необовʼязково)</label>'+LVW.concat(['…']).map(x=>'<button class="opt'+((x==='…'?oth:!oth&&w===x)?' on':'')+'" data-lvw="'+esc(x)+'">'+(x==='…'?'Інше…':esc(x))+'</button>').join('')
 +(oth?'<input type="text" id="lvx" value="'+esc(w)+'" placeholder="Напиши причину" autocomplete="off">':'')
 +'<div class="pr" style="margin-top:8px">Координатор отримає сповіщення.</div><div class="row" style="margin-top:12px">'+(o.t?'<button class="btn sec" data-lvd style="flex:1;color:var(--rd)">Прибрати</button>':'<button class="btn sec" data-lvc style="flex:1">Скасувати</button>')+'<button class="btn" data-lvs style="flex:1">Зберегти</button></div></div>'};
@@ -330,7 +330,7 @@ function draw(){const T=today(),now=R.filter(r=>r.due<=T).length,b=el('#rtb');if
 const box=el('#ret');if(!box)return;const L=R.slice().sort((a,b)=>a.due.localeCompare(b.due));
 box.innerHTML='<div class="card"><h2>📦 Здача речей'+(R.length?'<span class="hb">'+R.length+'</span>':'')+'</h2>'+(L.length?L.map(r=>{const c=C[r.id]=C[r.id]||{},w=want(r),all=w.every(k=>c[k]),late=r.due<T;
 return '<div class="rti"><b>'+esc(r.n)+'</b><div class="rts">'+(W[r.why]||'')+' · <span style="color:var(--'+(late?'rd':r.due===T?'yl':'mu')+')">'+(late?'⚠ прострочено, було до ':r.due===T?'сьогодні, ':'до ')+fd(r.due)+'</span></div>'
-+(r.pr?'<div class="rts" style="color:var(--yl)">🏭 Далі працює: '+esc(r.pr)+' — якщо речі залишаються в нього, тисни «Не треба»</div>':'')
++(r.pr?'<div class="rts" style="color:var(--yl)">🏭 Далі працює: '+esc(r.pr)+' — якщо речі залишаються в людини, тисни «Не треба»</div>':'')
 +'<div class="rtg">'+w.map(k=>'<label class="chk"><input type="checkbox" data-rg="'+esc(r.id)+'|'+k+'"'+(c[k]?' checked':'')+'> '+IT[k](r)+'</label>').join('')+'</div>'
 +'<div class="row" style="margin:6px 0 0"><button class="btn sec" data-rs="'+esc(r.id)+'" style="flex:1">Не треба</button><button class="btn" data-ro="'+esc(r.id)+'" style="flex:1.6"'+(all?'':' disabled')+'>'+(all?'✓ Усе здано':'Відміть усе')+'</button></div></div>'}).join(''):'<div class="empty">Зараз ніхто нічого не здає. Коли в людини буде остання зміна, zakaz або звільнення — вона зʼявиться тут.</div>')+'</div>'
 +(D.length?'<div class="card"><h2>✅ Вже здали</h2>'+D.map(r=>'<div class="it"><div>'+esc(r.n)+'<small>'+(r.got||[]).map(k=>IT[k]?IT[k](r):'').filter(Boolean).join(' · ')+'</small></div><div class="r"><small>'+fd(String(r.done))+(r.by?'<br>'+esc(r.by):'')+'</small></div></div>').join('')+'</div>':'')}

@@ -241,7 +241,7 @@ async function vb(token: string, method: string, body: Record<string, any>) {
 }
 async function viberConnect(chat: number, a: Acc, g: string, token: string) {
   const hook = await vb(token, "set_webhook", { url: `${SB_URL}/functions/v1/lider?viber=1` });
-  if (hook.status !== 0) return show(chat, `❌ Viber не прийняв токен (${esc(hook.status_message || hook.status)}). Перевір, що скопіював його повністю з «Інструменти розробника» каналу.`);
+  if (hook.status !== 0) return show(chat, `❌ Viber не прийняв токен (${esc(hook.status_message || hook.status)}). Перевір, що токен скопійовано повністю з «Інструменти розробника» каналу.`);
   const info = await vb(token, "get_account_info", {});
   if (info.status !== 0) return show(chat, `❌ Не вдалося прочитати канал (${esc(info.status_message || info.status)}).`);
   // deno-lint-ignore no-explicit-any
@@ -452,8 +452,8 @@ async function stampNotify(pid: string, oldB: unknown, newB: unknown, by: string
     }
     if (!L.length) return;
     const pl = CH_NAME[pid] || pid;
-    await sendViber("inv", `🔖 Печатка видана · ${pl}\n${L.map((t) => "• " + t).join("\n")}\nВидав: ${by}`, null, tgCo ? await invFrom(pid) : "").catch(() => null);
-    if (tgCo) await coTg(`🔖 <b>Печатка видана</b> · ${esc(pl)}\n${L.map((t) => "• " + esc(t)).join("\n")}\nВидав: ${esc(by)}`);
+    await sendViber("inv", `🔖 Печатка видана · ${pl}\n${L.map((t) => "• " + t).join("\n")}\nХто видав: ${by}`, null, tgCo ? await invFrom(pid) : "").catch(() => null);
+    if (tgCo) await coTg(`🔖 <b>Печатка видана</b> · ${esc(pl)}\n${L.map((t) => "• " + esc(t)).join("\n")}\nХто видав: ${esc(by)}`);
   } catch (e) { console.error("stampNotify", e); }
 }
 // ───────── Здача речей: після zakaz / звільнення людина здає каску, камізельку, ключ ─────────
@@ -641,7 +641,7 @@ async function leftNotify(pid: string, oldN: Rec[] | undefined, newN: Rec[] | un
       const l = lines.find((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim().toLowerCase().startsWith(q));
       const name = l ? l.replace(/^\s*\d+[.)]\s*/, "").replace(/\s*-\s*lider\s*$/i, "").trim() : q.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
       const was = (old.get(n.id) || {}).l?.[k];
-      const text = `<b>🏠 Пішов раніше · ${esc(pn)} · ${fdm(n.d)}</b>\n${esc(hd)}\n\n${esc(name)} — пішов о <b>${esc(v.t)}</b>${v.w ? "\nПричина: " + esc(String(v.w).slice(0, 200)) : ""}${was ? "\n<i>(виправлено, було " + esc(was.t) + ")</i>" : ""}`;
+      const text = `<b>🏠 Вихід раніше · ${esc(pn)} · ${fdm(n.d)}</b>\n${esc(hd)}\n\n${esc(name)} — додому о <b>${esc(v.t)}</b>${v.w ? "\nПричина: " + esc(String(v.w).slice(0, 200)) : ""}${was ? "\n<i>(виправлено, було " + esc(was.t) + ")</i>" : ""}`;
       for (const id of ids) await tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", reply_markup: mk });
     }
   } catch (e) { console.error("leftNotify", e); }
@@ -756,7 +756,7 @@ async function zpNotify(grp: string, before: Rec | null | undefined, after: Rec 
     for (const pr of new Set([...A, ...B].map((x) => x.pr as string))) {
       const nw = B.filter((x) => x.pr === pr && !wa.has(id(x))), gone = A.filter((x) => x.pr === pr && !no.has(id(x)) && days.has(x.d));
       if (!nw.length && !gone.length) continue;
-      const t = (nw.length ? `🏪 <b>${esc(GRP_NAME[grp] || grp)}</b> бере з продукції на запас:\n${nw.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, ${hm(x.s)}–${hm(x.e)}`).join("\n")}\nУ генераторі продукції на цей день він позначений 🏪; якщо вже стоїть у твоєму списку — прибери.` : "")
+      const t = (nw.length ? `🏪 <b>${esc(GRP_NAME[grp] || grp)}</b> бере з продукції на запас:\n${nw.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}, ${hm(x.s)}–${hm(x.e)}`).join("\n")}\nУ генераторі продукції на цей день людина позначена 🏪; якщо вже стоїть у твоєму списку — прибери.` : "")
         + (gone.length ? (nw.length ? "\n\n" : "") + `↩ <b>${esc(GRP_NAME[grp] || grp)}</b> вже не бере:\n${gone.map((x) => `• ${esc(x.n)} — ${fdm(x.d)}`).join("\n")}` : "");
       await notifyPlaces([pr], t);
     }
@@ -1138,10 +1138,10 @@ async function coApi(body: Rec) {
       }
       const sent = await notifyPlaces(ids, del
         ? `✅ <b>Координатор зняв zakaz</b>\n${esc(name)} — знову може працювати на магазині. Додай у список, якщо треба.`
-        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.${PR_NAME[String(body.pr)] ? "\nПереведено на продукцію: " + PR_NAME[String(body.pr)] + "." : ""}\n\n📦 Протягом 1–2 днів забери в нього <b>каску, камізельку й ключ</b> і відміть у застосунку: вкладка «Здача речей».`);
+        : `🚫 <b>Zakaz від координатора</b>\n${esc(name)} — заборонено на магазин з ${fdm(from)}. Прибрано зі списку.${PR_NAME[String(body.pr)] ? "\nПереведено на продукцію: " + PR_NAME[String(body.pr)] + "." : ""}\n\n📦 Протягом 1–2 днів забери в людини <b>каску, камізельку й ключ</b> і відміть у застосунку: вкладка «Здача речей».`);
       if (!del && PR_NAME[String(body.pr)]) {
         const added = await prAdd(String(body.pr), name, from);
-        await notifyPlaces([String(body.pr)], `🚫 <b>Zakaz з магазину → на продукцію</b>\n${esc(name)} — з ${fdm(from)} працює у твоїй зміні.\n${added ? "Додано у твій список: «Червона сторона 🟥». Можеш перенести на іншу сторону." : "Він уже є у твоєму списку."}`);
+        await notifyPlaces([String(body.pr)], `🚫 <b>Zakaz з магазину → на продукцію</b>\n${esc(name)} — з ${fdm(from)} працює у твоїй зміні.\n${added ? "Додано у твій список: «Червона сторона 🟥». Можеш перенести на іншу сторону." : "Людина вже є у твоєму списку."}`);
       }
       await infoPost(del ? `✅ Знято zakaz: ${name}` : `🚫 Zakaz на магазин: ${name} — з ${fRangeY(from, from)}${PR_NAME[String(body.pr)] ? "\nНа продукції: " + PR_NAME[String(body.pr)] : ""}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
@@ -1436,7 +1436,7 @@ async function onCallback(q: any) {
     if (a.pass_hash && await trusted(chat, a.id)) return finishLogin(chat, q.from, a, "🔓 Пароль не потрібен — цей Telegram уже входив у цей акаунт.\n\n", mid);
     return askPass(chat, a, mid);
   }
-  if (d === "logout") { await logout(chat); await show(chat, "Ти вийшов з акаунта 👋\nПовторний вхід у нього — без пароля. Щоб Telegram забув усі акаунти, надішли /forget.", undefined, mid); return roles(chat); }
+  if (d === "logout") { await logout(chat); await show(chat, "Вихід з акаунта виконано 👋\nПовторний вхід у нього — без пароля. Щоб Telegram забув усі акаунти, надішли /forget.", undefined, mid); return roles(chat); }
   if (d === "pw") return askChange(chat, mid);
   if (d === "pwx") { await setBot(chat, { step: "", tmp_hash: "", tmp_salt: "" }); const a = await linkOf(chat); return a ? menu(chat, a, mid) : roles(chat, mid); }
   if (d === "switch") { await logout(chat); return roles(chat, mid); }
@@ -1815,9 +1815,9 @@ Deno.serve(async (req) => {
           if (hit) { gone = true; await wkSync(p.id, before, after); }
         }
         for (const p of retPls(r).map(placeOf)) if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}), ...(got.includes("s") ? { bhp: { pc: "" } } : {}) }); });
-        const all = r.all, txt = all ? "здав усе" : "здав";
-        await sendViber("inv", `✅ ${r.n} ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nПрийняв: ${a.label} · ${pl}`, null, await invFrom(a.id)).catch(() => null);
-        await coTg(`✅ <b>${esc(r.n)} ${txt}</b>\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nПрийняв: ${esc(a.label)} · ${esc(pl)}${gone ? "\nПрибрано зі списку." : ""}`);
+        const all = r.all, txt = all ? "усі речі здано" : "речі здано";
+        await sendViber("inv", `✅ ${r.n} — ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nХто прийняв: ${a.label} · ${pl}`, null, await invFrom(a.id)).catch(() => null);
+        await coTg(`✅ <b>${esc(r.n)}</b> — ${txt}\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nХто прийняв: ${esc(a.label)} · ${esc(pl)}${gone ? "\nПрибрано зі списку." : ""}`);
         return json({ ok: true, gone });
       }
       case "inv": {
@@ -1854,8 +1854,8 @@ Deno.serve(async (req) => {
         await invPut(X);
         const line = (x: typeof L[number]) => x.it.n + (x.size ? " " + x.size : "") + (x.num ? " №" + x.num : "") + (x.it.t === "key" || x.q === 1 ? "" : " × " + x.q);
         const list = L.map(line);
-        await sendViber("inv", `📦 Видано: ${to}\n${list.map((t) => "• " + t).join("\n")}\nВидав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null, await invFrom(a.id)).catch(() => null);
-        await coTg(`📦 <b>Видано з інвентаря</b>\nКому: <b>${esc(to)}</b>\n${L.map((x) => "• " + esc(line(x)) + (x.it.t === "key" ? "" : ` <i>(залишок ${x.size ? x.it.sz![x.size] : x.it.q})</i>`)).join("\n")}\nВидав: ${esc(a.label)} · ${esc(pl)}${note ? "\n" + esc(note) : ""}`);
+        await sendViber("inv", `📦 Видано: ${to}\n${list.map((t) => "• " + t).join("\n")}\nХто видав: ${a.label} · ${pl}${note ? "\n" + note : ""}`, null, await invFrom(a.id)).catch(() => null);
+        await coTg(`📦 <b>Видано з інвентаря</b>\nКому: <b>${esc(to)}</b>\n${L.map((x) => "• " + esc(line(x)) + (x.it.t === "key" ? "" : ` <i>(залишок ${x.size ? x.it.sz![x.size] : x.it.q})</i>`)).join("\n")}\nХто видав: ${esc(a.label)} · ${esc(pl)}${note ? "\n" + esc(note) : ""}`);
         for (const [it, before, size] of low) await invLowCheck(it, before, size);
         return json({ ok: true, n: L.length, vest: L.find((x) => x.it.t === "vest" && x.num)?.num || "", key: L.find((x) => x.it.t === "key")?.num || "" });
       }
