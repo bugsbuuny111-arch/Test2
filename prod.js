@@ -878,7 +878,7 @@ else if(a('gz')){S.gen.sh=[];gnotes();rn();S.gen={d:D,c:td(),sh:[]};save();gd=gd
 gsaveDraft();rgm(top);
 };
 /* Здача речей — спільна вкладка (LW.ret у boot.js) */
-LW.ret.init((key,got)=>{if(got.includes('v')&&S.vest)delete S.vest[key];if(got.includes('k')&&S.ky)delete S.ky[key];if(got.includes('s')&&(S.bhp||{})[key])delete S.bhp[key].pc;save();rw()});
+LW.ret.init((key,got,gone)=>{if(gone&&wfind(key)){if(wk===key)wk=null;delW(key)}if(got.includes('v')&&S.vest)delete S.vest[key];if(got.includes('k')&&S.ky)delete S.ky[key];if(got.includes('s')&&(S.bhp||{})[key])delete S.bhp[key].pc;save();rw()});
 /* Остання зміна */
 function nfShow(gone,soon){
 const b=$('#nf');

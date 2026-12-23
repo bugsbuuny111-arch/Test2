@@ -84,7 +84,7 @@ if(shared){const o=getSnap();if(o){snap=o.s;srev=o.r}else{snap=mkSnap(j.data);sr
 else{localStorage.setItem(K,JSON.stringify(j.data||freshState()));rev=j.rev;dirty=false;if(shared){snap=mkSnap(j.data);srev=j.srev||0}}
 setMeta();setSnap();
 el('#lw-load').hidden=true;
-const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=53':'app.js?v=38';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
+const s=document.createElement('script');s.src=APP==='pr'?'prod.js?v=54':'app.js?v=39';s.onload=()=>{accBtn();if(dirty)flush()};document.body.appendChild(s);
 }
 
 /* ───── Синхронізація ───── */
@@ -340,9 +340,11 @@ const box=el('#ret');
 box.addEventListener('change',e=>{const g=e.target.dataset.rg;if(!g)return;const[id,k]=g.split('|');(C[id]=C[id]||{})[k]=e.target.checked;draw()});
 box.addEventListener('click',async e=>{const o=e.target.closest('[data-ro]'),sk=e.target.closest('[data-rs]'),b=o||sk;if(!b)return;const id=o?o.dataset.ro:sk.dataset.rs,r=R.find(x=>x.id===id);if(!r)return;
 if(sk&&!sk.dataset.s){sk.dataset.s=1;sk.textContent='Точно не треба?';setTimeout(()=>{if(sk.isConnected){delete sk.dataset.s;sk.textContent='Не треба'}},3000);return}
+/* остання зміна ще попереду — питаємо, чи прибирати зі списку вже зараз */
+const keep=!!o&&(r.why==='last'||r.why==='fired')&&r.due>today()&&!confirm(r.n+': остання зміна аж '+fd(r.due)+'.\nПрибрати зі списку вже зараз?\n\n«Скасувати» — речі здано, але в списку лишиться до '+fd(r.due)+'.');
 b.disabled=true;b.textContent='Зберігаю…';
-try{const got=want(r).filter(k=>(C[id]||{})[k]);await api(sk?{kind:'ret_done',id,skip:1}:{kind:'ret_done',id,got});
-if(o&&clear)clear(r.key,got);R=R.filter(x=>x.id!==id);draw();load();toast(sk?'Закрито':'✓ Підтверджено · пішло в «Inwentaryzacja»',3000)}catch(err){toast(err.message,4000);load()}})}
+try{const got=want(r).filter(k=>(C[id]||{})[k]);if(o)await flush();const j=await api(sk?{kind:'ret_done',id,skip:1}:{kind:'ret_done',id,got,...(keep?{keep:1}:{})});
+if(o&&clear)clear(r.key,got,!!j.gone);R=R.filter(x=>x.id!==id);draw();load();toast(sk?'Закрито':'✓ Підтверджено · пішло в «Inwentaryzacja»'+(j.gone?' · зі списку прибрано':''),3500)}catch(err){toast(err.message,4000);load()}})}
 /* x: {key,name,why,v,k,s,d} — d: дата останньої зміни */
 const add=x=>api({kind:'ret_new',...x}).then(j=>{if(j.added)load()}).catch(()=>{});
 return{init,add}})();

@@ -904,5 +904,5 @@ if(e.target.closest('[data-hs]')){const d=$('#hld').value;if(!d)return;if(hlOld&
 if(e.target.closest('[data-hd]')){delete S.hol[hlOld];save();$('#ntm').hidden=true;rhol();rw()}});
 $('#nf').addEventListener('click',e=>{const y=e.target.closest('[data-hy]'),n=e.target.closest('[data-hn]');if(!y&&!n)return;const d=(y||n).dataset[y?'hy':'hn'];if(S.hol[d]){S.hol[d].st=y?'y':'n';save()}const A=window.nfA||[[],[],[]];nfShow(A[0],A[1],A[2],holDue());rhol();rw()});
 lsCheck();
-LW.ret.init((key,got)=>{if(got.includes('v')&&S.vest)delete S.vest[key];if(got.includes('k')&&S.ky)delete S.ky[key];save();rw()});
+LW.ret.init((key,got,gone)=>{if(gone&&wfind(key)){if(wk===key)wk=null;delW(key)}if(got.includes('v')&&S.vest)delete S.vest[key];if(got.includes('k')&&S.ky)delete S.ky[key];save();rw()});
 rh();rn();rw();rnt();rme();rhol();hoLoad();

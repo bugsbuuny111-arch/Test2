@@ -924,6 +924,19 @@ function wkPut(rest: string[], norm: string) {
   let c = 0;
   return L.map((l) => { const m = l.match(NUMR); return m ? (++c) + ". " + m[2] : l; }).join("\n");
 }
+// Людина все здала: повністю прибираємо її зі списку місця (як видалення в застосунку лідера)
+function retDrop(d: Rec, co: Rec, next: number, key: string) {
+  if (typeof d.w !== "string") return false;
+  const L = d.w.split("\n"), out = L.filter((l: string) => { const m = l.match(NUMR); return !(m && (skey(m[2]) === key || pkey(m[2]) === key)); });
+  const hit = out.length !== L.length;   // рядок уже міг прибрати wkSync з іншої зміни — дані людини чистимо все одно
+  if (hit) { let c = 0; d.w = out.map((l: string) => { const m = l.match(NUMR); return m ? (++c) + ". " + m[2] : l; }).join("\n"); co.wrev = next; }
+  co.pv = co.pv && typeof co.pv === "object" ? co.pv : {};
+  for (const f of ["o", "ad"]) if (d[f] && typeof d[f] === "object") delete d[f][key];
+  for (const k of Object.keys(d.bhp || {})) if (d.bhp[k]?.pa === key) { delete d.bhp[k].pa; co.pv.bhp = co.pv.bhp || {}; co.pv.bhp[k] = next; }
+  for (const f of PF) { if (d[f] && typeof d[f] === "object") delete d[f][key]; co.pv[f] = co.pv[f] || {}; co.pv[f][key] = next; }
+  if (co.ls && typeof co.ls === "object") delete co.ls[key];
+  return hit;
+}
 async function wkSync(src: string, oldD: Rec | null | undefined, newD: Rec | null | undefined) {
   if (!PRS.includes(src) || !newD) return;
   try {
@@ -1793,11 +1806,19 @@ Deno.serve(async (req) => {
         if (got.includes("k")) back(X.items.find((x) => x.t === "key"), "Ключ від шафки", r.k);
         if (got.includes("s")) { lines.push("Печатка" + (r.s ? " №" + r.s : "")); X.log.unshift({ at, kind: "ret", it: "", n: "Печатка", q: 1, num: r.s, to: r.n, by: a.label, pl }); }
         await invPut(X); await retPut(L);
+        // усе здано — людина зникає зі списків цих місць (keep: лідер вирішив лишити до останньої зміни)
+        let gone = false;
+        if (r.all && !body.keep) for (const p of retPls(r).map(placeOf)) if (p) {
+          const before = (await placeGet(p)).data;
+          let hit = false;
+          const after = await placeMod(p, (d, co, next) => { hit = retDrop(d, co, next, r.key); });
+          if (hit) { gone = true; await wkSync(p.id, before, after); }
+        }
         for (const p of retPls(r).map(placeOf)) if (p) await placeMod(p, (d, co, next) => { setPerson(d, co, next, { key: r.key, ...(got.includes("v") ? { vest: "" } : {}), ...(got.includes("k") ? { ky: "" } : {}), ...(got.includes("s") ? { bhp: { pc: "" } } : {}) }); });
         const all = r.all, txt = all ? "здав усе" : "здав";
         await sendViber("inv", `✅ ${r.n} ${txt}\n${lines.map((t) => "• " + t).join("\n")}\n${RET_WHY[r.why] || ""}\nПрийняв: ${a.label} · ${pl}`, null, await invFrom(a.id)).catch(() => null);
-        await coTg(`✅ <b>${esc(r.n)} ${txt}</b>\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nПрийняв: ${esc(a.label)} · ${esc(pl)}`);
-        return json({ ok: true });
+        await coTg(`✅ <b>${esc(r.n)} ${txt}</b>\n${lines.map((t) => "• " + esc(t)).join("\n")}\n${esc(RET_WHY[r.why] || "")}\nПрийняв: ${esc(a.label)} · ${esc(pl)}${gone ? "\nПрибрано зі списку." : ""}`);
+        return json({ ok: true, gone });
       }
       case "inv": {
         const X = await invGet(), a = await account(s.acc), my = a?.role === "pr" ? "p" : a?.role === "co" ? "" : "m";
