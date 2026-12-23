@@ -478,11 +478,33 @@ async function retAdd(pls: string[], key: string, n: string, why: string, d: Rec
     await retPut(L); return true;
   }
   const v = String(d?.vest?.[key] || "").trim(), k = String(d?.ky?.[key] || "").trim(), st = String(d?.bhp?.[key]?.pc || "").trim(), at = new Date().toISOString();
+  // продукція без жодної записаної речі: здавати нічого; для майбутньої останньої зміни картку тримаємо сховану — раптом ще щось видадуть
+  if (!pls.some((p) => GRP_NAME[p]) && ![v, k, st].some(retHas) && !due) return false;
   L.unshift({ id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl: pls[0], pls, key, n, why, at, due: due || isoDay(new Date(Date.now() + 2 * 864e5)), v: v && v !== "‼️" ? v : undefined, k: k || undefined, s: st || undefined });
   await retPut(L); return true;
 }
 // Що людина має здати: магазин — каска, камізелька, ключ; продукція — ключ і те, що записано в картці
-const retWant = (x: Ret) => retPls(x).some((p) => GRP_NAME[p]) ? ["h", "v", "k"] : ["k", x.v ? "v" : "", x.s ? "s" : ""].filter(Boolean);
+// Здавати лише те, що в людини записано (порожнє, «‼️», «N/D» — речі немає); каска магазину номера не має, тож вона завжди
+const retHas = (v: unknown) => { const t = String(v ?? "").trim(); return /\d/.test(t) || /^(lider|лідер)$/i.test(t) ? t : ""; };
+const retWant = (x: Ret) => [retPls(x).some((p) => GRP_NAME[p]) ? "h" : "", retHas(x.v) ? "v" : "", retHas(x.k) ? "k" : "", retHas(x.s) ? "s" : ""].filter(Boolean);
+// Поки людина ще в списках, номери беремо з її теперішньої картки: ключ могли видати чи забрати вже після створення картки здачі
+async function retFresh(L: Ret[]) {
+  if (!L.length) return;
+  const ids = [...new Set(L.flatMap(retPls))], M = new Map<string, Rec>();
+  const [a, b] = await Promise.all([sb.from("lw_shared").select("grp, data").in("grp", ids.filter((x) => GRP_NAME[x])), sb.from("lw_state").select("acc, data").in("acc", ids.filter((x) => PRS.includes(x)))]);
+  for (const r of a.data || []) M.set(r.grp, r.data || {});
+  for (const r of b.data || []) M.set(r.acc, r.data || {});
+  const inW = (d: Rec, key: string) => String(d.w || "").split("\n").some((l) => { const m = l.match(/^\s*\d+\s*[.)]\s*(.+)$/); return !!m && prName(m[1]).toLowerCase() === key; });
+  for (const x of L) {
+    const D = retPls(x).map((p) => M.get(p)).filter((d): d is Rec => !!d && inW(d, x.key));
+    if (!D.length) {   // зі списку вже зник: те, що було записано, плюс видане пізніше, якщо номер ще в картці
+      const g = (f: (d: Rec) => unknown) => retPls(x).map((p) => retHas(f(M.get(p) || {}))).find(Boolean);
+      x.v = g((d) => d.vest?.[x.key]) || x.v; x.k = g((d) => d.ky?.[x.key]) || x.k; x.s = g((d) => d.bhp?.[x.key]?.pc) || x.s; continue;
+    }
+    const g = (f: (d: Rec) => unknown) => D.map((d) => retHas(f(d))).find(Boolean) || undefined;
+    x.v = g((d) => d.vest?.[x.key]); x.k = g((d) => d.ky?.[x.key]); x.s = g((d) => d.bhp?.[x.key]?.pc);
+  }
+}
 // Час, коли координатор додав запис (для сортування «спочатку нові»): co.at["o|ключ|день"] = ms
 function coStamp(co: Rec, k: string, on: boolean) {
   co.at = co.at && typeof co.at === "object" ? co.at : {};
@@ -1136,10 +1158,11 @@ async function coApi(body: Rec) {
         if (r) { r.done = new Date().toISOString(); r.skip = true; r.by = "Координатор (останню зміну скасовано)"; await retPut(L); }
       }
       const moved = !del && was && was !== day ? ` (було ${fdm(was)})` : "";
-      const nums = [pls.some((x: string) => GRP_NAME[x]) && "каска", snap.vest[key] && snap.vest[key] !== "‼️" && "камізелька " + (snap.vest[key] === "Lider" ? "Лідер" : "№" + snap.vest[key]), snap.ky[key] && "ключ №" + snap.ky[key], snap.bhp[key]?.pc && "печатка №" + snap.bhp[key].pc].filter(Boolean).join(", ");
+      const vN = retHas(snap.vest[key]), kN = retHas(snap.ky[key]), sN = retHas(snap.bhp[key]?.pc);
+      const nums = [pls.some((x: string) => GRP_NAME[x]) && "каска", vN && "камізелька " + (/\d/.test(vN) ? "№" + vN : "Лідер"), kN && "ключ №" + kN, sN && "печатка №" + sN].filter(Boolean).join(", ");
       const sent = await notifyPlaces(pls, del
         ? `✅ <b>Координатор скасував останню зміну</b>\n${esc(name)} — працює далі.`
-        : `🚶 <b>Остання зміна від координатора</b>\n${esc(name)} — ${fdm(day)}${moved}\nНаступного дня зникне зі списку автоматично.\n\n📦 На останній зміні забери речі${nums ? ": <b>" + esc(nums) + "</b>" : ""} і відміть у вкладці «Здача речей».`);
+        : `🚶 <b>Остання зміна від координатора</b>\n${esc(name)} — ${fdm(day)}${moved}\nНаступного дня зникне зі списку автоматично.${nums ? `\n\n📦 На останній зміні забери речі: <b>${esc(nums)}</b> і відміть у вкладці «Здача речей».` : ""}`);
       await infoPost(del ? `✅ Скасовано останню зміну: ${name} — працює далі` : `🚶 Остання зміна: ${name} — ${fRangeY(day, day)}${moved}\n${plNames(ids)}`);
       return json({ ok: true, places: ids, sent });
     }
@@ -1723,8 +1746,18 @@ Deno.serve(async (req) => {
           const own = (pr || []).map((r) => ({ id: r.acc, ks: new Set(String(r.data?.w || "").split("\n").map((l) => l.match(/^\s*(\d+)\s*[.)]\s*(.+)$/)).filter(Boolean).map((m) => prName(m![2]).toLowerCase())) }));
           for (const x of R) { const h = x.why === "last" ? undefined : own.find((o) => !retPls(x).includes(o.id) && o.ks.has(String(x.key))); if (h) (x as Rec).pr = CH_NAME[h.id] || h.id; }
         }
+        const nums = (x: Ret) => [x.v, x.k, x.s].join("|"), was = new Map(R.map((x) => [x.id, nums(x)]));
+        await retFresh(R);
         for (const x of R) (x as Rec).want = retWant(x);
-        return json({ ret: R, done: L.filter((x) => x.done && !x.skip && mine(x)).slice(0, 8) });
+        const V = R.filter((x) => retWant(x).length), old = R.filter((x) => !retWant(x).length && x.due < plToday()).map((x) => x.id);
+        const upd = new Map(R.filter((x) => nums(x) !== was.get(x.id)).map((x) => [x.id, x]));
+        if (old.length || upd.size) {   // нові номери запамʼятовуємо; останній день минув, а речей так і не було — тихо закриваємо
+          const L2 = await retGet();
+          for (const x of L2) { const n = !x.done && upd.get(x.id); if (n) { x.v = n.v; x.k = n.k; x.s = n.s; } }
+          for (const x of L2) if (old.includes(x.id) && !x.done) { x.done = new Date().toISOString(); x.skip = true; x.by = "Без речей"; }
+          await retPut(L2);
+        }
+        return json({ ret: V, done: L.filter((x) => x.done && !x.skip && mine(x)).slice(0, 8) });
       }
       case "ret_new": {
         const a = await account(s.acc);
@@ -1742,6 +1775,7 @@ Deno.serve(async (req) => {
         const my = a.grp || s.acc;
         if (a.role !== "co" && !retPls(r).includes(my)) return json({ error: "Не твоє місце" }, 403);
         const pl = CH_NAME[retPls(r).includes(my) ? my : r.pl] || r.pl, at = new Date().toISOString();
+        await retFresh([r]);
         r.done = at; r.by = a.label;
         if (body.skip) { r.skip = true; await retPut(L); return json({ ok: true }); }
         const got = (Array.isArray(body.got) ? body.got : []).map(String).filter((x: string) => ["h", "v", "k", "s"].includes(x));
